@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shopsphere.common.events.EventEnvelope;
 import com.shopsphere.common.events.KafkaTopics;
 import com.shopsphere.common.outbox.OutboxService;
-import com.shopsphere.common.outbox.ProcessedEvent;
 import com.shopsphere.common.outbox.ProcessedEventRepository;
 import com.shopsphere.payment.domain.PaymentRecord;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -38,15 +37,23 @@ public class PaymentEventListener {
     @Transactional
     public void onOrderEvent(String raw) throws Exception {
         EventEnvelope event = mapper.readValue(raw, EventEnvelope.class);
-        if (processed.existsById(event.eventId())) return;
+        if (!claim(event)) return;
 
         switch (event.type()) {
             case "PaymentRequested" -> create(event);
-            case "RefundRequested" -> refunds.executeLatePaymentRefund(event.payload().path("orderId").asText(event.aggregateId()));
+            case "RefundRequested" -> refunds.executeLatePaymentRefund(
+                    event.payload().path("orderId").asText(event.aggregateId()));
             case "OrderConfirmed", "OrderCancelled" -> notifyOrder(event);
             default -> { }
         }
-        processed.save(new ProcessedEvent(event.eventId()));
+    }
+
+    private boolean claim(EventEnvelope event) {
+        if (event == null || event.eventId() == null
+                || event.eventId().isBlank() || event.eventId().length() > 36) {
+            throw new IllegalArgumentException("Event is missing a valid event ID");
+        }
+        return processed.claim(event.eventId()) == 1;
     }
 
     private void notifyOrder(EventEnvelope event) {
