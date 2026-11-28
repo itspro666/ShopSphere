@@ -95,7 +95,27 @@ public class RazorpayPaymentProvider implements PaymentProvider {
                     throw new IllegalStateException("Payment refund request failed: HTTP " + res.getStatusCode());
                 }).body(JsonNode.class);
         return new ProviderRefund(j.path("id").asText(), j.path("status").asText(),
-                j.path("payment_id").asText(), j.path("amount").asLong(), j.path("currency").asText());
+                j.path("payment_id").asText(), j.path("amount").asLong(), j.path("currency").asText(),
+                j.path("receipt").asText(""));
+    }
+
+    public java.util.List<ProviderRefund> fetchRefundsForPayment(String paymentId) {
+        JsonNode root = auth(client.get().uri("/payments/{id}/refunds?count=100&skip=0", paymentId))
+                .retrieve().body(JsonNode.class);
+        if (root == null || !root.path("items").isArray()) {
+            throw new IllegalStateException("Payment provider returned an invalid refund collection");
+        }
+        JsonNode items = root.path("items");
+        if (items.size() >= 100) {
+            throw new IllegalStateException("Provider returned a full refund page; manual paginated reconciliation is required");
+        }
+        java.util.List<ProviderRefund> refunds = new java.util.ArrayList<>();
+        for (JsonNode item : items) {
+            refunds.add(new ProviderRefund(item.path("id").asText(), item.path("status").asText(),
+                    item.path("payment_id").asText(), item.path("amount").asLong(),
+                    item.path("currency").asText(), item.path("receipt").asText("")));
+        }
+        return java.util.List.copyOf(refunds);
     }
 
     public ProviderRefund fetchRefund(String refundId) {
