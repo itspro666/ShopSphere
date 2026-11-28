@@ -155,7 +155,8 @@ public class RefundExecutionService {
                     .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
             if (!"PENDING".equals(payment.getRefundStatus())
                     || payment.getRefundProviderId() != null
-                    || payment.getRefundIdempotencyKey() == null) {
+                    || payment.getRefundIdempotencyKey() == null
+                    || payment.getRefundIdempotencyKey().isBlank()) {
                 throw new IllegalStateException("Only an uncertain pending refund with a persisted idempotency key can be resumed");
             }
             audit.save(new RefundReconciliationAudit(payment.getId(), payment.getOrderId(),
