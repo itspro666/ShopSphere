@@ -68,6 +68,9 @@ public class RazorpayPaymentProvider implements PaymentProvider {
     public java.util.List<ProviderPayment> fetchPaymentsForOrder(String providerOrderId) {
         JsonNode root = auth(client.get().uri("/orders/{id}/payments?count=100", providerOrderId))
                 .retrieve().body(JsonNode.class);
+        if (root == null) {
+            throw new IllegalStateException("Payment provider returned an empty order payment response");
+        }
         JsonNode items = root.path("items");
         if (!items.isArray()) {
             throw new IllegalStateException("Payment provider returned an invalid order payment list");
