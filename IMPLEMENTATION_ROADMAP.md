@@ -5,7 +5,7 @@
 > **Project:** Enterprise E-Commerce & Order Management Platform  
 > **Stack:** Java 21, Spring Boot, MySQL, Redis, Kafka, Spring Security/JWT, React + TypeScript, Docker, Nginx, Prometheus/Grafana.  
 > **Last roadmap baseline:** 2026-11-28  
-> **Current overall status:** NOT STARTED — roadmap created; implementation work has not been marked complete.
+ > **Current overall status:** IN PROGRESS — Phase 1 implementation has started; no phase is complete.
 
 ---
 
@@ -72,7 +72,7 @@ This baseline was derived from the initial repository review. Agents must re-che
 
 ## Phase 1 — Security and Payment Reliability
 
-**Status: NOT STARTED**  
+**Status: IN PROGRESS**  
 **Priority: P0 — begin here**  
 **Goal:** Make identity/session security and payment/order lifecycle behavior reliable before expanding customer-facing commerce features.
 
@@ -117,7 +117,11 @@ This baseline was derived from the initial repository review. Agents must re-che
 - [ ] Security/payment design and operational recovery notes are documented.
 
 **Evidence / Notes:**  
-_Not started. Add implementation PRs, commit SHAs, test commands/results, migrations, and unresolved risks here._
+- Started JWT session-version revocation using shared Redis state. Newly issued access tokens carry a token-version claim; all services using the shared JWT verifier reject tokens whose version is stale. Password reset and password change increment the user's version, invalidating previously issued access tokens. Redis errors fail closed.  
+- Added focused unit tests for token acceptance, revocation, re-issuance, and Redis unavailability. **Tests have not yet been run**, so the related checklist item remains unchecked.  
+- No database migration is required for this Redis-backed approach. Existing tokens without a version claim are treated as version 0 for compatibility until a user's session version is incremented.  
+- Pending review: Redis availability/latency implications across all authenticated service requests, operational behavior during Redis recovery, and test execution.  
+- Implementation branch: `feature/phase-1-security-payment-reliability`. Record the resulting PR/commit and actual verification results here after review.
 
 ---
 
@@ -430,6 +434,6 @@ These apply to every phase:
 **Next action:** Start **Phase 1 — Security and Payment Reliability**, beginning with a fresh inspection of the current authentication/session and payment/order lifecycle implementations. Produce a short file-by-file plan before editing. Implement incrementally, add focused tests, and update the Phase 1 checkboxes and evidence as work is genuinely completed.
 
 **Current phase:** Phase 1  
-**Current phase status:** NOT STARTED  
+**Current phase status:** IN PROGRESS  
 **Last completed phase:** None  
 **Last implementation commit/PR:** None — this roadmap-only change does not implement any phase work.
