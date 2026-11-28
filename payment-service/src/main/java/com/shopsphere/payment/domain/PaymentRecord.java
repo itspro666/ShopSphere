@@ -141,6 +141,22 @@ public class PaymentRecord {
         }
     }
 
+    public void reconcileRefund(String refundId, String providerStatus) {
+        requireMatchingRefund(refundId);
+        String normalized = providerStatus == null ? "" : providerStatus.toLowerCase(java.util.Locale.ROOT);
+        if ("processed".equals(normalized)) {
+            this.refundStatus = "PROCESSED";
+        } else if ("failed".equals(normalized)) {
+            if (!"PROCESSED".equals(this.refundStatus)) this.refundStatus = "FAILED";
+        } else if ("pending".equals(normalized)) {
+            if (!"PROCESSED".equals(this.refundStatus) && !"FAILED".equals(this.refundStatus)) {
+                this.refundStatus = "SUBMITTED";
+            }
+        } else {
+            throw new IllegalArgumentException("Provider returned an unsupported refund status");
+        }
+    }
+
     private void requireMatchingRefund(String refundId) {
         if (this.refundProviderId == null || !this.refundProviderId.equals(refundId)) {
             throw new IllegalArgumentException("Refund webhook does not match the recorded refund");
