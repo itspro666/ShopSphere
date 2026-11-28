@@ -117,7 +117,7 @@ public class PaymentEventListener {
         long amountMinor = payment.getAmount().movePointRight(2)
                 .setScale(0, RoundingMode.UNNECESSARY).longValueExact();
         PaymentProvider.ProviderRefund refund = provider.refund(
-                payment.getProviderPaymentId(), amountMinor, idempotencyKey, "late-" + orderId);
+                payment.getProviderPaymentId(), amountMinor, idempotencyKey, "lr-" + orderId);
 
         if (refund.id() == null || refund.id().isBlank()
                 || !payment.getProviderPaymentId().equals(refund.paymentId())
@@ -125,10 +125,24 @@ public class PaymentEventListener {
             throw new IllegalStateException("Payment provider returned a mismatched refund response");
         }
 
-        payment.refundSubmitted(refund.id());
-        outbox.publishLater(KafkaTopics.PAYMENT_EVENTS, "RefundSubmitted", orderId,
-                Map.of("orderId", orderId, "paymentId", payment.getId(),
-                        "providerRefundId", refund.id(), "status", refund.status(),
+        String refundStatus = refund.status() == null ? "" : refund.status().toLowerCase();
+        if ("processed".equals(refundStatus)) {
+            payment.refundSubmitted(refund.id());
+            payment.refundProcessed(refund.id());
+        } else if ("pending".equals(refundStatus)) {
+            payment.refundSubmitted(refund.id());
+        } else if ("failed".equals(refundStatus)) {
+            payment.refundSubmitted(refund.id());
+            payment.refundFailed(refund.id());
+        } else {
+            throw new IllegalStateException("Payment provider returned an unsupported refund status");
+        }
+
+        outbox.publishLater(KafkaTopics.PAYMENT_EVENTS,
+                "processed".equals(refundStatus) ? "RefundProcessed"
+                        : "failed".equals(refundStatus) ? "RefundFailed" : "RefundSubmitted",
+                orderId, Map.of("orderId", orderId, "paymentId", payment.getId(),
+                        "providerRefundId", refund.id(), "status", refundStatus,
                         "amount", payment.getAmount().toPlainString(),
                         "currency", payment.getCurrency()));
     }
