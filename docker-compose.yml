@@ -133,7 +133,6 @@ services:
     networks:
       - backend_data
       - gateway_user
-      - user_egress
     build:
       context: ./user-service
       dockerfile: Dockerfile
@@ -209,7 +208,6 @@ services:
       - backend_data
       - gateway_product
       - order_product
-      - product_egress
     build:
       context: .
       args:
@@ -269,7 +267,6 @@ services:
       - backend_data
       - gateway_order
       - order_product
-      - order_egress
     build:
       context: .
       args:
@@ -319,7 +316,6 @@ services:
     networks:
       - backend_data
       - gateway_payment
-      - payment_egress
     build:
       context: .
       args:
@@ -453,14 +449,6 @@ networks:
   order_product:
     driver: bridge
     internal: true
-  user_egress:
-    driver: bridge
-  product_egress:
-    driver: bridge
-  order_egress:
-    driver: bridge
-  payment_egress:
-    driver: bridge
   observability:
     driver: bridge
 
