@@ -60,7 +60,7 @@ public class RefundExecutionService {
             payment.beginRefund(key);
             audit.save(new RefundReconciliationAudit(payment.getId(), payment.getOrderId(),
                     "system", "LATE_REFUND_REQUESTED", payment.getRefundProviderId(), null,
-                    previousStatus, payment.getRefundStatus()));
+                    payment.getRefundIdempotencyKey(), previousStatus, payment.getRefundStatus()));
             return command(payment);
         });
         if (command != null) submit(command, "LATE_PAYMENT_REFUND", "system");
@@ -90,7 +90,7 @@ public class RefundExecutionService {
             payment.reconcileRefund(providerRefund.id(), providerRefund.status());
             audit.save(new RefundReconciliationAudit(payment.getId(), payment.getOrderId(),
                     actorUserId, "RECONCILE", expectedRefundId, providerRefund.id(),
-                    previousStatus, payment.getRefundStatus()));
+                    payment.getRefundIdempotencyKey(), previousStatus, payment.getRefundStatus()));
             return new com.shopsphere.payment.api.PaymentDtos.RefundCase(
                     payment.getOrderId(), payment.getId(), payment.getRefundStatus(),
                     payment.getRefundProviderId(), payment.getAmount().toPlainString(),
@@ -123,7 +123,7 @@ public class RefundExecutionService {
             payment.beginExplicitRefundRetry(key);
             audit.save(new RefundReconciliationAudit(payment.getId(), payment.getOrderId(),
                     actorUserId, "RETRY_REQUESTED", previousId, null,
-                    previousStatus, payment.getRefundStatus()));
+                    payment.getRefundIdempotencyKey(), previousStatus, payment.getRefundStatus()));
             return command(payment);
         });
         submit(command, "MANUAL_REFUND_RETRY", actorUserId);
@@ -141,7 +141,7 @@ public class RefundExecutionService {
             }
             audit.save(new RefundReconciliationAudit(payment.getId(), payment.getOrderId(),
                     actorUserId, "RESUME_REQUESTED", payment.getRefundProviderId(), null,
-                    payment.getRefundStatus(), payment.getRefundStatus()));
+                    payment.getRefundIdempotencyKey(), payment.getRefundStatus(), payment.getRefundStatus()));
             return command(payment);
         });
         submit(command, "RESUME_UNCERTAIN_REFUND", actorUserId);
@@ -177,7 +177,8 @@ public class RefundExecutionService {
                 throw new IllegalStateException("Payment provider returned an unsupported refund status");
             }
             audit.save(new RefundReconciliationAudit(payment.getId(), payment.getOrderId(),
-                    actorUserId, action, null, refund.id(), "PENDING", payment.getRefundStatus()));
+                    actorUserId, action, null, refund.id(), payment.getRefundIdempotencyKey(),
+                    "PENDING", payment.getRefundStatus()));
             outbox.publishLater(KafkaTopics.PAYMENT_EVENTS,
                     "processed".equals(providerStatus) ? "RefundProcessed"
                             : "failed".equals(providerStatus) ? "RefundFailed" : "RefundSubmitted",
