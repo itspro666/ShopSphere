@@ -68,8 +68,15 @@ public class RazorpayPaymentProvider implements PaymentProvider {
     public java.util.List<ProviderPayment> fetchPaymentsForOrder(String providerOrderId) {
         JsonNode root = auth(client.get().uri("/orders/{id}/payments?count=100", providerOrderId))
                 .retrieve().body(JsonNode.class);
+        JsonNode items = root.path("items");
+        if (!items.isArray()) {
+            throw new IllegalStateException("Payment provider returned an invalid order payment list");
+        }
+        if (items.size() >= 100) {
+            throw new IllegalStateException("Provider returned the maximum payment-attempt page; manual paginated reconciliation is required");
+        }
         java.util.List<ProviderPayment> payments = new java.util.ArrayList<>();
-        for (JsonNode item : root.path("items")) {
+        for (JsonNode item : items) {
             payments.add(new ProviderPayment(item.path("id").asText(),
                     item.path("order_id").asText(), item.path("status").asText(),
                     item.path("amount").asLong(), item.path("currency").asText()));
