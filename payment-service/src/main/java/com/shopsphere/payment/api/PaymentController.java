@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.List;
 
 @RestController
 public class PaymentController {
@@ -37,6 +38,16 @@ public class PaymentController {
             @RequestHeader("x-razorpay-event-id") String eventId) throws Exception {
         service.webhook(body, signature, eventId);
         return Map.of("status", "accepted");
+    }
+
+    @GetMapping("/api/admin/payments/refunds")
+    public List<RefundCase> refundCases() {
+        return service.refundCases();
+    }
+
+    @PostMapping("/api/admin/payments/refunds/{orderId}/reconcile")
+    public RefundCase reconcileRefund(@PathVariable String orderId) {
+        return service.reconcileRefund(orderId);
     }
 
     @GetMapping("/api/payments/mode")
