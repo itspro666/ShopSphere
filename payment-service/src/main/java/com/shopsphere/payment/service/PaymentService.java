@@ -197,12 +197,16 @@ public class PaymentService {
         }
 
         if ("PENDING".equals(payment.getRefundStatus())) {
+            if (refundAudit.existsByPaymentIdAndResultingRefundId(payment.getId(), refundId)) {
+                return; // Delayed webhook from a superseded, previously failed attempt.
+            }
             payment.refundSubmitted(refundId);
         } else if (!refundId.equals(payment.getRefundProviderId())) {
             throw new IllegalArgumentException("Refund webhook does not match the active refund operation");
         }
 
-        if ("refund.processed".equals(event)) {
+        if ("refund.processed".equals(event)
+                || ("refund.created".equals(event) && "processed".equalsIgnoreCase(status))) {
             if (!"processed".equalsIgnoreCase(status)) {
                 throw new IllegalArgumentException("Refund processed event has a non-processed status");
             }
