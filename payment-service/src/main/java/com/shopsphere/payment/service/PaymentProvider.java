@@ -13,7 +13,11 @@ public interface PaymentProvider {
         throw new UnsupportedOperationException("Refunds are not supported by the configured payment provider");
     }
 
+    default ProviderRefund fetchRefund(String refundId) {
+        throw new UnsupportedOperationException("Refund reconciliation is not supported by the configured payment provider");
+    }
+
     record ProviderOrder(String id) {}
     record ProviderPayment(String id, String orderId, String status, long amount, String currency) {}
-    record ProviderRefund(String id, String status, String paymentId, long amount) {}
+    record ProviderRefund(String id, String status, String paymentId, long amount, String currency) {}
 }
