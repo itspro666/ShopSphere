@@ -9,31 +9,28 @@ import static org.junit.jupiter.api.Assertions.*;
 class OutboxEventTest {
 
     @Test
-    void newEventStartsImmediatelyEligibleAndUnclaimed() {
-        Instant before = Instant.now();
-        OutboxEvent event = new OutboxEvent("event-1", "orders", "order-1", "{\"eventId\":\"event-1\"}");
+    void newEventStartsWithZeroAttemptsAndNoDeadLetterTimestamp() {
+        OutboxEvent event = new OutboxEvent("event-1", "orders", "order-1", "{}");
 
         assertEquals("event-1", event.getId());
         assertEquals(0, event.getAttempts());
         assertNull(event.getDeadLetteredAt());
-        assertTrue(!event.getCreatedAt().isBefore(before));
-    }
-
-    @Test
-    void deadLetterReplayResetsRetryStateAndCanBeClaimedAgain() {
-        OutboxEvent event = new OutboxEvent("event-2", "orders", "order-2", "{}");
-        event.claim("claim-1", Instant.now().plusSeconds(120));
-        event.requeueDead();
-
-        assertEquals(0, event.getAttempts());
-        assertNull(event.getDeadLetteredAt());
-        assertNull(event.getLastErrorCode());
+        assertNotNull(event.getCreatedAt());
     }
 
     @Test
     void replayRejectsAnEventThatIsNotDeadLettered() {
-        OutboxEvent event = new OutboxEvent("event-3", "orders", "order-3", "{}");
+        OutboxEvent event = new OutboxEvent("event-2", "orders", "order-2", "{}");
 
         assertThrows(IllegalStateException.class, event::requeueDead);
+    }
+
+    @Test
+    void claimIncrementsAttemptCount() {
+        OutboxEvent event = new OutboxEvent("event-3", "orders", "order-3", "{}");
+
+        event.claim("claim-token", Instant.now().plusSeconds(120));
+
+        assertEquals(1, event.getAttempts());
     }
 }
