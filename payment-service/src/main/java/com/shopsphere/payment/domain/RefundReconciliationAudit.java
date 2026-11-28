@@ -29,6 +29,9 @@ public class RefundReconciliationAudit {
     @Column(name = "resulting_refund_id", length = 100)
     private String resultingRefundId;
 
+    @Column(name = "idempotency_key", length = 36)
+    private String idempotencyKey;
+
     @Column(name = "previous_status", nullable = false, length = 20)
     private String previousStatus;
 
@@ -42,8 +45,8 @@ public class RefundReconciliationAudit {
 
     public RefundReconciliationAudit(String paymentId, String orderId, String actorUserId,
                                      String action, String previousRefundId,
-                                     String resultingRefundId, String previousStatus,
-                                     String resultingStatus) {
+                                     String resultingRefundId, String idempotencyKey,
+                                     String previousStatus, String resultingStatus) {
         this.id = UUID.randomUUID().toString();
         this.paymentId = paymentId;
         this.orderId = orderId;
@@ -51,6 +54,7 @@ public class RefundReconciliationAudit {
         this.action = action;
         this.previousRefundId = previousRefundId;
         this.resultingRefundId = resultingRefundId;
+        this.idempotencyKey = idempotencyKey;
         this.previousStatus = previousStatus;
         this.resultingStatus = resultingStatus;
         this.createdAt = Instant.now();
