@@ -1,0 +1,18 @@
+CREATE TABLE users (
+ id VARCHAR(36) PRIMARY KEY, name VARCHAR(120) NOT NULL, email VARCHAR(190) NOT NULL UNIQUE,
+ password_hash VARCHAR(100) NOT NULL, phone VARCHAR(20) NULL, email_verified BOOLEAN NOT NULL DEFAULT FALSE,
+ phone_verified BOOLEAN NOT NULL DEFAULT FALSE, role VARCHAR(20) NOT NULL DEFAULT 'CUSTOMER', enabled BOOLEAN NOT NULL DEFAULT TRUE,
+ created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), CONSTRAINT chk_user_role CHECK (role IN ('CUSTOMER','ADMIN'))
+);
+CREATE TABLE pending_registrations (
+ email VARCHAR(190) PRIMARY KEY, name VARCHAR(120) NOT NULL, password_hash VARCHAR(100) NOT NULL,
+ phone VARCHAR(20) NULL, created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
+);
+CREATE TABLE otp_challenges (
+ id VARCHAR(36) PRIMARY KEY, destination VARCHAR(190) NOT NULL, purpose VARCHAR(32) NOT NULL,
+ otp_hash VARCHAR(64) NOT NULL, attempts INT NOT NULL DEFAULT 0, max_attempts INT NOT NULL DEFAULT 5,
+ expires_at TIMESTAMP(6) NOT NULL, created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), consumed_at TIMESTAMP(6) NULL,
+ INDEX idx_otp_destination_purpose(destination,purpose,created_at), CONSTRAINT chk_otp_attempts CHECK (attempts >= 0 AND max_attempts > 0)
+);
+CREATE TABLE outbox_events(id VARCHAR(36) PRIMARY KEY,topic VARCHAR(120) NOT NULL,aggregate_key VARCHAR(100) NOT NULL,payload LONGTEXT NOT NULL,created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),published_at TIMESTAMP(6) NULL,attempts INT NOT NULL DEFAULT 0,INDEX idx_outbox_pending(published_at,created_at));
+CREATE TABLE processed_events(event_id VARCHAR(36) PRIMARY KEY,processed_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6));

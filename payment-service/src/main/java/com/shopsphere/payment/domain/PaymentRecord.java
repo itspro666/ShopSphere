@@ -1,0 +1,145 @@
+package com.shopsphere.payment.domain;
+
+import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+
+import java.math.BigDecimal;
+import java.sql.Types;
+import java.time.Instant;
+
+@Entity
+@Table(
+        name = "payments",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        name = "uk_payment_order",
+                        columnNames = "order_id"
+                ),
+                @UniqueConstraint(
+                        name = "uk_payment_provider_order",
+                        columnNames = "provider_order_id"
+                )
+        }
+)
+public class PaymentRecord {
+
+ @Id
+ @Column(length = 36)
+ private String id;
+
+ @Column(name = "order_id", nullable = false, length = 36)
+ private String orderId;
+
+ @Column(name = "user_id", nullable = false, length = 36)
+ private String userId;
+
+ @Column(name = "user_email", nullable = false, length = 190)
+ private String userEmail;
+
+ @Column(nullable = false, length = 20)
+ private String method;
+
+ @Column(nullable = false, length = 20)
+ private String status;
+
+ @Column(nullable = false, precision = 12, scale = 2)
+ private BigDecimal amount;
+
+ @JdbcTypeCode(Types.CHAR)
+ @Column(nullable = false, columnDefinition = "CHAR(3)")
+ private String currency;
+
+ @Column(name = "provider_order_id", length = 100)
+ private String providerOrderId;
+
+ @Column(name = "provider_payment_id", length = 100)
+ private String providerPaymentId;
+
+ @Column(name = "created_at", nullable = false, updatable = false)
+ private Instant createdAt;
+
+ protected PaymentRecord() {
+  // Required by JPA
+ }
+
+ public PaymentRecord(
+         String orderId,
+         String userId,
+         String email,
+         String method,
+         BigDecimal amount,
+         String currency
+ ) {
+  this.id = java.util.UUID.randomUUID().toString();
+  this.orderId = orderId;
+  this.userId = userId;
+  this.userEmail = email;
+  this.method = method;
+  this.amount = amount;
+  this.currency = currency;
+  this.status = "CREATING";
+  this.createdAt = Instant.now();
+ }
+
+ // Getters
+
+ public String getId() {
+  return id;
+ }
+
+ public String getOrderId() {
+  return orderId;
+ }
+
+ public String getUserId() {
+  return userId;
+ }
+
+ public String getUserEmail() {
+  return userEmail;
+ }
+
+ public String getMethod() {
+  return method;
+ }
+
+ public String getStatus() {
+  return status;
+ }
+
+ public BigDecimal getAmount() {
+  return amount;
+ }
+
+ public String getCurrency() {
+  return currency;
+ }
+
+ public String getProviderOrderId() {
+  return providerOrderId;
+ }
+
+ public String getProviderPaymentId() {
+  return providerPaymentId;
+ }
+
+ // Payment state transitions
+
+ public void providerOrder(String id) {
+  this.providerOrderId = id;
+  this.status = "PENDING";
+ }
+
+ public void codPending() {
+  this.status = "COD_PENDING";
+ }
+
+ public void captured(String paymentId) {
+  this.providerPaymentId = paymentId;
+  this.status = "CAPTURED";
+ }
+
+ public void failed() {
+  this.status = "FAILED";
+ }
+}

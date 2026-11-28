@@ -1,0 +1,128 @@
+package com.shopsphere.product.service;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopsphere.common.events.EventEnvelope;
+import com.shopsphere.common.events.KafkaTopics;
+import com.shopsphere.common.outbox.OutboxService;
+import com.shopsphere.common.outbox.ProcessedEvent;
+import com.shopsphere.common.outbox.ProcessedEventRepository;
+import com.shopsphere.product.domain.InventoryReservation;
+import com.shopsphere.product.domain.Product;
+import com.shopsphere.product.repo.InventoryReservationRepository;
+import com.shopsphere.product.repo.ProductRepository;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+
+@Component
+public class InventoryEventListener {
+    private final ObjectMapper mapper;
+    private final ProcessedEventRepository processed;
+    private final ProductRepository products;
+    private final InventoryReservationRepository reservations;
+    private final OutboxService outbox;
+    private final CatalogCacheInvalidator cacheInvalidator;
+
+    public InventoryEventListener(ObjectMapper mapper, ProcessedEventRepository processed,
+                                  ProductRepository products, InventoryReservationRepository reservations,
+                                  OutboxService outbox, CatalogCacheInvalidator cacheInvalidator) {
+        this.mapper = mapper;
+        this.processed = processed;
+        this.products = products;
+        this.reservations = reservations;
+        this.outbox = outbox;
+        this.cacheInvalidator = cacheInvalidator;
+    }
+
+    @KafkaListener(topics = KafkaTopics.ORDER_EVENTS, groupId = "product-inventory-v1")
+    @Transactional
+    public void onOrderEvent(String raw) throws Exception {
+        EventEnvelope event = mapper.readValue(raw, EventEnvelope.class);
+        if (processed.existsById(event.eventId())) return;
+
+        switch (event.type()) {
+            case "OrderPlaced" -> reserve(event);
+            case "OrderConfirmed" -> finish(event, false);
+            case "OrderCancelled" -> finish(event, true);
+            default -> { }
+        }
+        processed.save(new ProcessedEvent(event.eventId()));
+    }
+
+    private void reserve(EventEnvelope event) {
+        String orderId = event.aggregateId();
+        if (reservations.findByOrderId(orderId).isPresent()) return;
+
+        JsonNode items = event.payload().path("items");
+        List<JsonNode> orderedItems = new ArrayList<>();
+        items.forEach(orderedItems::add);
+        orderedItems.sort(Comparator.comparing(item -> item.path("productId").asText()));
+
+        List<Product> lockedProducts = new ArrayList<>();
+        List<Integer> quantities = new ArrayList<>();
+        String failure = null;
+        for (JsonNode item : orderedItems) {
+            String productId = item.path("productId").asText();
+            int quantity = item.path("quantity").asInt();
+            Product product = products.findLockedById(productId).orElse(null);
+            if (product == null || !product.isActive() || quantity < 1 || product.getAvailableStock() < quantity) {
+                failure = "Product unavailable or insufficient stock: " + productId;
+                break;
+            }
+            lockedProducts.add(product);
+            quantities.add(quantity);
+        }
+
+        if (failure != null) {
+            outbox.publishLater(KafkaTopics.INVENTORY_EVENTS, "InventoryRejected", orderId,
+                    Map.of("orderId", orderId, "reason", failure));
+            return;
+        }
+
+        long ttlSeconds = Math.max(60L, Math.min(3600L, reservationTtlSeconds));
+        InventoryReservation reservation = new InventoryReservation(orderId,
+                java.time.Instant.now().plusSeconds(ttlSeconds));
+        for (int i = 0; i < lockedProducts.size(); i++) {
+            Product product = lockedProducts.get(i);
+            int quantity = quantities.get(i);
+            product.reserve(quantity);
+            reservation.addItem(product, quantity);
+        }
+        reservations.save(reservation);
+        cacheInvalidator.invalidateAfterCommit();
+        outbox.publishLater(KafkaTopics.INVENTORY_EVENTS, "InventoryReserved", orderId,
+                Map.of("orderId", orderId, "expiresAt", reservation.getExpiresAt().toString()));
+    }
+
+    @org.springframework.beans.factory.annotation.Value("${app.inventory.reservation-ttl-seconds:900}")
+    private long reservationTtlSeconds;
+
+    private void finish(EventEnvelope event, boolean release) {
+        InventoryReservation reservation = reservations.findLockedByOrderId(event.aggregateId()).orElse(null);
+        if (reservation == null) return;
+        String status = reservation.getStatus();
+        if (!InventoryReservation.RESERVED.equals(status) &&
+                !InventoryReservation.EXPIRY_PENDING.equals(status)) return;
+
+        if (release) {
+            var orderedItems = reservation.getItems().stream()
+                    .sorted(Comparator.comparing(item -> item.getProductId())).toList();
+            for (var item : orderedItems) {
+                Product product = products.findLockedById(item.getProductId())
+                        .orElseThrow(() -> new IllegalStateException(
+                                "Cannot release reservation: product no longer exists: " + item.getProductId()));
+                product.release(item.getQuantity());
+            }
+            reservation.release();
+            cacheInvalidator.invalidateAfterCommit();
+        } else {
+            reservation.confirm();
+        }
+    }
+}

@@ -1,0 +1,24 @@
+# Public storefront overlay for ShopSphere.
+# Use together with the existing docker-compose.yml:
+# docker compose -f docker-compose.yml -f docker-compose.public.yml up -d --build
+#
+# The storefront is bound to localhost only. Cloudflare Quick Tunnel is the
+# only intended public ingress and points to http://localhost:5174.
+
+services:
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "127.0.0.1:5174:80"
+    depends_on:
+      gateway:
+        condition: service_started
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/healthz || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 10s

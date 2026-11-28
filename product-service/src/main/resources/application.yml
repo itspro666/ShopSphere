@@ -1,0 +1,72 @@
+server:
+  port: ${SERVER_PORT:8082}
+  shutdown: graceful
+spring:
+  application:
+    name: product-service
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  datasource:
+    url: "${DB_URL:jdbc:mysql://localhost:3307/shopsphere_productdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}"
+    username: "${DB_USERNAME:product_service}"
+    password: "${DB_PASSWORD:localProductDb_change_me}"
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  kafka:
+    bootstrap-servers: "${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}"
+    consumer:
+      group-id: product-service-v1
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+  data:
+    redis:
+      host: "${REDIS_HOST:localhost}"
+      port: "${REDIS_PORT:6379}"
+app:
+  jwt:
+    secret: "${JWT_SECRET}"
+    issuer: shopsphere
+    expiry-seconds: 900
+  outbox:
+    poll-ms: 1000
+  ai:
+    gemini-api-key: "${GEMINI_API_KEY:}"
+    model: "${GEMINI_MODEL:gemini-3.8-flash}"
+  currency:
+    usd-inr-url: "${USD_INR_RATE_URL:https://api.frankfurter.dev/v2/rate/USD/INR}"
+  product-media:
+    location: "${PRODUCT_MEDIA_DIR:./data/product-media}"
+    max-image-bytes: ${PRODUCT_IMAGE_MAX_BYTES:5242880}
+    allowed-hosts: "${PRODUCT_IMAGE_ALLOWED_HOSTS:cdn.dummyjson.com,covers.openlibrary.org,fakestoreapi.com,upload.wikimedia.org,cdn.shopify.com,in.jbl.com,www.jaicobooks.com,cdn.penguin.co.in,oasis.opstatics.com,contents.mediadecathlon.com,shop.amul.com,www.ikea.com,newassets.apollo247.com}"
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+logging:
+  level:
+    root: INFO
+    org.hibernate.SQL: WARN
+

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ShopSphere Razorpay Test Checkout</title>
+  <style>
+    body{font:16px system-ui,sans-serif;max-width:720px;margin:48px auto;padding:0 18px;color:#172033;background:#f5f7fb}
+    main{background:#fff;border:1px solid #dce3ef;border-radius:14px;padding:28px;box-shadow:0 8px 30px #17203310}
+    label{display:block;margin:16px 0 6px;font-weight:600}input{width:100%;box-sizing:border-box;padding:12px;border:1px solid #cbd5e1;border-radius:8px}
+    button{margin-top:20px;padding:12px 18px;border:0;border-radius:8px;background:#1c4ed8;color:#fff;font-weight:700;cursor:pointer}
+    button:disabled{opacity:.5;cursor:wait}pre{white-space:pre-wrap;background:#f1f5f9;border-radius:8px;padding:12px;min-height:54px}
+    .warning{color:#a33b12;background:#fff7ed;padding:12px;border-radius:8px}
+  </style>
+</head>
+<body><main>
+  <h1>ShopSphere · Razorpay test checkout</h1>
+  <p class="warning">Use only Razorpay TEST keys and test cards. Never paste your Razorpay secret or webhook secret here. This page sends the JWT only to your local ShopSphere gateway.</p>
+  <label for="token">ShopSphere access token (JWT)</label><input id="token" type="password" autocomplete="off" placeholder="Paste accessToken from login">
+  <label for="order">ShopSphere order ID</label><input id="order" placeholder="UUID returned by POST /api/orders">
+  <button id="pay">Load order and open Razorpay Checkout</button>
+  <h3>Result</h3><pre id="result">Waiting for an order.</pre>
+</main>
+<script>
+const result = document.getElementById('result');
+const button = document.getElementById('pay');
+const show = value => result.textContent = typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+button.addEventListener('click', async () => {
+  button.disabled = true;
+  try {
+    const token = document.getElementById('token').value.trim();
+    const orderId = document.getElementById('order').value.trim();
+    if (!token || !orderId) throw new Error('Enter the JWT and order ID first.');
+    const response = await fetch('/api/orders/' + encodeURIComponent(orderId), {headers:{Authorization:'Bearer ' + token}});
+    const order = await response.json();
+    if (!response.ok) throw new Error(order.message || 'Could not load order.');
+    if (order.status !== 'AWAITING_PAYMENT') throw new Error('Order is not awaiting payment. Current status: ' + order.status);
+    if (!order.providerOrderId || !order.paymentKeyId) throw new Error('Payment provider order details are missing.');
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => {
+      const checkout = new Razorpay({
+        key: order.paymentKeyId,
+        amount: Math.round(Number(order.totalAmount) * 100),
+        currency: order.currency || 'INR',
+        name: 'ShopSphere',
+        description: 'Order ' + order.id,
+        order_id: order.providerOrderId,
+        handler: async payment => {
+          try {
+            const verify = await fetch('/api/payments/verify', {
+              method:'POST', headers:{'Content-Type':'application/json',Authorization:'Bearer ' + token},
+              body:JSON.stringify({orderId:order.id,razorpayOrderId:payment.razorpay_order_id,razorpayPaymentId:payment.razorpay_payment_id,razorpaySignature:payment.razorpay_signature})
+            });
+            const data = await verify.json();
+            if (!verify.ok) throw new Error(data.message || 'Server-side payment verification failed.');
+            show(data);
+          } catch (error) { show(error.message); }
+        },
+        modal:{ondismiss:() => show('Checkout was closed. The order remains awaiting payment until webhook/reconciliation or a future expiry workflow handles it.')}
+      });
+      checkout.on('payment.failed', event => show(event.error?.description || 'Payment failed.'));
+      checkout.open();
+    };
+    script.onerror = () => show('Could not load Razorpay Checkout. Check your internet connection.');
+    document.head.appendChild(script);
+    show('Loading Razorpay Checkout…');
+  } catch (error) { show(error.message); }
+  finally { button.disabled = false; }
+});
+</script>
+</body></html>

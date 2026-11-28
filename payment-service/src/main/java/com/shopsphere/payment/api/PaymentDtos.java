@@ -1,0 +1,8 @@
+package com.shopsphere.payment.api;
+import jakarta.validation.constraints.*;
+public final class PaymentDtos {
+ private PaymentDtos(){}
+ public record VerifyRequest(@NotBlank String orderId,@NotBlank String razorpayOrderId,@NotBlank String razorpayPaymentId,@NotBlank String razorpaySignature){}
+ public record PaymentView(String orderId,String status,String method,String providerOrderId,String keyId,String checkoutMode){}
+ public record MockCompleteRequest(@NotBlank String orderId){}
+}
