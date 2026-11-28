@@ -124,7 +124,8 @@ public class RazorpayPaymentProvider implements PaymentProvider {
                     throw new IllegalStateException("Payment provider refund lookup failed: HTTP " + res.getStatusCode());
                 }).body(JsonNode.class);
         return new ProviderRefund(j.path("id").asText(), j.path("status").asText(),
-                j.path("payment_id").asText(), j.path("amount").asLong(), j.path("currency").asText());
+                j.path("payment_id").asText(), j.path("amount").asLong(), j.path("currency").asText(),
+                j.path("receipt").asText(""));
     }
 
     public boolean verifyWebhookSignature(String raw, String signature) {
