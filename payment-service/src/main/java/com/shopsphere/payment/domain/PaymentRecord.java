@@ -142,6 +142,22 @@ public class PaymentRecord {
         }
     }
 
+    public void beginExplicitRefundRetry(String newIdempotencyKey) {
+        if (!"CAPTURED".equals(this.status) || this.providerPaymentId == null) {
+            throw new IllegalStateException("Only a captured payment can be refunded");
+        }
+        if (!"FAILED".equals(this.refundStatus) || this.refundProviderId == null) {
+            throw new IllegalStateException("Only a provider-confirmed failed refund can be retried");
+        }
+        if (newIdempotencyKey == null || newIdempotencyKey.isBlank()
+                || newIdempotencyKey.equals(this.refundIdempotencyKey)) {
+            throw new IllegalArgumentException("A new refund attempt requires a new idempotency key");
+        }
+        this.refundProviderId = null;
+        this.refundIdempotencyKey = newIdempotencyKey;
+        this.refundStatus = "PENDING";
+    }
+
     public void reconcileRefund(String refundId, String providerStatus) {
         requireMatchingRefund(refundId);
         String normalized = providerStatus == null ? "" : providerStatus.toLowerCase(java.util.Locale.ROOT);
