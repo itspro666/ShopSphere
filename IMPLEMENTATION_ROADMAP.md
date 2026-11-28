@@ -428,6 +428,15 @@ This baseline was derived from the initial repository review. Agents must re-che
 
 ---
 
+### Additional deployment, CORS, and logging review (2026-11-29)
+- Gateway topology review: `docker-compose.yml` publishes the gateway and service ports on host loopback only. This reduces direct remote access through host-published ports, but Docker's default shared application network still permits container-to-container reachability; loopback publishing is not an internal service-isolation boundary. Production deployment must restrict service ingress to the gateway and explicitly segment service/database/broker networks before claiming gateway-only access.
+- The gateway rate-limit zone keys on `$http_cf_connecting_ip`. This is trustworthy only when the gateway is reachable exclusively through the configured Cloudflare Tunnel/edge path that overwrites that header. The Compose loopback binding supports that intended topology, but a local/direct path can supply an arbitrary header. Keep the application interceptor on the socket peer address until an explicit trusted-proxy contract and ingress allowlist are deployed; do not enable framework-wide forwarded-header trust.
+- The Nginx access log previously recorded raw `X-Forwarded-For`, `CF-Connecting-IP`, and `$request` (which includes query strings). Replaced this diagnostic format with status, method, and normalized path only, avoiding query-string and forwarded-header values in routine access logs. This is a source change; Nginx syntax/runtime validation has not been run.
+- CORS review: the frontend Vite server proxies `/api` and `/media` to the local gateway, and the gateway routes the API under the same origin. The user-service OAuth2 flow uses a short-lived session for authorization state while the application security context remains JWT/stateless. No permissive wildcard CORS policy was found in the reviewed security configuration. Keep same-origin proxying as the default; if a separate production frontend origin is introduced, define exact allowed origins/methods/headers and credential behavior per service rather than enabling wildcard origins. Environment-specific deployment origins still need confirmation.
+- Customer order ownership review: create/idempotency lookup is scoped by authenticated user ID; get/history queries are user-scoped; cancellation locks the order and filters by owner before mutation. This is source review only; runtime authorization tests remain pending.
+- Payment event review: order/payment listeners use persisted processed-event IDs and transactional outbox publication, while late captured payments for cancelled orders request compensation. Concurrent duplicate-delivery behavior, database uniqueness races, and end-to-end retry ordering still require integration tests; no runtime conclusion is claimed.
+- No tests, builds, Nginx checks, or GitHub Actions were run for this review. Phase 1 remains IN PROGRESS.
+
 ## 4. Cross-phase engineering standards
 
 These apply to every phase:
