@@ -11,6 +11,7 @@ import com.shopsphere.payment.api.PaymentDtos.MockCompleteRequest;
 import com.shopsphere.payment.api.PaymentDtos.RefundCase;
 import com.shopsphere.payment.api.PaymentDtos.VerifyRequest;
 import com.shopsphere.payment.domain.PaymentRecord;
+import com.shopsphere.payment.repo.RefundReconciliationAuditRepository;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.shopsphere.payment.repo.PaymentRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,12 +31,14 @@ public class PaymentService {
     private final OutboxService outbox;
     private final ObjectMapper mapper;
     private final ProcessedEventRepository processedWebhooks;
+    private final RefundReconciliationAuditRepository refundAudit;
     private final RefundExecutionService refundExecution;
     private final String mode;
     private final boolean mockEnabled;
 
     public PaymentService(PaymentRepository repo, PaymentProvider provider, OutboxService outbox,
                           ObjectMapper mapper, ProcessedEventRepository processedWebhooks,
+                          RefundReconciliationAuditRepository refundAudit,
                           RefundExecutionService refundExecution,
                           @Value("${app.payment.provider:mock}") String mode,
                           @Value("${app.payment.mock-enabled:false}") boolean mockEnabled) {
@@ -44,6 +47,7 @@ public class PaymentService {
         this.outbox = outbox;
         this.mapper = mapper;
         this.processedWebhooks = processedWebhooks;
+        this.refundAudit = refundAudit;
         this.refundExecution = refundExecution;
         this.mode = mode;
         this.mockEnabled = mockEnabled;
