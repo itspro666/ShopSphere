@@ -57,6 +57,10 @@ public class NotificationOutboxMessage {
     public String getSubject() { return subject; }
     public String getBody() { return body; }
     public int getAttempts() { return attempts; }
+    public String getStatus() { return status; }
+    public Instant getNextAttemptAt() { return nextAttemptAt; }
+    public Instant getSentAt() { return sentAt; }
+    public String getLastErrorCode() { return lastErrorCode; }
 
     public void claim() {
         this.status = "SENDING";
