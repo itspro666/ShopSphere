@@ -160,7 +160,7 @@ public class RefundExecutionService {
 
     private void submit(RefundCommand command, String action, String actorUserId) {
         PaymentProvider.ProviderRefund refund = provider.refund(command.providerPaymentId(),
-                command.amountMinor(), command.idempotencyKey(), "lr-" + command.orderId());
+                command.amountMinor(), command.idempotencyKey(), "lr-" + command.orderId(), command.currency());
         if (refund == null || refund.id() == null || refund.id().isBlank()
                 || !command.providerPaymentId().equals(refund.paymentId())
                 || refund.amount() != command.amountMinor()
