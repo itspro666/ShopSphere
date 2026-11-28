@@ -76,9 +76,12 @@ public class RefundExecutionService {
         if (!"CAPTURED".equals(snapshot.getStatus()) || snapshot.getProviderPaymentId() == null) {
             throw new IllegalStateException("A captured payment is required for refund reconciliation");
         }
+        if (snapshot.getRefundIdempotencyKey() == null || snapshot.getRefundIdempotencyKey().isBlank()) {
+            throw new IllegalStateException("Refund attempt has no persisted idempotency key; manual investigation is required");
+        }
         PaymentProvider.ProviderRefund providerRefund;
         if (snapshot.getRefundProviderId() == null || snapshot.getRefundProviderId().isBlank()) {
-            if (!"PENDING".equals(snapshot.getRefundStatus()) || snapshot.getRefundIdempotencyKey() == null) {
+            if (!"PENDING".equals(snapshot.getRefundStatus())) {
                 throw new IllegalStateException("No uncertain refund attempt is available to reconcile");
             }
             String expectedReceipt = receipt(snapshot.getRefundIdempotencyKey());
@@ -97,7 +100,7 @@ public class RefundExecutionService {
         return requiresNew.execute(status -> {
             PaymentRecord payment = payments.findLockedByOrderId(orderId)
                     .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
-            if (!snapshot.getRefundIdempotencyKey().equals(payment.getRefundIdempotencyKey())
+            if (!java.util.Objects.equals(snapshot.getRefundIdempotencyKey(), payment.getRefundIdempotencyKey())
                     || !java.util.Objects.equals(snapshot.getRefundProviderId(), payment.getRefundProviderId())) {
                 throw new IllegalStateException("Refund attempt changed during reconciliation; refresh and retry");
             }
@@ -176,7 +179,8 @@ public class RefundExecutionService {
         if (refund == null || refund.id() == null || refund.id().isBlank()
                 || !command.providerPaymentId().equals(refund.paymentId())
                 || refund.amount() != command.amountMinor()
-                || !command.currency().equals(refund.currency())) {
+                || !command.currency().equals(refund.currency())
+                || !receipt(command.idempotencyKey()).equals(refund.receipt())) {
             throw new IllegalStateException("Payment provider returned a mismatched refund response");
         }
         String providerStatus = refund.status() == null ? "" : refund.status().toLowerCase(java.util.Locale.ROOT);
@@ -209,6 +213,7 @@ public class RefundExecutionService {
         long expected = payment.getAmount().movePointRight(2)
                 .setScale(0, RoundingMode.UNNECESSARY).longValueExact();
         if (refund == null || refund.id() == null || refund.id().isBlank()
+                || payment.getRefundIdempotencyKey() == null || payment.getRefundIdempotencyKey().isBlank()
                 || !payment.getProviderPaymentId().equals(refund.paymentId())
                 || expected != refund.amount() || !payment.getCurrency().equals(refund.currency())
                 || !receipt(payment.getRefundIdempotencyKey()).equals(refund.receipt())
