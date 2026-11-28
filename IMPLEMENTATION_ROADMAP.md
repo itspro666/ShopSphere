@@ -124,7 +124,10 @@ This baseline was derived from the initial repository review. Agents must re-che
 - Implemented late-payment compensation: when Order Service receives PaymentSucceeded for an already-cancelled order, it emits RefundRequested instead of resurrecting the order. Payment Service consumes the request, locks the payment record, verifies that it is captured, and requests a full refund.
 - Added refund lifecycle columns through forward-only Flyway migration V2. A deterministic per-order refund idempotency key is persisted and reused on redelivery; provider response identifiers and amount/payment matching are checked before recording the refund as submitted.
 - Added Razorpay normal-refund integration using the documented X-Refund-Idempotency header and identical request parameters on retries. The mock provider returns a development-only simulated refund. Reference: https://razorpay.com/docs/api/refunds/normal-refunds-idempotent/
-- Refund status currently records provider submission, not final bank settlement. Refund webhook/reconciliation handling, operational retry/runbooks, and tests remain pending. No tests or GitHub Actions were run.  
+- Added refund webhook handling for Razorpay `refund.created`, `refund.processed`, and `refund.failed`. The endpoint now requires Razorpay's event-ID header; the ID is namespaced and persisted through the existing processed-event table for duplicate delivery protection. Refund updates validate payment ID, refund ID, amount, currency, and provider status.
+- Refund state transitions are guarded against mismatched refund IDs and out-of-order downgrade from PROCESSED to SUBMITTED/FAILED. A failed refund is recorded for manual reconciliation; automatic creation of a new refund attempt is intentionally not implemented until a safe operational workflow is defined.
+- Added domain tests for valid refund transitions, invalid state, duplicate submission, mismatched refund ID, and out-of-order webhook state. Tests have **not** been run.
+- Refund status distinguishes provider submission from final processing. Production webhook subscription must include `refund.created`, `refund.processed`, and `refund.failed`. Operational retry/reconciliation runbooks and integration tests remain pending. No tests or GitHub Actions were run.  
 - Implementation branch: `feature/phase-1-security-payment-reliability`. Record the resulting PR/commit and actual verification results here after review.
 
 ---
@@ -435,7 +438,7 @@ These apply to every phase:
 
 ## 5. Current execution pointer
 
-**Next action:** Continue **Phase 1 — Security and Payment Reliability** by completing refund webhook/reconciliation and retry operations, then review authentication abuse protection and admin authorization. Add focused tests for token revocation, payment/webhook idempotency, late-success compensation, and event ordering. Do not mark checklist items complete until verification evidence exists.
+**Next action:** Continue **Phase 1 — Security and Payment Reliability** with refund operational recovery and reconciliation, then review authentication abuse protection and admin authorization. Add integration tests for payment/webhook deduplication, late-success compensation, event ordering, and Redis-backed token revocation. Do not mark checklist items complete until verification evidence exists.
 
 **Current phase:** Phase 1  
 **Current phase status:** IN PROGRESS  
