@@ -1,11 +1,15 @@
 package com.shopsphere.payment.service;
 
 import java.math.BigDecimal;
+import java.util.List;
 
 public interface PaymentProvider {
     ProviderOrder createOrder(String orderId, BigDecimal amount, String currency);
     boolean verifyCheckoutSignature(String providerOrderId, String paymentId, String signature);
     ProviderPayment fetchPayment(String paymentId);
+    default List<ProviderPayment> fetchPaymentsForOrder(String providerOrderId) {
+        throw new UnsupportedOperationException("Order payment reconciliation is not supported by the configured provider");
+    }
     boolean verifyWebhookSignature(String rawBody, String signature);
     String keyId();
 
