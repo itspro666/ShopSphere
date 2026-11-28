@@ -144,6 +144,10 @@ This baseline was derived from the initial repository review. Agents must re-che
 - A terminal FAILED late-refund event no longer causes endless Kafka redelivery. A retry remains an explicit ADMIN action.
 - Payment webhook ordering now permits a signed, amount/currency/order-validated captured event to recover a local FAILED payment state. The order saga then confirms or compensates according to the current order state.
 - JWT session revocation now rejects a null/unconfirmed Redis increment result. Added a focused test for this failure case (not run).
+- Added ADMIN-only payment reconciliation for stuck PENDING/FAILED Razorpay payments. It retrieves all provider payment attempts for the provider order, requires exactly one captured attempt matching payment ID/order ID/amount/currency, and only then updates the local payment and emits PaymentSucceeded through the outbox.
+- Ambiguous cases (multiple captures, mismatched amount/currency/order, missing captured payment) are not guessed or silently mutated; they are surfaced for manual provider investigation. Payment reconciliation actions have a dedicated V5 audit table.
+- Added bounded Razorpay HTTP connect/read timeouts (3s/10s) so provider calls cannot wait indefinitely.
+- Added an ADMIN-only refund audit history endpoint and persisted idempotency keys for each refund attempt using V4.
 - Registration now uses a generic response for an already-registered email to reduce account enumeration; added a focused test (not run).
 - No tests or GitHub Actions have been run. All verification is intentionally deferred to the user's local Git checkout after feature implementation is complete.
 - Added tests for provider reconciliation transitions, stale-state protection, unknown provider status, and explicit retry guard conditions. Tests have **not** been run.
