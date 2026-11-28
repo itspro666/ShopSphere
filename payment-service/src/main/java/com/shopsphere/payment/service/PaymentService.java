@@ -8,6 +8,7 @@ import com.shopsphere.common.outbox.ProcessedEvent;
 import com.shopsphere.common.outbox.ProcessedEventRepository;
 import com.shopsphere.common.security.CurrentUser;
 import com.shopsphere.payment.api.PaymentDtos.MockCompleteRequest;
+import com.shopsphere.payment.api.PaymentDtos.RefundCase;
 import com.shopsphere.payment.api.PaymentDtos.VerifyRequest;
 import com.shopsphere.payment.domain.PaymentRecord;
 import com.shopsphere.payment.repo.PaymentRepository;
@@ -18,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -204,6 +206,45 @@ public class PaymentService {
         } else if (!"pending".equalsIgnoreCase(status) && !"processed".equalsIgnoreCase(status)) {
             throw new IllegalArgumentException("Refund created event has an unexpected status");
         }
+    }
+
+    @Transactional(readOnly = true)
+    public List<RefundCase> refundCases() {
+        return repo.findTop100ByRefundStatusInOrderByCreatedAtDesc(
+                        List.of("PENDING", "SUBMITTED", "FAILED"))
+                .stream()
+                .map(payment -> new RefundCase(payment.getOrderId(), payment.getId(),
+                        payment.getRefundStatus(), payment.getRefundProviderId(),
+                        payment.getAmount().toPlainString(), payment.getCurrency(),
+                        payment.getCreatedAt()))
+                .toList();
+    }
+
+    @Transactional
+    public RefundCase reconcileRefund(String orderId) {
+        PaymentRecord payment = repo.findLockedByOrderId(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
+        if (!"CAPTURED".equals(payment.getStatus())) {
+            throw new IllegalStateException("Only captured payments can have a refund reconciled");
+        }
+        if (payment.getRefundProviderId() == null || payment.getRefundProviderId().isBlank()) {
+            throw new IllegalStateException(
+                    "No provider refund ID is recorded. The original request outcome is uncertain; do not create a new refund.");
+        }
+        PaymentProvider.ProviderRefund providerRefund = provider.fetchRefund(payment.getRefundProviderId());
+        long expectedAmount = payment.getAmount().movePointRight(2)
+                .setScale(0, RoundingMode.UNNECESSARY).longValueExact();
+        if (providerRefund == null
+                || !payment.getRefundProviderId().equals(providerRefund.id())
+                || !payment.getProviderPaymentId().equals(providerRefund.paymentId())
+                || providerRefund.amount() != expectedAmount
+                || !payment.getCurrency().equals(providerRefund.currency())) {
+            throw new IllegalStateException("Provider refund details do not match the recorded payment; manual investigation is required");
+        }
+        payment.reconcileRefund(providerRefund.id(), providerRefund.status());
+        return new RefundCase(payment.getOrderId(), payment.getId(), payment.getRefundStatus(),
+                payment.getRefundProviderId(), payment.getAmount().toPlainString(),
+                payment.getCurrency(), payment.getCreatedAt());
     }
 
     private Map<String, Object> capturedResponse(String orderId, String message) {
