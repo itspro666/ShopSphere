@@ -40,6 +40,12 @@ public class PaymentController {
         return Map.of("status", "accepted");
     }
 
+    @PostMapping("/api/admin/payments/{orderId}/reconcile")
+    public com.shopsphere.payment.service.PaymentReconciliationService.PaymentReconciliationResult reconcilePayment(
+            @PathVariable String orderId) {
+        return service.reconcilePayment(orderId);
+    }
+
     @GetMapping("/api/admin/payments/refunds")
     public List<RefundCase> refundCases() {
         return service.refundCases();
