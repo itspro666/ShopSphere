@@ -66,7 +66,7 @@ public class RazorpayPaymentProvider implements PaymentProvider {
     }
 
     public java.util.List<ProviderPayment> fetchPaymentsForOrder(String providerOrderId) {
-        JsonNode root = auth(client.get().uri("/orders/{id}/payments", providerOrderId))
+        JsonNode root = auth(client.get().uri("/orders/{id}/payments?count=100", providerOrderId))
                 .retrieve().body(JsonNode.class);
         java.util.List<ProviderPayment> payments = new java.util.ArrayList<>();
         for (JsonNode item : root.path("items")) {
