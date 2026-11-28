@@ -517,3 +517,5 @@ These apply to every phase:
 - Added `docs/operations/NETWORK_SECURITY.md` documenting the topology, local loopback-published development ports, production requirement to publish only approved gateway/tunnel ingress, and the Cloudflare trusted-header contract.
 - The Cloudflare Tunnel is not provisioned by this Compose file. The CF-Connecting-IP rate-limit key is safe only when the deployed tunnel/edge overwrites the header and direct untrusted gateway ingress is blocked. Application-level abuse controls continue to use the socket peer and do not trust forwarded headers.
 - Compose rendering, DNS/connectivity, service reachability, Nginx behavior, and production tunnel policy have not been verified. Treat this as source-level network segmentation, not proof of production isolation.
+
+- Network topology refinement: removed redundant per-service egress networks. Each service's dedicated gateway-facing bridge also provides its outbound route, avoiding multiple competing default gateways; the gateway remains the only peer on each service-specific ingress network.
