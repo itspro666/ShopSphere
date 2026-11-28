@@ -228,6 +228,7 @@ public class AdminCatalogService {
         }
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     public String csvTemplate() {
         return TEMPLATE;
     }
@@ -237,6 +238,7 @@ public class AdminCatalogService {
      * short database transaction. Remote calls are deliberately outside a DB
      * transaction. If validation or persistence fails, staged media is deleted.
      */
+    @PreAuthorize("hasRole('ADMIN')")
     public BulkImportResult importCsv(String rawCsv) {
         if (!importLock.tryAcquire()) {
             throw new AdminOperationConflictException("Another bulk product import is already being processed. Please retry after it finishes.");
