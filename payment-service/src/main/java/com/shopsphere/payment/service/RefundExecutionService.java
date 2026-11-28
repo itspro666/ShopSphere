@@ -62,6 +62,37 @@ public class RefundExecutionService {
     }
 
     @PreAuthorize("hasRole('ADMIN')")
+    public com.shopsphere.payment.api.PaymentDtos.RefundCase reconcileRefund(String orderId, String actorUserId) {
+        PaymentRecord snapshot = payments.findByOrderId(orderId)
+                .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
+        if (!"CAPTURED".equals(snapshot.getStatus())
+                || snapshot.getRefundProviderId() == null || snapshot.getRefundProviderId().isBlank()) {
+            throw new IllegalStateException("A captured payment with a recorded provider refund ID is required");
+        }
+
+        // Provider I/O is deliberately outside the database transaction and row lock.
+        String expectedRefundId = snapshot.getRefundProviderId();
+        PaymentProvider.ProviderRefund providerRefund = provider.fetchRefund(expectedRefundId);
+        validateProviderRefund(snapshot, providerRefund);
+
+        return requiresNew.execute(status -> {
+            PaymentRecord payment = payments.findLockedByOrderId(orderId)
+                    .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
+            if (!expectedRefundId.equals(payment.getRefundProviderId())) {
+                throw new IllegalStateException("Refund attempt changed during reconciliation; refresh and retry");
+            }
+            String previousStatus = payment.getRefundStatus();
+            payment.reconcileRefund(providerRefund.id(), providerRefund.status());
+            audit.save(new RefundReconciliationAudit(payment.getId(), payment.getOrderId(),
+                    actorUserId, "RECONCILE", expectedRefundId, providerRefund.id(),
+                    previousStatus, payment.getRefundStatus()));
+            return new com.shopsphere.payment.api.PaymentDtos.RefundCase(
+                    payment.getOrderId(), payment.getId(), payment.getRefundStatus(),
+                    payment.getRefundProviderId(), payment.getAmount().toPlainString(),
+                    payment.getCurrency(), payment.getCreatedAt());
+        });
+    }
+
     public void retryFailedRefund(String orderId, String actorUserId) {
         PaymentRecord snapshot = payments.findByOrderId(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
