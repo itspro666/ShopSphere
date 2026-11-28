@@ -7,6 +7,8 @@ services:
   # ==========================================
   mysql:
     image: mysql:8.4
+    networks:
+      - backend_data
 
     command:
       - "--character-set-server=utf8mb4"
@@ -42,6 +44,8 @@ services:
   # ==========================================
   redis:
     image: redis:7.4-alpine
+    networks:
+      - backend_data
 
     command:
       - redis-server
@@ -71,6 +75,8 @@ services:
   # ==========================================
   kafka:
     image: apache/kafka:4.0.2
+    networks:
+      - backend_data
 
     mem_limit: 1g
 
@@ -124,6 +130,10 @@ services:
   # USER SERVICE
   # ==========================================
   user-service:
+    networks:
+      - backend_data
+      - gateway_user
+      - user_egress
     build:
       context: ./user-service
       dockerfile: Dockerfile
@@ -195,6 +205,11 @@ services:
   # PRODUCT SERVICE
   # ==========================================
   product-service:
+    networks:
+      - backend_data
+      - gateway_product
+      - order_product
+      - product_egress
     build:
       context: .
       args:
@@ -250,6 +265,11 @@ services:
   # ORDER SERVICE
   # ==========================================
   order-service:
+    networks:
+      - backend_data
+      - gateway_order
+      - order_product
+      - order_egress
     build:
       context: .
       args:
@@ -296,6 +316,10 @@ services:
   # PAYMENT SERVICE
   # ==========================================
   payment-service:
+    networks:
+      - backend_data
+      - gateway_payment
+      - payment_egress
     build:
       context: .
       args:
@@ -350,6 +374,11 @@ services:
   # NGINX API GATEWAY
   # ==========================================
   gateway:
+    networks:
+      - gateway_user
+      - gateway_product
+      - gateway_order
+      - gateway_payment
     image: nginx:1.27-alpine
 
     ports:
@@ -372,6 +401,9 @@ services:
   # PROMETHEUS
   # ==========================================
   prometheus:
+    networks:
+      - backend_data
+      - observability
     image: prom/prometheus:v3.5.0
 
     profiles:
@@ -388,6 +420,8 @@ services:
   # GRAFANA
   # ==========================================
   grafana:
+    networks:
+      - observability
     image: grafana/grafana:12.1.0
 
     profiles:
@@ -399,6 +433,36 @@ services:
     volumes:
       - grafana_data:/var/lib/grafana
 
+
+
+# ==========================================
+# NETWORK SEGMENTATION
+# ==========================================
+networks:
+  backend_data:
+    driver: bridge
+    internal: true
+  gateway_user:
+    driver: bridge
+  gateway_product:
+    driver: bridge
+  gateway_order:
+    driver: bridge
+  gateway_payment:
+    driver: bridge
+  order_product:
+    driver: bridge
+    internal: true
+  user_egress:
+    driver: bridge
+  product_egress:
+    driver: bridge
+  order_egress:
+    driver: bridge
+  payment_egress:
+    driver: bridge
+  observability:
+    driver: bridge
 
 # ==========================================
 # PERSISTENT VOLUMES
