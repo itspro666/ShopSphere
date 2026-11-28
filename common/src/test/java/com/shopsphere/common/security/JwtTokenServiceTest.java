@@ -62,6 +62,13 @@ class JwtTokenServiceTest {
     }
 
     @Test
+    void revocationFailsClosedWhenRedisDoesNotConfirmIncrement() {
+        when(values.increment("shopsphere:security:token-version:user-1")).thenReturn(null);
+
+        assertThrows(IllegalStateException.class, () -> tokens.revokeAllSessions("user-1"));
+    }
+
+    @Test
     void revocationFailsClosedWhenRedisIsUnavailable() {
         when(values.get(anyString())).thenThrow(new IllegalStateException("Redis unavailable"));
 
