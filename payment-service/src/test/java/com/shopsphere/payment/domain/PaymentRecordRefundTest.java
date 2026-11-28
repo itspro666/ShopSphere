@@ -1,0 +1,89 @@
+package com.shopsphere.payment.domain;
+
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class PaymentRecordRefundTest {
+
+    private PaymentRecord capturedPayment() {
+        PaymentRecord payment = new PaymentRecord(
+                "order-123", "user-123", "customer@example.com",
+                "RAZORPAY", new BigDecimal("125.50"), "INR");
+        payment.providerOrder("provider-order-123");
+        payment.captured("provider-payment-123");
+        return payment;
+    }
+
+    @Test
+    void refundMustStartOnlyForCapturedPayment() {
+        PaymentRecord payment = new PaymentRecord(
+                "order-123", "user-123", "customer@example.com",
+                "RAZORPAY", new BigDecimal("125.50"), "INR");
+
+        assertThrows(IllegalStateException.class, () -> payment.beginRefund("refund-key-123"));
+    }
+
+    @Test
+    void refundTransitionsFromPendingToSubmittedToProcessed() {
+        PaymentRecord payment = capturedPayment();
+
+        payment.beginRefund("refund-key-123");
+        assertEquals("PENDING", payment.getRefundStatus());
+
+        payment.refundSubmitted("refund-provider-123");
+        assertEquals("SUBMITTED", payment.getRefundStatus());
+
+        payment.refundProcessed("refund-provider-123");
+        assertEquals("PROCESSED", payment.getRefundStatus());
+    }
+
+    @Test
+    void refundFailureIsRecordedAndCannotBeSilentlyRetriedWithSameOperation() {
+        PaymentRecord payment = capturedPayment();
+
+        payment.beginRefund("refund-key-123");
+        payment.refundSubmitted("refund-provider-123");
+        payment.refundFailed("refund-provider-123");
+
+        assertEquals("FAILED", payment.getRefundStatus());
+        assertThrows(IllegalStateException.class, () -> payment.beginRefund("refund-key-123"));
+    }
+
+    @Test
+    void duplicateSubmissionIsIdempotentForSameRefundId() {
+        PaymentRecord payment = capturedPayment();
+
+        payment.beginRefund("refund-key-123");
+        payment.refundSubmitted("refund-provider-123");
+        payment.refundSubmitted("refund-provider-123");
+
+        assertEquals("SUBMITTED", payment.getRefundStatus());
+        assertEquals("refund-provider-123", payment.getRefundProviderId());
+    }
+
+    @Test
+    void outOfOrderCreatedWebhookCannotDowngradeProcessedRefund() {
+        PaymentRecord payment = capturedPayment();
+
+        payment.beginRefund("refund-key-123");
+        payment.refundSubmitted("refund-provider-123");
+        payment.refundProcessed("refund-provider-123");
+        payment.refundSubmitted("refund-provider-123");
+
+        assertEquals("PROCESSED", payment.getRefundStatus());
+    }
+
+    @Test
+    void mismatchedRefundIdIsRejected() {
+        PaymentRecord payment = capturedPayment();
+
+        payment.beginRefund("refund-key-123");
+        payment.refundSubmitted("refund-provider-123");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> payment.refundProcessed("another-refund"));
+    }
+}
