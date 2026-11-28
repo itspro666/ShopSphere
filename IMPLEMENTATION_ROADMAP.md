@@ -120,7 +120,11 @@ This baseline was derived from the initial repository review. Agents must re-che
 - Started JWT session-version revocation using shared Redis state. Newly issued access tokens carry a token-version claim; all services using the shared JWT verifier reject tokens whose version is stale. Password reset and password change increment the user's version, invalidating previously issued access tokens. Redis errors fail closed.  
 - Added focused unit tests for token acceptance, revocation, re-issuance, and Redis unavailability. **Tests have not yet been run**, so the related checklist item remains unchecked.  
 - No database migration is required for this Redis-backed approach. Existing tokens without a version claim are treated as version 0 for compatibility until a user's session version is incremented.  
-- Pending review: Redis availability/latency implications across all authenticated service requests, operational behavior during Redis recovery, and test execution.  
+- Pending review: Redis availability/latency implications across all authenticated service requests, operational behavior during Redis recovery, and test execution.
+- Implemented late-payment compensation: when Order Service receives PaymentSucceeded for an already-cancelled order, it emits RefundRequested instead of resurrecting the order. Payment Service consumes the request, locks the payment record, verifies that it is captured, and requests a full refund.
+- Added refund lifecycle columns through forward-only Flyway migration V2. A deterministic per-order refund idempotency key is persisted and reused on redelivery; provider response identifiers and amount/payment matching are checked before recording the refund as submitted.
+- Added Razorpay normal-refund integration using the documented X-Refund-Idempotency header and identical request parameters on retries. The mock provider returns a development-only simulated refund. Reference: https://razorpay.com/docs/api/refunds/normal-refunds-idempotent/
+- Refund status currently records provider submission, not final bank settlement. Refund webhook/reconciliation handling, operational retry/runbooks, and tests remain pending. No tests or GitHub Actions were run.  
 - Implementation branch: `feature/phase-1-security-payment-reliability`. Record the resulting PR/commit and actual verification results here after review.
 
 ---
@@ -431,7 +435,7 @@ These apply to every phase:
 
 ## 5. Current execution pointer
 
-**Next action:** Start **Phase 1 — Security and Payment Reliability**, beginning with a fresh inspection of the current authentication/session and payment/order lifecycle implementations. Produce a short file-by-file plan before editing. Implement incrementally, add focused tests, and update the Phase 1 checkboxes and evidence as work is genuinely completed.
+**Next action:** Continue **Phase 1 — Security and Payment Reliability** by completing refund webhook/reconciliation and retry operations, then review authentication abuse protection and admin authorization. Add focused tests for token revocation, payment/webhook idempotency, late-success compensation, and event ordering. Do not mark checklist items complete until verification evidence exists.
 
 **Current phase:** Phase 1  
 **Current phase status:** IN PROGRESS  
