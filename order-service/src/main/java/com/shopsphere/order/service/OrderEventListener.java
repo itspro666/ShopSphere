@@ -85,8 +85,14 @@ public class OrderEventListener {
                     order.confirm();
                     publishConfirmation(order);
                 }
-                // A late success never transitions CANCELLED back to CONFIRMED.
-                // Payment compensation/refund is handled by the payment reliability phase.
+                // A late success must never resurrect a cancelled order. Request a
+                // durable payment-side compensation instead; the payment consumer
+                // performs the provider refund with a stable idempotency key.
+                else if ("CANCELLED".equals(order.getStatus())) {
+                    outbox.publishLater(KafkaTopics.ORDER_EVENTS, "RefundRequested", order.getId(),
+                            Map.of("orderId", order.getId(),
+                                    "reason", "Payment was captured after the order was cancelled"));
+                }
             }
             case "PaymentFailed" -> {
                 if ("PAYMENT_PENDING".equals(order.getStatus()) ||
