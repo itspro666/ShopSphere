@@ -11,8 +11,6 @@ import com.shopsphere.payment.api.PaymentDtos.MockCompleteRequest;
 import com.shopsphere.payment.api.PaymentDtos.RefundCase;
 import com.shopsphere.payment.api.PaymentDtos.VerifyRequest;
 import com.shopsphere.payment.domain.PaymentRecord;
-import com.shopsphere.payment.domain.RefundReconciliationAudit;
-import com.shopsphere.payment.repo.RefundReconciliationAuditRepository;
 import org.springframework.security.access.prepost.PreAuthorize;
 import com.shopsphere.payment.repo.PaymentRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -32,14 +30,12 @@ public class PaymentService {
     private final OutboxService outbox;
     private final ObjectMapper mapper;
     private final ProcessedEventRepository processedWebhooks;
-    private final RefundReconciliationAuditRepository refundAudit;
     private final RefundExecutionService refundExecution;
     private final String mode;
     private final boolean mockEnabled;
 
     public PaymentService(PaymentRepository repo, PaymentProvider provider, OutboxService outbox,
                           ObjectMapper mapper, ProcessedEventRepository processedWebhooks,
-                          RefundReconciliationAuditRepository refundAudit,
                           RefundExecutionService refundExecution,
                           @Value("${app.payment.provider:mock}") String mode,
                           @Value("${app.payment.mock-enabled:false}") boolean mockEnabled) {
@@ -48,7 +44,6 @@ public class PaymentService {
         this.outbox = outbox;
         this.mapper = mapper;
         this.processedWebhooks = processedWebhooks;
-        this.refundAudit = refundAudit;
         this.refundExecution = refundExecution;
         this.mode = mode;
         this.mockEnabled = mockEnabled;
@@ -235,36 +230,8 @@ public class PaymentService {
     }
 
     @PreAuthorize("hasRole('ADMIN')")
-    @Transactional
     public RefundCase reconcileRefund(String orderId) {
-        PaymentRecord payment = repo.findLockedByOrderId(orderId)
-                .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
-        if (!"CAPTURED".equals(payment.getStatus())) {
-            throw new IllegalStateException("Only captured payments can have a refund reconciled");
-        }
-        if (payment.getRefundProviderId() == null || payment.getRefundProviderId().isBlank()) {
-            throw new IllegalStateException(
-                    "No provider refund ID is recorded. The original request outcome is uncertain; do not create a new refund.");
-        }
-        String previousStatus = payment.getRefundStatus();
-        String previousRefundId = payment.getRefundProviderId();
-        PaymentProvider.ProviderRefund providerRefund = provider.fetchRefund(previousRefundId);
-        long expectedAmount = payment.getAmount().movePointRight(2)
-                .setScale(0, RoundingMode.UNNECESSARY).longValueExact();
-        if (providerRefund == null
-                || !payment.getRefundProviderId().equals(providerRefund.id())
-                || !payment.getProviderPaymentId().equals(providerRefund.paymentId())
-                || providerRefund.amount() != expectedAmount
-                || !payment.getCurrency().equals(providerRefund.currency())) {
-            throw new IllegalStateException("Provider refund details do not match the recorded payment; manual investigation is required");
-        }
-        payment.reconcileRefund(providerRefund.id(), providerRefund.status());
-        refundAudit.save(new RefundReconciliationAudit(payment.getId(), payment.getOrderId(),
-                CurrentUser.require().userId(), "RECONCILE", previousRefundId,
-                providerRefund.id(), previousStatus, payment.getRefundStatus()));
-        return new RefundCase(payment.getOrderId(), payment.getId(), payment.getRefundStatus(),
-                payment.getRefundProviderId(), payment.getAmount().toPlainString(),
-                payment.getCurrency(), payment.getCreatedAt());
+        return refundExecution.reconcileRefund(orderId, CurrentUser.require().userId());
     }
 
     @PreAuthorize("hasRole('ADMIN')")
