@@ -160,7 +160,7 @@ public class RefundExecutionService {
 
     private void submit(RefundCommand command, String action, String actorUserId) {
         PaymentProvider.ProviderRefund refund = provider.refund(command.providerPaymentId(),
-                command.amountMinor(), command.idempotencyKey(), "lr-" + command.orderId(), command.currency());
+                command.amountMinor(), command.idempotencyKey(), receipt(command.idempotencyKey()), command.currency());
         if (refund == null || refund.id() == null || refund.id().isBlank()
                 || !command.providerPaymentId().equals(refund.paymentId())
                 || refund.amount() != command.amountMinor()
@@ -196,12 +196,16 @@ public class RefundExecutionService {
     private void validateProviderRefund(PaymentRecord payment, PaymentProvider.ProviderRefund refund) {
         long expected = payment.getAmount().movePointRight(2)
                 .setScale(0, RoundingMode.UNNECESSARY).longValueExact();
-        if (refund == null || !payment.getRefundProviderId().equals(refund.id())
+        if (refund == null || refund.id() == null || refund.id().isBlank()
                 || !payment.getProviderPaymentId().equals(refund.paymentId())
-                || expected != refund.amount() || !payment.getCurrency().equals(refund.currency())) {
+                || expected != refund.amount() || !payment.getCurrency().equals(refund.currency())
+                || !receipt(payment.getRefundIdempotencyKey()).equals(refund.receipt())
+                || (payment.getRefundProviderId() != null && !payment.getRefundProviderId().equals(refund.id()))) {
             throw new IllegalStateException("Provider refund details do not match the payment; retry refused");
         }
     }
+
+    private String receipt(String idempotencyKey) { return "r-" + idempotencyKey; }
 
     private record RefundCommand(String orderId, String paymentId, String providerPaymentId,
                                  String idempotencyKey, long amountMinor, String currency) {}
