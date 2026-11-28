@@ -45,6 +45,11 @@ public class PaymentController {
         return service.refundCases();
     }
 
+    @GetMapping("/api/admin/payments/refunds/{orderId}/audit")
+    public List<RefundAuditEntry> refundAudit(@PathVariable String orderId) {
+        return service.refundAudit(orderId);
+    }
+
     @PostMapping("/api/admin/payments/refunds/{orderId}/reconcile")
     public RefundCase reconcileRefund(@PathVariable String orderId) {
         return service.reconcileRefund(orderId);
