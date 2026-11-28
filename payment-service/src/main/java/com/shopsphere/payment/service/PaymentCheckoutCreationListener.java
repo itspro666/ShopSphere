@@ -1,0 +1,85 @@
+package com.shopsphere.payment.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopsphere.common.events.EventEnvelope;
+import com.shopsphere.common.events.KafkaTopics;
+import com.shopsphere.common.outbox.OutboxService;
+import com.shopsphere.common.outbox.ProcessedEventRepository;
+import com.shopsphere.payment.domain.PaymentRecord;
+import com.shopsphere.payment.repo.PaymentRepository;
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.Map;
+
+/**
+ * Performs provider checkout creation outside a database transaction.
+ * Razorpay receipt lookup makes retries recover the same provider order if the
+ * provider accepted a request but the response or local commit was lost.
+ */
+@Component
+public class PaymentCheckoutCreationListener {
+    private final ObjectMapper mapper;
+    private final PaymentProvider provider;
+    private final PaymentRepository payments;
+    private final ProcessedEventRepository processed;
+    private final OutboxService outbox;
+    private final TransactionTemplate transaction;
+
+    public PaymentCheckoutCreationListener(ObjectMapper mapper, PaymentProvider provider,
+                                            PaymentRepository payments,
+                                            ProcessedEventRepository processed,
+                                            OutboxService outbox,
+                                            PlatformTransactionManager transactionManager) {
+        this.mapper = mapper;
+        this.provider = provider;
+        this.payments = payments;
+        this.processed = processed;
+        this.outbox = outbox;
+        this.transaction = new TransactionTemplate(transactionManager);
+        this.transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
+    @KafkaListener(topics = KafkaTopics.PAYMENT_EVENTS,
+            groupId = "payment-checkout-creation-v1")
+    public void createCheckout(String raw) throws Exception {
+        EventEnvelope event = mapper.readValue(raw, EventEnvelope.class);
+        if (!"PaymentCheckoutRequested".equals(event.type())) return;
+        if (event.eventId() == null || event.eventId().isBlank()
+                || event.eventId().length() > 36 || event.aggregateId() == null
+                || event.aggregateId().isBlank()) {
+            throw new IllegalArgumentException("Checkout event is missing a valid event or order ID");
+        }
+
+        String orderId = event.aggregateId();
+        PaymentRecord snapshot = payments.findByOrderId(orderId)
+                .orElseThrow(() -> new IllegalStateException("Checkout requested before payment record exists"));
+        if (!"CREATING".equals(snapshot.getStatus())) {
+            transaction.executeWithoutResult(status -> processed.claim(event.eventId()));
+            return;
+        }
+
+        // No DB transaction is open during this external network call.
+        PaymentProvider.ProviderOrder providerOrder =
+                provider.createOrder(orderId, snapshot.getAmount(), snapshot.getCurrency());
+        if (providerOrder == null || providerOrder.id() == null || providerOrder.id().isBlank()) {
+            throw new IllegalStateException("Payment provider returned an invalid checkout order");
+        }
+
+        transaction.executeWithoutResult(status -> {
+            if (processed.claim(event.eventId()) != 1) return;
+            PaymentRecord payment = payments.findLockedByOrderId(orderId)
+                    .orElseThrow(() -> new IllegalStateException("Payment record disappeared during checkout creation"));
+            if (!"CREATING".equals(payment.getStatus())) return;
+
+            payment.providerOrder(providerOrder.id());
+            outbox.publishLater(KafkaTopics.PAYMENT_EVENTS, "PaymentInitiated", orderId,
+                    Map.of("orderId", orderId, "providerOrderId", providerOrder.id(),
+                            "keyId", provider.keyId(), "amount", payment.getAmount().toPlainString(),
+                            "currency", payment.getCurrency()));
+        });
+    }
+}
