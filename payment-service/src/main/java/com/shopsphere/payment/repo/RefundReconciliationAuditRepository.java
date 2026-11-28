@@ -5,4 +5,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface RefundReconciliationAuditRepository
         extends JpaRepository<RefundReconciliationAudit, String> {
+    boolean existsByPaymentIdAndResultingRefundId(String paymentId, String resultingRefundId);
 }
