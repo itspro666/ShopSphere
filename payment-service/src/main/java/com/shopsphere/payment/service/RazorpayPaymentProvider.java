@@ -45,14 +45,70 @@ public class RazorpayPaymentProvider implements PaymentProvider {
     }
 
     public ProviderOrder createOrder(String orderId, BigDecimal amount, String currency) {
-        long paise = amount.multiply(new BigDecimal("100")).setScale(0, RoundingMode.HALF_UP).longValueExact();
-        JsonNode j = auth(client.post().uri("/orders")
-                .body(Map.of("amount", paise, "currency", currency, "receipt", orderId,
-                        "notes", Map.of("shopsphere_order_id", orderId))))
+        long paise = amount.multiply(new BigDecimal("100"))
+                .setScale(0, RoundingMode.HALF_UP).longValueExact();
+
+        // Razorpay documents receipt as a unique merchant reference. Look it up
+        // before creating so a Kafka redelivery can recover an order created just
+        // before a process/database failure instead of creating another checkout.
+        ProviderOrder existing = findOrderByReceipt(orderId, paise, currency);
+        if (existing != null) return existing;
+
+        try {
+            JsonNode created = auth(client.post().uri("/orders")
+                    .body(Map.of("amount", paise, "currency", currency, "receipt", orderId,
+                            "notes", Map.of("shopsphere_order_id", orderId))))
+                    .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
+                        throw new IllegalStateException(
+                                "Payment provider order creation failed: HTTP " + res.getStatusCode());
+                    }).body(JsonNode.class);
+            return parseOrder(created, orderId, paise, currency);
+        } catch (RuntimeException creationFailure) {
+            // The provider may have created the order even when the HTTP response
+            // was lost. Resolve by the same receipt before allowing the listener to
+            // treat the initiation as failed.
+            try {
+                ProviderOrder recovered = findOrderByReceipt(orderId, paise, currency);
+                if (recovered != null) return recovered;
+            } catch (RuntimeException lookupFailure) {
+                creationFailure.addSuppressed(lookupFailure);
+            }
+            throw creationFailure;
+        }
+    }
+
+    private ProviderOrder findOrderByReceipt(String receipt, long expectedAmount, String expectedCurrency) {
+        JsonNode root = auth(client.get().uri(uriBuilder -> uriBuilder.path("/orders")
+                        .queryParam("receipt", receipt).queryParam("count", 2).build()))
                 .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
-                    throw new IllegalStateException("Payment provider order creation failed: HTTP " + res.getStatusCode());
+                    throw new IllegalStateException(
+                            "Payment provider order lookup failed: HTTP " + res.getStatusCode());
                 }).body(JsonNode.class);
-        return new ProviderOrder(j.path("id").asText());
+        if (root == null || !root.path("items").isArray()) {
+            throw new IllegalStateException("Payment provider returned an invalid order lookup response");
+        }
+
+        JsonNode items = root.path("items");
+        if (items.size() > 1) {
+            throw new IllegalStateException(
+                    "Multiple provider orders match the payment receipt; manual reconciliation is required");
+        }
+        if (items.isEmpty()) return null;
+        return parseOrder(items.get(0), receipt, expectedAmount, expectedCurrency);
+    }
+
+    private ProviderOrder parseOrder(JsonNode order, String expectedReceipt,
+                                     long expectedAmount, String expectedCurrency) {
+        String id = order == null ? "" : order.path("id").asText("");
+        String receipt = order == null ? "" : order.path("receipt").asText("");
+        long amount = order == null ? -1 : order.path("amount").asLong(-1);
+        String currency = order == null ? "" : order.path("currency").asText("");
+        if (id.isBlank() || !expectedReceipt.equals(receipt)
+                || amount != expectedAmount || !expectedCurrency.equals(currency)) {
+            throw new IllegalStateException(
+                    "Payment provider order does not match the expected receipt, amount, and currency");
+        }
+        return new ProviderOrder(id);
     }
 
     public boolean verifyCheckoutSignature(String providerOrderId, String paymentId, String signature) {
