@@ -18,6 +18,20 @@ class PaymentRecordRefundTest {
     }
 
     @Test
+    void authoritativeCaptureCanRecoverPaymentAfterOutOfOrderFailure() {
+        PaymentRecord payment = new PaymentRecord(
+                "order-123", "user-123", "customer@example.com",
+                "RAZORPAY", new BigDecimal("125.50"), "INR");
+        payment.providerOrder("provider-order-123");
+        payment.failed();
+
+        payment.captured("provider-payment-123");
+
+        assertEquals("CAPTURED", payment.getStatus());
+        assertEquals("provider-payment-123", payment.getProviderPaymentId());
+    }
+
+    @Test
     void refundMustStartOnlyForCapturedPayment() {
         PaymentRecord payment = new PaymentRecord(
                 "order-123", "user-123", "customer@example.com",
