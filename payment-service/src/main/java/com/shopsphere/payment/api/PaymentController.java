@@ -50,6 +50,16 @@ public class PaymentController {
         return service.reconcileRefund(orderId);
     }
 
+    @PostMapping("/api/admin/payments/refunds/{orderId}/retry")
+    public Map<String, String> retryRefund(@PathVariable String orderId) {
+        return service.retryRefund(orderId);
+    }
+
+    @PostMapping("/api/admin/payments/refunds/{orderId}/resume")
+    public Map<String, String> resumeRefund(@PathVariable String orderId) {
+        return service.resumeRefund(orderId);
+    }
+
     @GetMapping("/api/payments/mode")
     public Map<String, String> mode() {
         return Map.of("provider", mode,
