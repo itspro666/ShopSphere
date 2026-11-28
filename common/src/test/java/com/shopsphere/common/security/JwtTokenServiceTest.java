@@ -62,6 +62,26 @@ class JwtTokenServiceTest {
     }
 
     @Test
+    void tokenIssuanceRejectsMissingIdentityAndRoles() {
+        assertThrows(IllegalArgumentException.class,
+                () -> tokens.issue(" ", "customer@example.com", false, List.of("CUSTOMER")));
+        assertThrows(IllegalArgumentException.class,
+                () -> tokens.issue("user-1", " ", false, List.of("CUSTOMER")));
+        assertThrows(IllegalArgumentException.class,
+                () -> tokens.issue("user-1", "customer@example.com", false, List.of()));
+        assertThrows(IllegalArgumentException.class,
+                () -> tokens.issue("user-1", "customer@example.com", false, java.util.Arrays.asList("CUSTOMER", null)));
+    }
+
+    @Test
+    void malformedRedisTokenVersionFailsClosed() {
+        when(values.get("shopsphere:security:token-version:user-1")).thenReturn("not-a-number");
+
+        assertThrows(IllegalStateException.class,
+                () -> tokens.issue("user-1", "customer@example.com", false, List.of("CUSTOMER")));
+    }
+
+    @Test
     void revocationFailsClosedWhenRedisDoesNotConfirmIncrement() {
         when(values.increment("shopsphere:security:token-version:user-1")).thenReturn(null);
 
