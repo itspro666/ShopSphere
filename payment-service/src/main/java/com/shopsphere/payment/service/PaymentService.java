@@ -198,13 +198,17 @@ public class PaymentService {
             throw new IllegalArgumentException("Refund webhook amount or currency does not match the payment");
         }
 
-        if ("PENDING".equals(payment.getRefundStatus())) {
+        if (!refundId.equals(payment.getRefundProviderId())) {
             if (refundAudit.existsByPaymentIdAndResultingRefundId(payment.getId(), refundId)) {
                 return; // Delayed webhook from a superseded, previously failed attempt.
             }
+            if (!"PENDING".equals(payment.getRefundStatus()) || payment.getRefundProviderId() != null) {
+                throw new IllegalArgumentException("Refund webhook does not match the active refund operation");
+            }
+        }
+        if ("PENDING".equals(payment.getRefundStatus())
+                && payment.getRefundProviderId() == null) {
             payment.refundSubmitted(refundId);
-        } else if (!refundId.equals(payment.getRefundProviderId())) {
-            throw new IllegalArgumentException("Refund webhook does not match the active refund operation");
         }
 
         if ("refund.processed".equals(event)
