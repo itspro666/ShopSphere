@@ -149,6 +149,7 @@ This baseline was derived from the initial repository review. Agents must re-che
 - Added bounded Razorpay HTTP connect/read timeouts (3s/10s) so provider calls cannot wait indefinitely.
 - Added an ADMIN-only refund audit history endpoint and persisted idempotency keys for each refund attempt using V4.
 - Registration now uses a generic response for an already-registered email to reduce account enumeration; added a focused test (not run).
+- Admin MFA remains open. A production TOTP/recovery-code flow needs an explicit encryption-key, secret-rotation, and account-recovery policy; do not store plaintext MFA seeds or add an insecure partial implementation. Trusted-proxy configuration and CORS deployment policy also remain to be verified.
 - No tests or GitHub Actions have been run. All verification is intentionally deferred to the user's local Git checkout after feature implementation is complete.
 - Added tests for provider reconciliation transitions, stale-state protection, unknown provider status, and explicit retry guard conditions. Tests have **not** been run.
 - Implementation branch: `feature/phase-1-security-payment-reliability`. Record the resulting PR/commit and actual verification results here after review.
