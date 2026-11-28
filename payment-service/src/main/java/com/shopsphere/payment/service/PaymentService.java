@@ -34,6 +34,7 @@ public class PaymentService {
     private final ProcessedEventRepository processedWebhooks;
     private final RefundReconciliationAuditRepository refundAudit;
     private final RefundExecutionService refundExecution;
+    private final PaymentReconciliationService paymentReconciliation;
     private final String mode;
     private final boolean mockEnabled;
 
@@ -41,6 +42,7 @@ public class PaymentService {
                           ObjectMapper mapper, ProcessedEventRepository processedWebhooks,
                           RefundReconciliationAuditRepository refundAudit,
                           RefundExecutionService refundExecution,
+                          PaymentReconciliationService paymentReconciliation,
                           @Value("${app.payment.provider:mock}") String mode,
                           @Value("${app.payment.mock-enabled:false}") boolean mockEnabled) {
         this.repo = repo;
@@ -50,6 +52,7 @@ public class PaymentService {
         this.processedWebhooks = processedWebhooks;
         this.refundAudit = refundAudit;
         this.refundExecution = refundExecution;
+        this.paymentReconciliation = paymentReconciliation;
         this.mode = mode;
         this.mockEnabled = mockEnabled;
     }
@@ -251,6 +254,11 @@ public class PaymentService {
                         entry.getIdempotencyKey(), entry.getPreviousStatus(),
                         entry.getResultingStatus(), entry.getCreatedAt()))
                 .toList();
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    public PaymentReconciliationService.PaymentReconciliationResult reconcilePayment(String orderId) {
+        return paymentReconciliation.reconcile(orderId);
     }
 
     @PreAuthorize("hasRole('ADMIN')")
