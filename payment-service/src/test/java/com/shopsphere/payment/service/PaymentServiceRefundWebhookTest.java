@@ -24,6 +24,19 @@ class PaymentServiceRefundWebhookTest {
     private static final String RECEIPT = "r-" + IDEMPOTENCY_KEY;
 
     @Test
+    void duplicateWebhookDeliverySkipsBusinessProcessingWhenAtomicClaimAlreadyExists() throws Exception {
+        Fixture fixture = fixture(false);
+        when(fixture.processedEvents().claim(anyString())).thenReturn(0);
+
+        fixture.service().webhook(payload("refund.created", "pending", RECEIPT),
+                "valid-signature", "event-duplicate");
+
+        verify(fixture.processedEvents()).claim(anyString());
+        verify(fixture.servicePayments()).findLockedByProviderPaymentId(anyString());
+        assertEquals("PENDING", fixture.payment().getRefundStatus());
+    }
+
+    @Test
     void pendingAttemptAdoptsRefundOnlyWhenWebhookReceiptMatches() throws Exception {
         Fixture fixture = fixture(false);
 
@@ -102,7 +115,7 @@ class PaymentServiceRefundWebhookTest {
                 new ObjectMapper(), processedEvents, refundAudit, refundExecution,
                 paymentReconciliation, "razorpay", false);
 
-        return new Fixture(payment, service, processedEvents);
+        return new Fixture(payment, service, processedEvents, payments);
     }
 
     private String payload(String event, String status, String receipt) {
@@ -127,5 +140,5 @@ class PaymentServiceRefundWebhookTest {
     }
 
     private record Fixture(PaymentRecord payment, PaymentService service,
-                           ProcessedEventRepository processedEvents) {}
+                           ProcessedEventRepository processedEvents, PaymentRepository servicePayments) {}
 }
