@@ -20,17 +20,17 @@ public class PaymentEventListener {
     private final RefundExecutionService refunds;
     private final OutboxService outbox;
     private final PaymentProvider provider;
-    private final OrderEmailNotifier notifier;
+    private final NotificationOutboxService notifications;
 
     public PaymentEventListener(ObjectMapper mapper, ProcessedEventRepository processed,
                                 RefundExecutionService refunds, OutboxService outbox,
-                                PaymentProvider provider, OrderEmailNotifier notifier) {
+                                PaymentProvider provider, NotificationOutboxService notifications) {
         this.mapper = mapper;
         this.processed = processed;
         this.refunds = refunds;
         this.outbox = outbox;
         this.provider = provider;
-        this.notifier = notifier;
+        this.notifications = notifications;
     }
 
     @KafkaListener(topics = KafkaTopics.ORDER_EVENTS, groupId = "payment-service-events-v1")
@@ -64,8 +64,7 @@ public class PaymentEventListener {
         String subject = "Order " + order + (confirmed ? " confirmed" : " cancelled");
         String detail = "Order " + order + " status: " + (confirmed ? "confirmed" : "cancelled")
                 + ". " + event.payload().path("reason").asText("");
-        outbox.publishLater(KafkaTopics.PAYMENT_EVENTS, "OrderEmailRequested", order,
-                Map.of("recipient", email, "subject", subject, "body", detail));
+        notifications.enqueue(email, subject, detail);
     }
 
     private void create(EventEnvelope event) {
