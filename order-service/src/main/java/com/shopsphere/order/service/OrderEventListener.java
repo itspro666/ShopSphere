@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shopsphere.common.events.EventEnvelope;
 import com.shopsphere.common.events.KafkaTopics;
 import com.shopsphere.common.outbox.OutboxService;
-import com.shopsphere.common.outbox.ProcessedEvent;
 import com.shopsphere.common.outbox.ProcessedEventRepository;
 import com.shopsphere.order.domain.CustomerOrder;
 import com.shopsphere.order.repo.OrderRepository;
@@ -42,12 +41,10 @@ public class OrderEventListener {
     }
 
     private void handle(EventEnvelope event) {
-        if (processed.existsById(event.eventId())) return;
+        if (!claim(event)) return;
+
         CustomerOrder order = orders.findLockedById(event.aggregateId()).orElse(null);
-        if (order == null) {
-            processed.save(new ProcessedEvent(event.eventId()));
-            return;
-        }
+        if (order == null) return;
 
         switch (event.type()) {
             case "InventoryReserved" -> {
@@ -104,7 +101,14 @@ public class OrderEventListener {
             }
             default -> { }
         }
-        processed.save(new ProcessedEvent(event.eventId()));
+    }
+
+    private boolean claim(EventEnvelope event) {
+        if (event == null || event.eventId() == null
+                || event.eventId().isBlank() || event.eventId().length() > 36) {
+            throw new IllegalArgumentException("Event is missing a valid event ID");
+        }
+        return processed.claim(event.eventId()) == 1;
     }
 
     private void handleReservationExpiry(CustomerOrder order) {
