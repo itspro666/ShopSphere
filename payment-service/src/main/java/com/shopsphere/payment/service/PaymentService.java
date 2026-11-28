@@ -9,6 +9,7 @@ import com.shopsphere.common.outbox.ProcessedEventRepository;
 import com.shopsphere.common.security.CurrentUser;
 import com.shopsphere.payment.api.PaymentDtos.MockCompleteRequest;
 import com.shopsphere.payment.api.PaymentDtos.RefundCase;
+import com.shopsphere.payment.api.PaymentDtos.RefundAuditEntry;
 import com.shopsphere.payment.api.PaymentDtos.VerifyRequest;
 import com.shopsphere.payment.domain.PaymentRecord;
 import com.shopsphere.payment.repo.RefundReconciliationAuditRepository;
@@ -237,6 +238,18 @@ public class PaymentService {
                         payment.getRefundStatus(), payment.getRefundProviderId(),
                         payment.getAmount().toPlainString(), payment.getCurrency(),
                         payment.getCreatedAt()))
+                .toList();
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(readOnly = true)
+    public List<RefundAuditEntry> refundAudit(String orderId) {
+        return refundAudit.findByOrderIdOrderByCreatedAtAsc(orderId).stream()
+                .map(entry -> new RefundAuditEntry(entry.getId(), entry.getOrderId(),
+                        entry.getPaymentId(), entry.getActorUserId(), entry.getAction(),
+                        entry.getPreviousRefundId(), entry.getResultingRefundId(),
+                        entry.getIdempotencyKey(), entry.getPreviousStatus(),
+                        entry.getResultingStatus(), entry.getCreatedAt()))
                 .toList();
     }
 
