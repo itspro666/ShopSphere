@@ -7,6 +7,7 @@ public class MockPaymentProvider implements PaymentProvider {
  public boolean verifyCheckoutSignature(String o,String p,String s){return false;}
  public ProviderPayment fetchPayment(String p){return new ProviderPayment(p,"","created",0,"INR");}
  public boolean verifyWebhookSignature(String raw,String sig){return false;}
- public ProviderRefund refund(String paymentId,long amountMinor,String idempotencyKey,String receipt){return new ProviderRefund("mock_refund_"+idempotencyKey,"processed",paymentId,amountMinor);}
+ public ProviderRefund refund(String paymentId,long amountMinor,String idempotencyKey,String receipt){return new ProviderRefund("mock_refund_"+idempotencyKey,"processed",paymentId,amountMinor,"INR");}
+ public ProviderRefund fetchRefund(String refundId){throw new UnsupportedOperationException("Refund reconciliation requires the Razorpay provider");}
  public String keyId(){return key;}
 }
