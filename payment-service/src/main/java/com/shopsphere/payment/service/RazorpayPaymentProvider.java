@@ -1,13 +1,77 @@
 package com.shopsphere.payment.service;
-import com.fasterxml.jackson.databind.JsonNode;import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;import org.springframework.beans.factory.annotation.Value;import org.springframework.http.HttpStatusCode;import org.springframework.stereotype.Component;import org.springframework.web.client.RestClient;import java.math.BigDecimal;import java.math.RoundingMode;import java.util.Map;
-@Component @ConditionalOnProperty(name="app.payment.provider",havingValue="razorpay")
+
+import com.fasterxml.jackson.databind.JsonNode;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.Map;
+
+@Component
+@ConditionalOnProperty(name = "app.payment.provider", havingValue = "razorpay")
 public class RazorpayPaymentProvider implements PaymentProvider {
- private final RestClient client;private final String keyId,keySecret,webhookSecret;
- public RazorpayPaymentProvider(@Value("${app.payment.razorpay.key-id}") String keyId,@Value("${app.payment.razorpay.key-secret}") String keySecret,@Value("${app.payment.razorpay.webhook-secret}") String webhookSecret){if(keyId.isBlank()||keySecret.length()<16||webhookSecret.length()<16)throw new IllegalArgumentException("Razorpay key and webhook secrets must be configured in Razorpay mode");this.keyId=keyId;this.keySecret=keySecret;this.webhookSecret=webhookSecret;this.client=RestClient.builder().baseUrl("https://api.razorpay.com/v1").build();}
- private RestClient.RequestHeadersSpec<?> auth(RestClient.RequestHeadersSpec<?> spec){spec.headers(h->h.setBasicAuth(keyId,keySecret));return spec;}
- public ProviderOrder createOrder(String orderId,BigDecimal amount,String currency){long paise=amount.multiply(new BigDecimal("100")).setScale(0,RoundingMode.HALF_UP).longValueExact();JsonNode j=auth(client.post().uri("/orders").body(Map.of("amount",paise,"currency",currency,"receipt",orderId,"notes",Map.of("shopsphere_order_id",orderId)))).retrieve().onStatus(HttpStatusCode::isError,(req,res)->{throw new IllegalStateException("Payment provider order creation failed: HTTP "+res.getStatusCode());}).body(JsonNode.class);return new ProviderOrder(j.path("id").asText());}
- public boolean verifyCheckoutSignature(String providerOrderId,String paymentId,String signature){return SignatureSupport.equal(SignatureSupport.hmac(keySecret,providerOrderId+"|"+paymentId),signature);}
- public ProviderPayment fetchPayment(String paymentId){JsonNode j=auth(client.get().uri("/payments/{id}",paymentId)).retrieve().body(JsonNode.class);return new ProviderPayment(j.path("id").asText(),j.path("order_id").asText(),j.path("status").asText(),j.path("amount").asLong(),j.path("currency").asText());}
- public boolean verifyWebhookSignature(String raw,String signature){return SignatureSupport.equal(SignatureSupport.hmac(webhookSecret,raw),signature);}
- public String keyId(){return keyId;}
+    private final RestClient client;
+    private final String keyId;
+    private final String keySecret;
+    private final String webhookSecret;
+
+    public RazorpayPaymentProvider(
+            @Value("${app.payment.razorpay.key-id}") String keyId,
+            @Value("${app.payment.razorpay.key-secret}") String keySecret,
+            @Value("${app.payment.razorpay.webhook-secret}") String webhookSecret) {
+        if (keyId.isBlank() || keySecret.length() < 16 || webhookSecret.length() < 16) {
+            throw new IllegalArgumentException("Razorpay key and webhook secrets must be configured in Razorpay mode");
+        }
+        this.keyId = keyId;
+        this.keySecret = keySecret;
+        this.webhookSecret = webhookSecret;
+        this.client = RestClient.builder().baseUrl("https://api.razorpay.com/v1").build();
+    }
+
+    private RestClient.RequestHeadersSpec<?> auth(RestClient.RequestHeadersSpec<?> spec) {
+        spec.headers(h -> h.setBasicAuth(keyId, keySecret));
+        return spec;
+    }
+
+    public ProviderOrder createOrder(String orderId, BigDecimal amount, String currency) {
+        long paise = amount.multiply(new BigDecimal("100")).setScale(0, RoundingMode.HALF_UP).longValueExact();
+        JsonNode j = auth(client.post().uri("/orders")
+                .body(Map.of("amount", paise, "currency", currency, "receipt", orderId,
+                        "notes", Map.of("shopsphere_order_id", orderId))))
+                .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
+                    throw new IllegalStateException("Payment provider order creation failed: HTTP " + res.getStatusCode());
+                }).body(JsonNode.class);
+        return new ProviderOrder(j.path("id").asText());
+    }
+
+    public boolean verifyCheckoutSignature(String providerOrderId, String paymentId, String signature) {
+        return SignatureSupport.equal(SignatureSupport.hmac(keySecret, providerOrderId + "|" + paymentId), signature);
+    }
+
+    public ProviderPayment fetchPayment(String paymentId) {
+        JsonNode j = auth(client.get().uri("/payments/{id}", paymentId)).retrieve().body(JsonNode.class);
+        return new ProviderPayment(j.path("id").asText(), j.path("order_id").asText(),
+                j.path("status").asText(), j.path("amount").asLong(), j.path("currency").asText());
+    }
+
+    public ProviderRefund refund(String paymentId, long amountMinor, String idempotencyKey, String receipt) {
+        JsonNode j = auth(client.post().uri("/payments/{id}/refund", paymentId)
+                .header("X-Refund-Idempotency", idempotencyKey)
+                .body(Map.of("amount", amountMinor, "receipt", receipt)))
+                .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
+                    throw new IllegalStateException("Payment refund request failed: HTTP " + res.getStatusCode());
+                }).body(JsonNode.class);
+        return new ProviderRefund(j.path("id").asText(), j.path("status").asText(),
+                j.path("payment_id").asText(), j.path("amount").asLong());
+    }
+
+    public boolean verifyWebhookSignature(String raw, String signature) {
+        return SignatureSupport.equal(SignatureSupport.hmac(webhookSecret, raw), signature);
+    }
+
+    public String keyId() { return keyId; }
 }
