@@ -9,8 +9,7 @@ import java.time.Instant;
 @Entity
 @Table(name = "outbox_events")
 public class OutboxEvent {
-    @Id
-    @Column(length = 36)
+    @Id @Column(length = 36)
     private String id;
     @Column(nullable = false, length = 120)
     private String topic;
@@ -52,10 +51,25 @@ public class OutboxEvent {
     public String getAggregateKey() { return aggregateKey; }
     public String getPayload() { return payload; }
     public int getAttempts() { return attempts; }
+    public Instant getCreatedAt() { return createdAt; }
+    public Instant getDeadLetteredAt() { return deadLetteredAt; }
+    public String getLastErrorCode() { return lastErrorCode; }
 
     public void claim(String token, Instant leaseUntil) {
         this.claimToken = token;
         this.claimedUntil = leaseUntil;
         this.attempts++;
+    }
+
+    public void requeueDead() {
+        if (deadLetteredAt == null) {
+            throw new IllegalStateException("Only dead-lettered outbox events can be replayed");
+        }
+        deadLetteredAt = null;
+        attempts = 0;
+        nextAttemptAt = Instant.now();
+        claimedUntil = null;
+        claimToken = null;
+        lastErrorCode = null;
     }
 }
