@@ -2,6 +2,7 @@ package com.shopsphere.user.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
@@ -55,7 +56,14 @@ public class AuthAbuseProtectionInterceptor implements HandlerInterceptor {
         // Do not trust X-Forwarded-For unless a trusted-proxy contract is explicitly configured.
         String source = request.getRemoteAddr();
         String key = PREFIX + endpoint + ":" + sha256(source == null ? "unknown" : source);
-        Long count = redis.execute(INCREMENT_WITH_TTL, List.of(key), Integer.toString(windowSeconds));
+        Long count;
+        try {
+            count = redis.execute(INCREMENT_WITH_TTL, List.of(key), Integer.toString(windowSeconds));
+        } catch (DataAccessException unavailable) {
+            response.sendError(HttpServletResponse.SC_SERVICE_UNAVAILABLE,
+                    "Authentication protection is temporarily unavailable");
+            return false;
+        }
 
         // Redis is security-critical for these endpoints: fail closed rather than silently
         // disabling abuse protection during a Redis outage.
