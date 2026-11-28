@@ -73,30 +73,42 @@ public class RefundExecutionService {
     public com.shopsphere.payment.api.PaymentDtos.RefundCase reconcileRefund(String orderId, String actorUserId) {
         PaymentRecord snapshot = payments.findByOrderId(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
-        if (!"CAPTURED".equals(snapshot.getStatus())
-                || snapshot.getRefundProviderId() == null || snapshot.getRefundProviderId().isBlank()) {
-            throw new IllegalStateException("A captured payment with a recorded provider refund ID is required");
+        if (!"CAPTURED".equals(snapshot.getStatus()) || snapshot.getProviderPaymentId() == null) {
+            throw new IllegalStateException("A captured payment is required for refund reconciliation");
         }
-
-        // Provider I/O is deliberately outside the database transaction and row lock.
-        String expectedRefundId = snapshot.getRefundProviderId();
-        PaymentProvider.ProviderRefund providerRefund = provider.fetchRefund(expectedRefundId);
+        PaymentProvider.ProviderRefund providerRefund;
+        if (snapshot.getRefundProviderId() == null || snapshot.getRefundProviderId().isBlank()) {
+            if (!"PENDING".equals(snapshot.getRefundStatus()) || snapshot.getRefundIdempotencyKey() == null) {
+                throw new IllegalStateException("No uncertain refund attempt is available to reconcile");
+            }
+            String expectedReceipt = receipt(snapshot.getRefundIdempotencyKey());
+            var matches = provider.fetchRefundsForPayment(snapshot.getProviderPaymentId()).stream()
+                    .filter(item -> item != null && expectedReceipt.equals(item.receipt())).toList();
+            if (matches.size() != 1) {
+                throw new IllegalStateException(matches.isEmpty()
+                        ? "No refund found for this attempt; resume with the same idempotency key"
+                        : "Multiple refunds match this attempt receipt; manual investigation is required");
+            }
+            providerRefund = matches.get(0);
+        } else {
+            providerRefund = provider.fetchRefund(snapshot.getRefundProviderId());
+        }
         validateProviderRefund(snapshot, providerRefund);
-
         return requiresNew.execute(status -> {
             PaymentRecord payment = payments.findLockedByOrderId(orderId)
                     .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
-            if (!expectedRefundId.equals(payment.getRefundProviderId())) {
+            if (!snapshot.getRefundIdempotencyKey().equals(payment.getRefundIdempotencyKey())
+                    || !java.util.Objects.equals(snapshot.getRefundProviderId(), payment.getRefundProviderId())) {
                 throw new IllegalStateException("Refund attempt changed during reconciliation; refresh and retry");
             }
             String previousStatus = payment.getRefundStatus();
+            if (payment.getRefundProviderId() == null) payment.refundSubmitted(providerRefund.id());
             payment.reconcileRefund(providerRefund.id(), providerRefund.status());
             audit.save(new RefundReconciliationAudit(payment.getId(), payment.getOrderId(),
-                    actorUserId, "RECONCILE", expectedRefundId, providerRefund.id(),
+                    actorUserId, "RECONCILE", snapshot.getRefundProviderId(), providerRefund.id(),
                     payment.getRefundIdempotencyKey(), previousStatus, payment.getRefundStatus()));
-            return new com.shopsphere.payment.api.PaymentDtos.RefundCase(
-                    payment.getOrderId(), payment.getId(), payment.getRefundStatus(),
-                    payment.getRefundProviderId(), payment.getAmount().toPlainString(),
+            return new com.shopsphere.payment.api.PaymentDtos.RefundCase(payment.getOrderId(), payment.getId(),
+                    payment.getRefundStatus(), payment.getRefundProviderId(), payment.getAmount().toPlainString(),
                     payment.getCurrency(), payment.getCreatedAt());
         });
     }
