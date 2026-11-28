@@ -5,7 +5,7 @@
 The Compose topology separates ingress, service-to-service traffic, data infrastructure, and outbound provider access.
 
 - `gateway` joins only the four gateway-facing networks and routes HTTP traffic to the corresponding service.
-- Each application service joins its own gateway-facing network and its own egress network.
+- Each application service joins its own gateway-facing network (which also provides that service's outbound route) and the internal backend-data network.
 - MySQL, Redis, and Kafka join the internal `backend_data` network. Application services join that network to reach their infrastructure dependencies.
 - Order Service and Product Service share the dedicated internal `order_product` network because Order Service calls Product Service directly for catalogue/inventory operations.
 - The observability network is separate; Prometheus joins it and the internal data network to scrape service metrics, while Grafana joins only the observability network.
