@@ -77,6 +77,40 @@ class PaymentRecordRefundTest {
     }
 
     @Test
+    void providerReconciliationCanConfirmProcessedRefund() {
+        PaymentRecord payment = capturedPayment();
+        payment.beginRefund("refund-key-123");
+        payment.refundSubmitted("refund-provider-123");
+
+        payment.reconcileRefund("refund-provider-123", "processed");
+
+        assertEquals("PROCESSED", payment.getRefundStatus());
+    }
+
+    @Test
+    void providerReconciliationDoesNotDowngradeProcessedRefund() {
+        PaymentRecord payment = capturedPayment();
+        payment.beginRefund("refund-key-123");
+        payment.refundSubmitted("refund-provider-123");
+        payment.refundProcessed("refund-provider-123");
+
+        payment.reconcileRefund("refund-provider-123", "pending");
+        payment.reconcileRefund("refund-provider-123", "failed");
+
+        assertEquals("PROCESSED", payment.getRefundStatus());
+    }
+
+    @Test
+    void providerReconciliationRejectsUnknownStatus() {
+        PaymentRecord payment = capturedPayment();
+        payment.beginRefund("refund-key-123");
+        payment.refundSubmitted("refund-provider-123");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> payment.reconcileRefund("refund-provider-123", "unknown"));
+    }
+
+    @Test
     void mismatchedRefundIdIsRejected() {
         PaymentRecord payment = capturedPayment();
 
