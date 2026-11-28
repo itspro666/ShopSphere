@@ -13,7 +13,7 @@ public interface PaymentProvider {
     boolean verifyWebhookSignature(String rawBody, String signature);
     String keyId();
 
-    default ProviderRefund refund(String paymentId, long amountMinor, String idempotencyKey, String receipt) {
+    default ProviderRefund refund(String paymentId, long amountMinor, String idempotencyKey, String receipt, String currency) {
         throw new UnsupportedOperationException("Refunds are not supported by the configured payment provider");
     }
 
