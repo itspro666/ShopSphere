@@ -10,6 +10,8 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.RoundingMode;
@@ -43,6 +45,7 @@ public class RefundExecutionService {
         return payments.save(payment);
     }
 
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void executeLatePaymentRefund(String orderId) {
         RefundCommand command = requiresNew.execute(status -> {
             PaymentRecord payment = payments.findLockedByOrderId(orderId)
