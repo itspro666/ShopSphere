@@ -2,7 +2,6 @@ package com.shopsphere.payment.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shopsphere.common.outbox.OutboxService;
-import com.shopsphere.common.outbox.ProcessedEvent;
 import com.shopsphere.common.outbox.ProcessedEventRepository;
 import com.shopsphere.payment.domain.PaymentRecord;
 import com.shopsphere.payment.repo.PaymentRepository;
@@ -33,7 +32,7 @@ class PaymentServiceRefundWebhookTest {
 
         assertEquals("SUBMITTED", fixture.payment().getRefundStatus());
         assertEquals(REFUND_ID, fixture.payment().getRefundProviderId());
-        verify(fixture.processedEvents()).save(any(ProcessedEvent.class));
+        verify(fixture.processedEvents()).claim(anyString());
     }
 
     @Test
@@ -45,7 +44,7 @@ class PaymentServiceRefundWebhookTest {
 
         assertEquals("PENDING", fixture.payment().getRefundStatus());
         assertNull(fixture.payment().getRefundProviderId());
-        verify(fixture.processedEvents(), never()).save(any(ProcessedEvent.class));
+        verify(fixture.processedEvents()).claim(anyString());
     }
 
     @Test
@@ -94,6 +93,7 @@ class PaymentServiceRefundWebhookTest {
         when(provider.verifyWebhookSignature(anyString(), anyString())).thenReturn(true);
 
         ProcessedEventRepository processedEvents = mock(ProcessedEventRepository.class);
+        when(processedEvents.claim(anyString())).thenReturn(1);
         RefundReconciliationAuditRepository refundAudit = mock(RefundReconciliationAuditRepository.class);
         RefundExecutionService refundExecution = mock(RefundExecutionService.class);
         PaymentReconciliationService paymentReconciliation = mock(PaymentReconciliationService.class);
