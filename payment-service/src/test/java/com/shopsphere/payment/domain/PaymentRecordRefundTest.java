@@ -111,6 +111,29 @@ class PaymentRecordRefundTest {
     }
 
     @Test
+    void explicitRetryRequiresConfirmedFailureAndUsesNewIdempotencyKey() {
+        PaymentRecord payment = capturedPayment();
+        payment.beginRefund("refund-key-123");
+        payment.refundSubmitted("refund-provider-123");
+        payment.refundFailed("refund-provider-123");
+
+        payment.beginExplicitRefundRetry("refund-key-456");
+
+        assertEquals("PENDING", payment.getRefundStatus());
+        assertNull(payment.getRefundProviderId());
+        assertEquals("refund-key-456", payment.getRefundIdempotencyKey());
+    }
+
+    @Test
+    void explicitRetryCannotBeStartedWhileRefundOutcomeIsUncertain() {
+        PaymentRecord payment = capturedPayment();
+        payment.beginRefund("refund-key-123");
+
+        assertThrows(IllegalStateException.class,
+                () -> payment.beginExplicitRefundRetry("refund-key-456"));
+    }
+
+    @Test
     void mismatchedRefundIdIsRejected() {
         PaymentRecord payment = capturedPayment();
 
