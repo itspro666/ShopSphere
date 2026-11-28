@@ -1,8 +1,8 @@
 CREATE TABLE refund_reconciliation_audit (
-    id CHAR(36) NOT NULL,
-    payment_id CHAR(36) NOT NULL,
-    order_id CHAR(36) NOT NULL,
-    actor_user_id CHAR(36) NOT NULL,
+    id VARCHAR(36) NOT NULL,
+    payment_id VARCHAR(36) NOT NULL,
+    order_id VARCHAR(36) NOT NULL,
+    actor_user_id VARCHAR(36) NOT NULL,
     action VARCHAR(30) NOT NULL,
     previous_refund_id VARCHAR(100) NULL,
     resulting_refund_id VARCHAR(100) NULL,
