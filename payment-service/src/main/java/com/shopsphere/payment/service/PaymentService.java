@@ -33,12 +33,14 @@ public class PaymentService {
     private final ObjectMapper mapper;
     private final ProcessedEventRepository processedWebhooks;
     private final RefundReconciliationAuditRepository refundAudit;
+    private final RefundExecutionService refundExecution;
     private final String mode;
     private final boolean mockEnabled;
 
     public PaymentService(PaymentRepository repo, PaymentProvider provider, OutboxService outbox,
                           ObjectMapper mapper, ProcessedEventRepository processedWebhooks,
                           RefundReconciliationAuditRepository refundAudit,
+                          RefundExecutionService refundExecution,
                           @Value("${app.payment.provider:mock}") String mode,
                           @Value("${app.payment.mock-enabled:false}") boolean mockEnabled) {
         this.repo = repo;
@@ -47,6 +49,7 @@ public class PaymentService {
         this.mapper = mapper;
         this.processedWebhooks = processedWebhooks;
         this.refundAudit = refundAudit;
+        this.refundExecution = refundExecution;
         this.mode = mode;
         this.mockEnabled = mockEnabled;
     }
@@ -258,6 +261,20 @@ public class PaymentService {
         return new RefundCase(payment.getOrderId(), payment.getId(), payment.getRefundStatus(),
                 payment.getRefundProviderId(), payment.getAmount().toPlainString(),
                 payment.getCurrency(), payment.getCreatedAt());
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    public Map<String, String> retryRefund(String orderId) {
+        String actor = CurrentUser.require().userId();
+        refundExecution.retryFailedRefund(orderId, actor);
+        return Map.of("status", "REFUND_RETRY_SUBMITTED", "orderId", orderId);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    public Map<String, String> resumeRefund(String orderId) {
+        String actor = CurrentUser.require().userId();
+        refundExecution.resumeUncertainRefund(orderId, actor);
+        return Map.of("status", "REFUND_RETRY_SUBMITTED_WITH_EXISTING_KEY", "orderId", orderId);
     }
 
     private Map<String, Object> capturedResponse(String orderId, String message) {
