@@ -8,10 +8,14 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
+import java.util.Collection;
+import java.util.List;
 
 public interface PaymentRepository extends JpaRepository<PaymentRecord, String> {
 
     Optional<PaymentRecord> findByOrderId(String orderId);
+
+    List<PaymentRecord> findTop100ByRefundStatusInOrderByCreatedAtDesc(Collection<String> statuses);
 
     Optional<PaymentRecord> findByOrderIdAndUserId(String orderId, String userId);
 
