@@ -1,0 +1,35 @@
+# ShopSphere Network Security Contract
+
+## Docker Compose network boundaries
+
+The Compose topology separates ingress, service-to-service traffic, data infrastructure, and outbound provider access.
+
+- `gateway` joins only the four gateway-facing networks and routes HTTP traffic to the corresponding service.
+- Each application service joins its own gateway-facing network and its own egress network.
+- MySQL, Redis, and Kafka join the internal `backend_data` network. Application services join that network to reach their infrastructure dependencies.
+- Order Service and Product Service share the dedicated internal `order_product` network because Order Service calls Product Service directly for catalogue/inventory operations.
+- The observability network is separate; Prometheus joins it and the internal data network to scrape service metrics, while Grafana joins only the observability network.
+
+The shared `backend_data` network is marked `internal: true`. It is not intended as an application-to-application network: services are not attached to one another's dedicated ingress networks. The only deliberate service-to-service connection is Order-to-Product.
+
+## Host-published ports
+
+The current Compose file binds development ports to host loopback (127.0.0.1), not all host interfaces. This is a local-development convenience, not a production ingress policy. A production deployment must not publish database, Redis, Kafka, or individual application-service ports. Publish only the approved gateway/tunnel ingress and keep infrastructure endpoints on private networks.
+
+## Trusted proxy and Cloudflare contract
+
+The gateway currently uses `CF-Connecting-IP` as the Nginx authentication rate-limit key. This header is trustworthy only when public traffic reaches the gateway exclusively through the configured Cloudflare Tunnel/edge path, which must overwrite client-supplied copies. Do not expose the gateway directly to arbitrary internet clients while relying on that header.
+
+Application-level user-service abuse controls continue to use the socket peer address and do not trust forwarded headers. Do not enable framework-wide forwarded-header trust until a production ingress allowlist, exact proxy hop count, and header overwrite policy are deployed and verified.
+
+The Compose file does not provision Cloudflare Tunnel itself. Deployment must separately configure the tunnel to target the gateway only and must restrict direct access to the gateway from untrusted networks.
+
+## Verification still required
+
+- Review the effective rendered Compose topology and confirm every service has only the intended network memberships.
+- Validate DNS and connectivity for MySQL, Redis, Kafka, Gateway-to-service routing, and Order-to-Product calls.
+- Validate the production tunnel/edge header overwrite policy and confirm direct gateway ingress is blocked.
+- Confirm the production deployment publishes no service or infrastructure ports.
+- Run the relevant authorization, rate-limit, and network isolation integration checks.
+
+These checks have not been run as part of this implementation increment.
