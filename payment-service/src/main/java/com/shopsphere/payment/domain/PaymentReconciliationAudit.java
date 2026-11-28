@@ -47,4 +47,13 @@ public class PaymentReconciliationAudit {
         this.resultingStatus = resultingStatus;
         this.createdAt = Instant.now();
     }
+
+    public String getId() { return id; }
+    public String getPaymentId() { return paymentId; }
+    public String getOrderId() { return orderId; }
+    public String getActorUserId() { return actorUserId; }
+    public String getProviderPaymentId() { return providerPaymentId; }
+    public String getPreviousStatus() { return previousStatus; }
+    public String getResultingStatus() { return resultingStatus; }
+    public Instant getCreatedAt() { return createdAt; }
 }
