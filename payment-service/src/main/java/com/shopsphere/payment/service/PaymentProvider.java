@@ -17,11 +17,15 @@ public interface PaymentProvider {
         throw new UnsupportedOperationException("Refunds are not supported by the configured payment provider");
     }
 
+    default List<ProviderRefund> fetchRefundsForPayment(String paymentId) {
+        throw new UnsupportedOperationException("Payment refund listing is not supported by the configured provider");
+    }
+
     default ProviderRefund fetchRefund(String refundId) {
         throw new UnsupportedOperationException("Refund reconciliation is not supported by the configured payment provider");
     }
 
     record ProviderOrder(String id) {}
     record ProviderPayment(String id, String orderId, String status, long amount, String currency) {}
-    record ProviderRefund(String id, String status, String paymentId, long amount, String currency) {}
+    record ProviderRefund(String id, String status, String paymentId, long amount, String currency, String receipt) {}
 }
