@@ -50,12 +50,17 @@ public class RefundExecutionService {
             if (!"CAPTURED".equals(payment.getStatus()) || payment.getProviderPaymentId() == null) {
                 throw new IllegalStateException("Late-payment refund requested for a payment that is not captured");
             }
-            if ("SUBMITTED".equals(payment.getRefundStatus()) || "PROCESSED".equals(payment.getRefundStatus())) {
-                return null;
+            if ("SUBMITTED".equals(payment.getRefundStatus()) || "PROCESSED".equals(payment.getRefundStatus())
+                    || "FAILED".equals(payment.getRefundStatus())) {
+                return null; // Kafka redelivery must not loop on a terminal refund; admin retry is explicit.
             }
             String key = UUID.nameUUIDFromBytes(("shopsphere-late-refund:" + orderId)
                     .getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+            String previousStatus = payment.getRefundStatus();
             payment.beginRefund(key);
+            audit.save(new RefundReconciliationAudit(payment.getId(), payment.getOrderId(),
+                    "system", "LATE_REFUND_REQUESTED", payment.getRefundProviderId(), null,
+                    previousStatus, payment.getRefundStatus()));
             return command(payment);
         });
         if (command != null) submit(command, "LATE_PAYMENT_REFUND", "system");
@@ -134,6 +139,9 @@ public class RefundExecutionService {
                     || payment.getRefundIdempotencyKey() == null) {
                 throw new IllegalStateException("Only an uncertain pending refund with a persisted idempotency key can be resumed");
             }
+            audit.save(new RefundReconciliationAudit(payment.getId(), payment.getOrderId(),
+                    actorUserId, "RESUME_REQUESTED", payment.getRefundProviderId(), null,
+                    payment.getRefundStatus(), payment.getRefundStatus()));
             return command(payment);
         });
         submit(command, "RESUME_UNCERTAIN_REFUND", actorUserId);
