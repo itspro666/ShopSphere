@@ -52,7 +52,10 @@ public class JwtTokenService {
         if (userId == null || userId.isBlank()) {
             throw new IllegalArgumentException("User ID is required to revoke sessions");
         }
-        redis.opsForValue().increment(versionKey(userId));
+        Long newVersion = redis.opsForValue().increment(versionKey(userId));
+        if (newVersion == null || newVersion < 1L) {
+            throw new IllegalStateException("Session revocation could not be confirmed by Redis");
+        }
     }
 
     public long getExpirySeconds() {
