@@ -33,12 +33,13 @@ public class AuthService {
     public String requestRegistration(RegisterRequest request) {
         String email = norm(request.email());
         if (users.existsByEmail(email)) {
-            throw new IllegalArgumentException("An account with this email already exists");
+            // Keep registration responses uniform to avoid disclosing whether an email is registered.
+            return "If the address can be registered, a verification code will be sent.";
         }
         pending.save(new PendingRegistration(email, request.name().trim(),
                 encoder.encode(request.password()), blankToNull(request.phone())));
         otp.sendEmail(email, "EMAIL_VERIFICATION");
-        return "Verification code sent if the address can receive email. It expires in 5 minutes.";
+        return "If the address can be registered, a verification code will be sent.";
     }
 
     @Transactional
