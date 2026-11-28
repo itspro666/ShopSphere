@@ -19,7 +19,7 @@ class OrderEventListenerIdempotencyTest {
         when(processed.claim(eventId)).thenReturn(0);
 
         OrderEventListener listener = new OrderEventListener(
-                new ObjectMapper(), processed, orders, outbox);
+                new ObjectMapper().findAndRegisterModules(), processed, orders, outbox);
 
         listener.payment("""
                 {
