@@ -1,12 +1,15 @@
 package com.shopsphere.common.outbox;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, String> {
     @Query(value = """
@@ -49,4 +52,10 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, String
     int markFailed(@Param("id") String id, @Param("claimToken") String claimToken,
                    @Param("now") Instant now, @Param("nextAttemptAt") Instant nextAttemptAt,
                    @Param("dead") boolean dead, @Param("errorCode") String errorCode);
+
+    List<OutboxEvent> findTop100ByDeadLetteredAtIsNotNullOrderByDeadLetteredAtAsc();
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select event from OutboxEvent event where event.id = :id")
+    Optional<OutboxEvent> findLockedById(@Param("id") String id);
 }
