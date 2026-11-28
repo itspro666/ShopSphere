@@ -461,9 +461,9 @@ These apply to every phase:
 
 ## 5. Current execution pointer
 
-**Next action:** Continue **Phase 1 — Security and Payment Reliability** with refund operational recovery and reconciliation, then review authentication abuse protection and admin authorization. Add integration tests for payment/webhook deduplication, late-success compensation, event ordering, and Redis-backed token revocation. Do not mark checklist items complete until verification evidence exists.
+**Next action:** Complete Phase 1 implementation by finishing the remaining authentication/admin-security review, payment/event edge-case handling, and operational documentation. Then pull the branch to the user's Windows machine and run the full verification suite locally. Do not trigger GitHub Actions or run tests/builds on GitHub; do not mark checklist items complete until local verification evidence exists.
 
 **Current phase:** Phase 1  
 **Current phase status:** IN PROGRESS  
 **Last completed phase:** None  
-**Last implementation commit/PR:** None — this roadmap-only change does not implement any phase work.
+**Last implementation branch/PR:** `feature/phase-1-security-payment-reliability` / Draft PR #2. Current Phase 1 implementation includes refund reconciliation/retry/resume, payment reconciliation, admin audit timelines, and authentication hardening. Verification remains intentionally deferred to the user's local machine.
