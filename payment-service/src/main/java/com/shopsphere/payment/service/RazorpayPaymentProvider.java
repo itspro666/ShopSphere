@@ -84,7 +84,7 @@ public class RazorpayPaymentProvider implements PaymentProvider {
         return java.util.List.copyOf(payments);
     }
 
-    public ProviderRefund refund(String paymentId, long amountMinor, String idempotencyKey, String receipt) {
+    public ProviderRefund refund(String paymentId, long amountMinor, String idempotencyKey, String receipt, String currency) {
         JsonNode j = auth(client.post().uri("/payments/{id}/refund", paymentId)
                 .header("X-Refund-Idempotency", idempotencyKey)
                 .body(Map.of("amount", amountMinor, "receipt", receipt)))
