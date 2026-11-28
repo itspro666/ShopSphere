@@ -40,6 +40,11 @@ public class PaymentController {
         return Map.of("status", "accepted");
     }
 
+    @GetMapping("/api/admin/payments/{orderId}/reconciliation-audit")
+    public List<PaymentReconciliationAuditEntry> paymentReconciliationAudit(@PathVariable String orderId) {
+        return service.paymentReconciliationAudit(orderId);
+    }
+
     @PostMapping("/api/admin/payments/{orderId}/reconcile")
     public com.shopsphere.payment.service.PaymentReconciliationService.PaymentReconciliationResult reconcilePayment(
             @PathVariable String orderId) {
