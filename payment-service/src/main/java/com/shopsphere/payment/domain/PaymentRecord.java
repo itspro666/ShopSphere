@@ -105,6 +105,9 @@ public class PaymentRecord {
             throw new IllegalStateException("Only a captured payment can be refunded");
         }
         if ("SUBMITTED".equals(this.refundStatus) || "PROCESSED".equals(this.refundStatus)) return;
+        if ("FAILED".equals(this.refundStatus)) {
+            throw new IllegalStateException("A failed refund requires an explicit new refund operation");
+        }
         if (this.refundIdempotencyKey != null && !this.refundIdempotencyKey.equals(idempotencyKey)) {
             throw new IllegalStateException("Refund idempotency key cannot be changed");
         }
@@ -118,5 +121,21 @@ public class PaymentRecord {
         }
         this.refundProviderId = refundId;
         this.refundStatus = "SUBMITTED";
+    }
+
+    public void refundProcessed(String refundId) {
+        requireMatchingRefund(refundId);
+        this.refundStatus = "PROCESSED";
+    }
+
+    public void refundFailed(String refundId) {
+        requireMatchingRefund(refundId);
+        this.refundStatus = "FAILED";
+    }
+
+    private void requireMatchingRefund(String refundId) {
+        if (this.refundProviderId == null || !this.refundProviderId.equals(refundId)) {
+            throw new IllegalArgumentException("Refund webhook does not match the recorded refund");
+        }
     }
 }
