@@ -98,6 +98,7 @@ public class RefundExecutionService {
         });
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     public void retryFailedRefund(String orderId, String actorUserId) {
         PaymentRecord snapshot = payments.findByOrderId(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
