@@ -190,6 +190,7 @@ public class PaymentService {
         long amount = entity.path("amount").asLong(-1);
         String currency = entity.path("currency").asText();
         String status = entity.path("status").asText();
+        String receipt = entity.path("receipt").asText("");
 
         if (refundId.isBlank() || providerPaymentId.isBlank() || amount <= 0 || currency.isBlank()) {
             throw new IllegalArgumentException("Refund webhook is missing required refund details");
@@ -202,6 +203,11 @@ public class PaymentService {
             throw new IllegalArgumentException("Refund webhook amount or currency does not match the payment");
         }
 
+        String idempotencyKey = payment.getRefundIdempotencyKey();
+        if (idempotencyKey == null || idempotencyKey.isBlank()) {
+            throw new IllegalArgumentException("Refund webhook references an attempt without a persisted idempotency key");
+        }
+        String expectedReceipt = "r-" + idempotencyKey;
         if (!refundId.equals(payment.getRefundProviderId())) {
             if (refundAudit.existsByPaymentIdAndResultingRefundId(payment.getId(), refundId)) {
                 return; // Delayed webhook from a superseded, previously failed attempt.
@@ -209,6 +215,11 @@ public class PaymentService {
             if (!"PENDING".equals(payment.getRefundStatus()) || payment.getRefundProviderId() != null) {
                 throw new IllegalArgumentException("Refund webhook does not match the active refund operation");
             }
+            if (!expectedReceipt.equals(receipt)) {
+                throw new IllegalArgumentException("Refund webhook receipt does not match the active refund attempt");
+            }
+        } else if (!receipt.isBlank() && !expectedReceipt.equals(receipt)) {
+            throw new IllegalArgumentException("Refund webhook receipt does not match the recorded refund attempt");
         }
         if ("PENDING".equals(payment.getRefundStatus())
                 && payment.getRefundProviderId() == null) {
