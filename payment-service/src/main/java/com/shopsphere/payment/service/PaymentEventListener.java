@@ -64,7 +64,8 @@ public class PaymentEventListener {
         String subject = "Order " + order + (confirmed ? " confirmed" : " cancelled");
         String detail = "Order " + order + " status: " + (confirmed ? "confirmed" : "cancelled")
                 + ". " + event.payload().path("reason").asText("");
-        notifier.notify(email, subject, detail);
+        outbox.publishLater(KafkaTopics.PAYMENT_EVENTS, "OrderEmailRequested", order,
+                Map.of("recipient", email, "subject", subject, "body", detail));
     }
 
     private void create(EventEnvelope event) {
@@ -85,18 +86,10 @@ public class PaymentEventListener {
             return;
         }
 
-        try {
-            PaymentProvider.ProviderOrder created =
-                    provider.createOrder(orderId, payment.getAmount(), payment.getCurrency());
-            payment.providerOrder(created.id());
-            outbox.publishLater(KafkaTopics.PAYMENT_EVENTS, "PaymentInitiated", orderId,
-                    Map.of("orderId", orderId, "providerOrderId", created.id(), "keyId", provider.keyId(),
-                            "amount", payment.getAmount().toPlainString(), "currency", payment.getCurrency()));
-        } catch (Exception ex) {
-            payment.failed();
-            outbox.publishLater(KafkaTopics.PAYMENT_EVENTS, "PaymentFailed", orderId,
-                    Map.of("orderId", orderId, "reason", "Payment provider could not create checkout order"));
-        }
+        // Persist a durable checkout command. Provider I/O is performed by a
+        // separate consumer outside this listener's database transaction.
+        outbox.publishLater(KafkaTopics.PAYMENT_EVENTS, "PaymentCheckoutRequested", orderId,
+                Map.of("orderId", orderId));
     }
 
 }
