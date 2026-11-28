@@ -32,7 +32,7 @@ class PaymentServiceRefundWebhookTest {
                 "valid-signature", "event-duplicate");
 
         verify(fixture.processedEvents()).claim(anyString());
-        verify(fixture.servicePayments()).findLockedByProviderPaymentId(anyString());
+        verify(fixture.servicePayments(), never()).findLockedByProviderPaymentId(anyString());
         assertEquals("PENDING", fixture.payment().getRefundStatus());
     }
 
