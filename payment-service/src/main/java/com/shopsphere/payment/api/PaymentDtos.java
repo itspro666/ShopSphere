@@ -7,4 +7,5 @@ public final class PaymentDtos {
  public record MockCompleteRequest(@NotBlank String orderId){}
  public record RefundCase(String orderId,String paymentId,String refundStatus,String providerRefundId,String amount,String currency,java.time.Instant createdAt){}
  public record RefundAuditEntry(String id,String orderId,String paymentId,String actorUserId,String action,String previousRefundId,String resultingRefundId,String idempotencyKey,String previousStatus,String resultingStatus,java.time.Instant createdAt){}
+ public record PaymentReconciliationAuditEntry(String id,String orderId,String paymentId,String actorUserId,String providerPaymentId,String previousStatus,String resultingStatus,java.time.Instant createdAt){}
 }
