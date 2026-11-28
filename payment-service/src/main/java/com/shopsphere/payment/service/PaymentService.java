@@ -257,6 +257,11 @@ public class PaymentService {
     }
 
     @PreAuthorize("hasRole('ADMIN')")
+    public List<com.shopsphere.payment.api.PaymentDtos.PaymentReconciliationAuditEntry> paymentReconciliationAudit(String orderId) {
+        return paymentReconciliation.auditHistory(orderId);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
     public PaymentReconciliationService.PaymentReconciliationResult reconcilePayment(String orderId) {
         return paymentReconciliation.reconcile(orderId);
     }
