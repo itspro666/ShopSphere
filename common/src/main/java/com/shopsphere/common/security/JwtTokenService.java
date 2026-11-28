@@ -27,6 +27,8 @@ public class JwtTokenService {
                            StringRedisTemplate redis) {
         byte[] decoded = Decoders.BASE64.decode(base64Secret);
         if (decoded.length < 32) throw new IllegalArgumentException("JWT secret must decode to at least 32 bytes");
+        if (issuer == null || issuer.isBlank()) throw new IllegalArgumentException("JWT issuer is required");
+        if (expirySeconds < 1) throw new IllegalArgumentException("JWT expiry must be positive");
         this.key = Keys.hmacShaKeyFor(decoded);
         this.issuer = issuer;
         this.expirySeconds = expirySeconds;
@@ -34,10 +36,16 @@ public class JwtTokenService {
     }
 
     public String issue(String userId, String email, boolean phoneVerified, List<String> roles) {
+        if (userId == null || userId.isBlank()) throw new IllegalArgumentException("JWT user ID is required");
+        if (email == null || email.isBlank()) throw new IllegalArgumentException("JWT subject is required");
+        if (roles == null || roles.isEmpty() || roles.stream().anyMatch(role -> role == null || role.isBlank())) {
+            throw new IllegalArgumentException("At least one valid JWT role is required");
+        }
+
         Instant now = Instant.now();
         long tokenVersion = currentTokenVersion(userId);
         return Jwts.builder().issuer(issuer).subject(email).claim("uid", userId)
-                .claim("phoneVerified", phoneVerified).claim("roles", roles)
+                .claim("phoneVerified", phoneVerified).claim("roles", List.copyOf(roles))
                 .claim("ver", tokenVersion)
                 .issuedAt(Date.from(now)).expiration(Date.from(now.plusSeconds(expirySeconds)))
                 .signWith(key).compact();
@@ -65,25 +73,47 @@ public class JwtTokenService {
     public JwtPrincipal verify(String token) {
         var claims = Jwts.parser().verifyWith(key).requireIssuer(issuer).build()
                 .parseSignedClaims(token).getPayload();
-        String userId = String.valueOf(claims.get("uid"));
+
+        String userId = claims.get("uid", String.class);
+        String email = claims.getSubject();
         Object versionClaim = claims.get("ver");
-        long tokenVersion = versionClaim instanceof Number number ? number.longValue() : 0L;
+        Object phoneVerifiedClaim = claims.get("phoneVerified");
+        Object roleClaim = claims.get("roles");
+
+        if (userId == null || userId.isBlank() || email == null || email.isBlank()) {
+            throw new IllegalArgumentException("Access token is missing its identity claims");
+        }
+        if (!(versionClaim instanceof Number versionNumber) || versionNumber.longValue() < 0L) {
+            throw new IllegalArgumentException("Access token has an invalid token version");
+        }
+        if (!(phoneVerifiedClaim instanceof Boolean phoneVerified)) {
+            throw new IllegalArgumentException("Access token has an invalid phone-verification claim");
+        }
+        if (!(roleClaim instanceof List<?> roleList) || roleList.isEmpty()
+                || roleList.stream().anyMatch(role -> !(role instanceof String value) || value.isBlank())) {
+            throw new IllegalArgumentException("Access token has invalid role claims");
+        }
+
+        long tokenVersion = versionNumber.longValue();
         if (tokenVersion != currentTokenVersion(userId)) {
             throw new IllegalArgumentException("Access token has been revoked");
         }
 
-        Object roleClaim = claims.get("roles");
         java.util.Set<String> roles = new java.util.HashSet<>();
-        if (roleClaim instanceof List<?> list) {
-            for (Object item : list) roles.add(String.valueOf(item));
-        }
-        return new JwtPrincipal(userId, claims.getSubject(),
-                Boolean.TRUE.equals(claims.get("phoneVerified")), roles);
+        for (Object role : roleList) roles.add((String) role);
+        return new JwtPrincipal(userId, email, phoneVerified, roles);
     }
 
     private long currentTokenVersion(String userId) {
         String value = redis.opsForValue().get(versionKey(userId));
-        return value == null ? 0L : Long.parseLong(value);
+        if (value == null) return 0L;
+        try {
+            long version = Long.parseLong(value);
+            if (version < 0L) throw new NumberFormatException("Negative token version");
+            return version;
+        } catch (NumberFormatException invalidVersion) {
+            throw new IllegalStateException("Session version store contains an invalid value", invalidVersion);
+        }
     }
 
     private String versionKey(String userId) {
