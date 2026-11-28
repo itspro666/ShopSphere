@@ -526,3 +526,10 @@ These apply to every phase:
 - Source-level ownership review confirmed that customer order history and detail reads are scoped by authenticated user ID; cancellation locks the order and filters by owner before changing state. Payment verification and mock completion both load the payment by order ID and authenticated user ID. Admin payment reconciliation/refund operations have HTTP-layer admin-role checks and service-layer authorization checks.
 - The review did not yet cover every route in every service. Continue the full endpoint inventory and authorization review before declaring the security pass complete.
 - No tests, builds, Docker Compose validation, Nginx validation, or GitHub Actions were run. Phase 1 remains IN PROGRESS.
+
+
+### Razorpay webhook deduplication race fix (2026-11-29)
+- Replaced Payment Service's webhook `existsById` then `save` sequence with the shared atomic `INSERT IGNORE` event claim. The claim and payment/refund state changes share one transaction, preventing concurrent deliveries of the same provider event from both applying effects.
+- Added a duplicate-delivery unit test asserting that a failed atomic claim skips payment lookup and mutation.
+- This is source-level coverage only; tests and builds remain intentionally deferred to the user's Windows environment. MySQL concurrency integration verification is still required.
+- Updated `PHASE1_IMPLEMENTATION_LOG_2026-11-29.md`; Phase 1 remains IN PROGRESS.
