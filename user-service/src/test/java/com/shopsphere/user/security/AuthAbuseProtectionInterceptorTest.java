@@ -1,6 +1,7 @@
 package com.shopsphere.user.security;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -42,6 +43,18 @@ class AuthAbuseProtectionInterceptorTest {
     void failsClosedWhenRedisDoesNotReturnCounter() throws Exception {
         StringRedisTemplate redis = mock(StringRedisTemplate.class);
         when(redis.execute(any(DefaultRedisScript.class), anyList(), anyString())).thenReturn(null);
+        AuthAbuseProtectionInterceptor interceptor = new AuthAbuseProtectionInterceptor(redis);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        assertFalse(interceptor.preHandle(request("/api/auth/login"), response, new Object()));
+        assertEquals(503, response.getStatus());
+    }
+
+    @Test
+    void failsClosedWithServiceUnavailableWhenRedisThrows() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        when(redis.execute(any(DefaultRedisScript.class), anyList(), anyString()))
+                .thenThrow(new DataAccessResourceFailureException("Redis unavailable"));
         AuthAbuseProtectionInterceptor interceptor = new AuthAbuseProtectionInterceptor(redis);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
