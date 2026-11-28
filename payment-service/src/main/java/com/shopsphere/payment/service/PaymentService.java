@@ -162,9 +162,12 @@ public class PaymentService {
                 }
                 return;
             }
-            if (!"PENDING".equals(payment.getStatus())) {
-                throw new IllegalStateException("Captured webhook received for a payment outside PENDING state");
+            if (!"PENDING".equals(payment.getStatus()) && !"FAILED".equals(payment.getStatus())) {
+                throw new IllegalStateException("Captured webhook received for a payment outside a recoverable state");
             }
+            // Provider events can arrive out of order: a signed captured event is authoritative
+            // even if a failed event was processed first. The order saga decides whether to
+            // confirm the order or compensate with a refund if it has already been cancelled.
             payment.captured(providerPaymentId);
             outbox.publishLater(KafkaTopics.PAYMENT_EVENTS, "PaymentSucceeded", payment.getOrderId(),
                     Map.of("orderId", payment.getOrderId(), "paymentId", payment.getId(), "source", "webhook"));
