@@ -20,7 +20,7 @@ class PaymentEventListenerIdempotencyTest {
         when(processed.claim(eventId)).thenReturn(0);
 
         PaymentEventListener listener = new PaymentEventListener(
-                new ObjectMapper(), processed, refunds, outbox, provider, notifier);
+                new ObjectMapper().findAndRegisterModules(), processed, refunds, outbox, provider, notifier);
 
         listener.onOrderEvent("""
                 {
