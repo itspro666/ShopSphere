@@ -15,12 +15,12 @@ class PaymentEventListenerIdempotencyTest {
         RefundExecutionService refunds = mock(RefundExecutionService.class);
         OutboxService outbox = mock(OutboxService.class);
         PaymentProvider provider = mock(PaymentProvider.class);
-        OrderEmailNotifier notifier = mock(OrderEmailNotifier.class);
+        NotificationOutboxService notifications = mock(NotificationOutboxService.class);
         String eventId = "11111111-1111-4111-8111-111111111111";
         when(processed.claim(eventId)).thenReturn(0);
 
         PaymentEventListener listener = new PaymentEventListener(
-                new ObjectMapper().findAndRegisterModules(), processed, refunds, outbox, provider, notifier);
+                new ObjectMapper().findAndRegisterModules(), processed, refunds, outbox, provider, notifications);
 
         listener.onOrderEvent("""
                 {
@@ -40,6 +40,6 @@ class PaymentEventListenerIdempotencyTest {
                 """);
 
         verify(processed).claim(eventId);
-        verifyNoInteractions(refunds, outbox, provider, notifier);
+        verifyNoInteractions(refunds, outbox, provider, notifications);
     }
 }
