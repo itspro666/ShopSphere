@@ -509,3 +509,11 @@ These apply to every phase:
 - Added ADMIN-only GET `/api/admin/outbox/dead` (up to 100 metadata-only records) and POST `/api/admin/outbox/{id}/replay` (only DEAD records; resets retry state). The endpoint is shared by services importing the common module; method-level authorization is enforced.
 - Delivery remains at-least-once: broker acknowledgement followed by a failed local acknowledgement write can cause duplicate publication. Consumers must continue to use atomic idempotency claims.
 - Source changes have not been built or tested. Keep Phase 1 IN PROGRESS until the user's local verification and remaining acceptance criteria are complete.
+
+
+### Docker network segmentation increment (2026-11-29)
+- Segmented Compose ingress into dedicated gateway-to-service networks. Gateway joins only the four service-ingress networks; each service joins its own ingress network and its own egress network.
+- Added an internal backend-data network for MySQL, Redis, Kafka, and application infrastructure access. Added a dedicated internal Order-to-Product network for the existing synchronous catalogue/inventory call. Prometheus joins the backend-data and observability networks; Grafana joins only observability.
+- Added `docs/operations/NETWORK_SECURITY.md` documenting the topology, local loopback-published development ports, production requirement to publish only approved gateway/tunnel ingress, and the Cloudflare trusted-header contract.
+- The Cloudflare Tunnel is not provisioned by this Compose file. The CF-Connecting-IP rate-limit key is safe only when the deployed tunnel/edge overwrites the header and direct untrusted gateway ingress is blocked. Application-level abuse controls continue to use the socket peer and do not trust forwarded headers.
+- Compose rendering, DNS/connectivity, service reachability, Nginx behavior, and production tunnel policy have not been verified. Treat this as source-level network segmentation, not proof of production isolation.
