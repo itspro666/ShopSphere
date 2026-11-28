@@ -5,4 +5,5 @@ public final class PaymentDtos {
  public record VerifyRequest(@NotBlank String orderId,@NotBlank String razorpayOrderId,@NotBlank String razorpayPaymentId,@NotBlank String razorpaySignature){}
  public record PaymentView(String orderId,String status,String method,String providerOrderId,String keyId,String checkoutMode){}
  public record MockCompleteRequest(@NotBlank String orderId){}
+ public record RefundCase(String orderId,String paymentId,String refundStatus,String providerRefundId,String amount,String currency,java.time.Instant createdAt){}
 }
