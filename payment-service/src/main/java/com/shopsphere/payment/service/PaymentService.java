@@ -129,7 +129,10 @@ public class PaymentService {
 
         String internalEventId = UUID.nameUUIDFromBytes(
                 ("razorpay-webhook:" + providerEventId).getBytes(StandardCharsets.UTF_8)).toString();
-        if (processedWebhooks.existsById(internalEventId)) return;
+        // Claim the provider event atomically in the same transaction as payment/refund
+        // state changes. A concurrent delivery blocks on the primary key and then observes
+        // zero rows once the first transaction commits; handler failures roll the claim back.
+        if (processedWebhooks.claim(internalEventId) == 0) return;
 
         JsonNode root = mapper.readTree(rawBody);
         String event = root.path("event").asText();
@@ -138,7 +141,6 @@ public class PaymentService {
             case "refund.created", "refund.processed", "refund.failed" -> handleRefundWebhook(event, root);
             default -> { }
         }
-        processedWebhooks.save(new ProcessedEvent(internalEventId));
     }
 
     private void handlePaymentWebhook(String event, JsonNode root) {
