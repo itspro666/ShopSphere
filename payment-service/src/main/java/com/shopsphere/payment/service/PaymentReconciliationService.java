@@ -37,6 +37,16 @@ public class PaymentReconciliationService {
     }
 
     @PreAuthorize("hasRole('ADMIN')")
+    public List<com.shopsphere.payment.api.PaymentDtos.PaymentReconciliationAuditEntry> auditHistory(String orderId) {
+        return audit.findByOrderIdOrderByCreatedAtAsc(orderId).stream()
+                .map(entry -> new com.shopsphere.payment.api.PaymentDtos.PaymentReconciliationAuditEntry(
+                        entry.getId(), entry.getOrderId(), entry.getPaymentId(), entry.getActorUserId(),
+                        entry.getProviderPaymentId(), entry.getPreviousStatus(),
+                        entry.getResultingStatus(), entry.getCreatedAt()))
+                .toList();
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
     public PaymentReconciliationResult reconcile(String orderId) {
         PaymentRecord snapshot = payments.findByOrderId(orderId)
                 .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
