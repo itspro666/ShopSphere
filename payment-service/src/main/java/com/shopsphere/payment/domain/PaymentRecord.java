@@ -85,6 +85,7 @@ public class PaymentRecord {
     public String getRefundStatus() { return refundStatus; }
     public String getRefundProviderId() { return refundProviderId; }
     public String getRefundIdempotencyKey() { return refundIdempotencyKey; }
+    public Instant getCreatedAt() { return createdAt; }
 
     public void providerOrder(String id) {
         this.providerOrderId = id;
