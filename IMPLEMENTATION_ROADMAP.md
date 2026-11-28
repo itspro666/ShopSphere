@@ -519,3 +519,10 @@ These apply to every phase:
 - Compose rendering, DNS/connectivity, service reachability, Nginx behavior, and production tunnel policy have not been verified. Treat this as source-level network segmentation, not proof of production isolation.
 
 - Network topology refinement: removed redundant per-service egress networks. Each service's dedicated gateway-facing bridge also provides its outbound route, avoiding multiple competing default gateways; the gateway remains the only peer on each service-specific ingress network.
+### JWT claim-contract hardening and ownership review (2026-11-29)
+- Hardened the shared JWT issuer/verifier: token issuance now rejects blank identity/subject values and empty/invalid role lists; verification requires the signed token to contain a nonblank user ID and subject, a nonnegative numeric token-version claim, a boolean phone-verification claim, and a nonempty list of nonblank string roles.
+- Redis token-version values are now explicitly rejected when malformed or negative instead of allowing an invalid stored value to be interpreted ambiguously. Redis access remains fail-closed for issuance, verification, and revocation.
+- Added unit coverage for invalid issuance inputs and malformed Redis version state. Corrected the existing session-revocation test to stub the Redis increment result so it exercises the intended successful revocation path before checking that the old token is rejected.
+- Source-level ownership review confirmed that customer order history and detail reads are scoped by authenticated user ID; cancellation locks the order and filters by owner before changing state. Payment verification and mock completion both load the payment by order ID and authenticated user ID. Admin payment reconciliation/refund operations have HTTP-layer admin-role checks and service-layer authorization checks.
+- The review did not yet cover every route in every service. Continue the full endpoint inventory and authorization review before declaring the security pass complete.
+- No tests, builds, Docker Compose validation, Nginx validation, or GitHub Actions were run. Phase 1 remains IN PROGRESS.
