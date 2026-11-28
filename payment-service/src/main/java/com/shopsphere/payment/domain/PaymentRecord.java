@@ -116,6 +116,12 @@ public class PaymentRecord {
     }
 
     public void refundSubmitted(String refundId) {
+        if ("SUBMITTED".equals(this.refundStatus)
+                || "PROCESSED".equals(this.refundStatus)
+                || "FAILED".equals(this.refundStatus)) {
+            requireMatchingRefund(refundId);
+            return;
+        }
         if (!"PENDING".equals(this.refundStatus)) {
             throw new IllegalStateException("Refund is not pending");
         }
@@ -130,7 +136,9 @@ public class PaymentRecord {
 
     public void refundFailed(String refundId) {
         requireMatchingRefund(refundId);
-        this.refundStatus = "FAILED";
+        if (!"PROCESSED".equals(this.refundStatus)) {
+            this.refundStatus = "FAILED";
+        }
     }
 
     private void requireMatchingRefund(String refundId) {
