@@ -42,7 +42,10 @@ public class RefundExecutionService {
     }
 
     public PaymentRecord savePayment(PaymentRecord payment) {
-        return payments.save(payment);
+        // Force the unique order_id constraint to be checked before any provider
+        // request is made. Concurrent PaymentRequested events for one order must
+        // not both create external checkout orders.
+        return payments.saveAndFlush(payment);
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
