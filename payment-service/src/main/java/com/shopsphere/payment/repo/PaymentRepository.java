@@ -18,6 +18,10 @@ public interface PaymentRepository extends JpaRepository<PaymentRecord, String> 
     Optional<PaymentRecord> findByProviderOrderId(String providerOrderId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from PaymentRecord p where p.orderId = :orderId")
+    Optional<PaymentRecord> findLockedByOrderId(@Param("orderId") String orderId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from PaymentRecord p where p.orderId = :orderId and p.userId = :userId")
     Optional<PaymentRecord> findLockedByOrderIdAndUserId(
             @Param("orderId") String orderId,
