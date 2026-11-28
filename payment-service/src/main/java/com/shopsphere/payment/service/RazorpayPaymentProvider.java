@@ -58,6 +58,18 @@ public class RazorpayPaymentProvider implements PaymentProvider {
                 j.path("status").asText(), j.path("amount").asLong(), j.path("currency").asText());
     }
 
+    public java.util.List<ProviderPayment> fetchPaymentsForOrder(String providerOrderId) {
+        JsonNode root = auth(client.get().uri("/orders/{id}/payments", providerOrderId))
+                .retrieve().body(JsonNode.class);
+        java.util.List<ProviderPayment> payments = new java.util.ArrayList<>();
+        for (JsonNode item : root.path("items")) {
+            payments.add(new ProviderPayment(item.path("id").asText(),
+                    item.path("order_id").asText(), item.path("status").asText(),
+                    item.path("amount").asLong(), item.path("currency").asText()));
+        }
+        return java.util.List.copyOf(payments);
+    }
+
     public ProviderRefund refund(String paymentId, long amountMinor, String idempotencyKey, String receipt) {
         JsonNode j = auth(client.post().uri("/payments/{id}/refund", paymentId)
                 .header("X-Refund-Idempotency", idempotencyKey)
