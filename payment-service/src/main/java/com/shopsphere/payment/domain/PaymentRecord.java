@@ -8,138 +8,115 @@ import java.sql.Types;
 import java.time.Instant;
 
 @Entity
-@Table(
-        name = "payments",
-        uniqueConstraints = {
-                @UniqueConstraint(
-                        name = "uk_payment_order",
-                        columnNames = "order_id"
-                ),
-                @UniqueConstraint(
-                        name = "uk_payment_provider_order",
-                        columnNames = "provider_order_id"
-                )
-        }
-)
+@Table(name = "payments", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_payment_order", columnNames = "order_id"),
+        @UniqueConstraint(name = "uk_payment_provider_order", columnNames = "provider_order_id")
+})
 public class PaymentRecord {
+    @Id
+    @Column(length = 36)
+    private String id;
 
- @Id
- @Column(length = 36)
- private String id;
+    @Column(name = "order_id", nullable = false, length = 36)
+    private String orderId;
 
- @Column(name = "order_id", nullable = false, length = 36)
- private String orderId;
+    @Column(name = "user_id", nullable = false, length = 36)
+    private String userId;
 
- @Column(name = "user_id", nullable = false, length = 36)
- private String userId;
+    @Column(name = "user_email", nullable = false, length = 190)
+    private String userEmail;
 
- @Column(name = "user_email", nullable = false, length = 190)
- private String userEmail;
+    @Column(nullable = false, length = 20)
+    private String method;
 
- @Column(nullable = false, length = 20)
- private String method;
+    @Column(nullable = false, length = 20)
+    private String status;
 
- @Column(nullable = false, length = 20)
- private String status;
+    @Column(nullable = false, precision = 12, scale = 2)
+    private BigDecimal amount;
 
- @Column(nullable = false, precision = 12, scale = 2)
- private BigDecimal amount;
+    @JdbcTypeCode(Types.CHAR)
+    @Column(nullable = false, columnDefinition = "CHAR(3)")
+    private String currency;
 
- @JdbcTypeCode(Types.CHAR)
- @Column(nullable = false, columnDefinition = "CHAR(3)")
- private String currency;
+    @Column(name = "provider_order_id", length = 100)
+    private String providerOrderId;
 
- @Column(name = "provider_order_id", length = 100)
- private String providerOrderId;
+    @Column(name = "provider_payment_id", length = 100)
+    private String providerPaymentId;
 
- @Column(name = "provider_payment_id", length = 100)
- private String providerPaymentId;
+    @Column(name = "refund_status", nullable = false, length = 20)
+    private String refundStatus = "NOT_REQUIRED";
 
- @Column(name = "created_at", nullable = false, updatable = false)
- private Instant createdAt;
+    @Column(name = "refund_provider_id", length = 100)
+    private String refundProviderId;
 
- protected PaymentRecord() {
-  // Required by JPA
- }
+    @Column(name = "refund_idempotency_key", length = 36)
+    private String refundIdempotencyKey;
 
- public PaymentRecord(
-         String orderId,
-         String userId,
-         String email,
-         String method,
-         BigDecimal amount,
-         String currency
- ) {
-  this.id = java.util.UUID.randomUUID().toString();
-  this.orderId = orderId;
-  this.userId = userId;
-  this.userEmail = email;
-  this.method = method;
-  this.amount = amount;
-  this.currency = currency;
-  this.status = "CREATING";
-  this.createdAt = Instant.now();
- }
+    @Column(name = "created_at", nullable = false, updatable = false)
+    private Instant createdAt;
 
- // Getters
+    protected PaymentRecord() {}
 
- public String getId() {
-  return id;
- }
+    public PaymentRecord(String orderId, String userId, String email, String method,
+                         BigDecimal amount, String currency) {
+        this.id = java.util.UUID.randomUUID().toString();
+        this.orderId = orderId;
+        this.userId = userId;
+        this.userEmail = email;
+        this.method = method;
+        this.amount = amount;
+        this.currency = currency;
+        this.status = "CREATING";
+        this.createdAt = Instant.now();
+    }
 
- public String getOrderId() {
-  return orderId;
- }
+    public String getId() { return id; }
+    public String getOrderId() { return orderId; }
+    public String getUserId() { return userId; }
+    public String getUserEmail() { return userEmail; }
+    public String getMethod() { return method; }
+    public String getStatus() { return status; }
+    public BigDecimal getAmount() { return amount; }
+    public String getCurrency() { return currency; }
+    public String getProviderOrderId() { return providerOrderId; }
+    public String getProviderPaymentId() { return providerPaymentId; }
+    public String getRefundStatus() { return refundStatus; }
+    public String getRefundProviderId() { return refundProviderId; }
+    public String getRefundIdempotencyKey() { return refundIdempotencyKey; }
 
- public String getUserId() {
-  return userId;
- }
+    public void providerOrder(String id) {
+        this.providerOrderId = id;
+        this.status = "PENDING";
+    }
 
- public String getUserEmail() {
-  return userEmail;
- }
+    public void codPending() { this.status = "COD_PENDING"; }
 
- public String getMethod() {
-  return method;
- }
+    public void captured(String paymentId) {
+        this.providerPaymentId = paymentId;
+        this.status = "CAPTURED";
+    }
 
- public String getStatus() {
-  return status;
- }
+    public void failed() { this.status = "FAILED"; }
 
- public BigDecimal getAmount() {
-  return amount;
- }
+    public void beginRefund(String idempotencyKey) {
+        if (!"CAPTURED".equals(this.status) || this.providerPaymentId == null) {
+            throw new IllegalStateException("Only a captured payment can be refunded");
+        }
+        if ("SUBMITTED".equals(this.refundStatus) || "PROCESSED".equals(this.refundStatus)) return;
+        if (this.refundIdempotencyKey != null && !this.refundIdempotencyKey.equals(idempotencyKey)) {
+            throw new IllegalStateException("Refund idempotency key cannot be changed");
+        }
+        this.refundIdempotencyKey = idempotencyKey;
+        this.refundStatus = "PENDING";
+    }
 
- public String getCurrency() {
-  return currency;
- }
-
- public String getProviderOrderId() {
-  return providerOrderId;
- }
-
- public String getProviderPaymentId() {
-  return providerPaymentId;
- }
-
- // Payment state transitions
-
- public void providerOrder(String id) {
-  this.providerOrderId = id;
-  this.status = "PENDING";
- }
-
- public void codPending() {
-  this.status = "COD_PENDING";
- }
-
- public void captured(String paymentId) {
-  this.providerPaymentId = paymentId;
-  this.status = "CAPTURED";
- }
-
- public void failed() {
-  this.status = "FAILED";
- }
+    public void refundSubmitted(String refundId) {
+        if (!"PENDING".equals(this.refundStatus)) {
+            throw new IllegalStateException("Refund is not pending");
+        }
+        this.refundProviderId = refundId;
+        this.refundStatus = "SUBMITTED";
+    }
 }
