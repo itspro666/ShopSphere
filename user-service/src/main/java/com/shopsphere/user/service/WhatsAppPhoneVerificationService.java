@@ -29,8 +29,10 @@ public class WhatsAppPhoneVerificationService {
     private static final String COOLDOWN_PREFIX = "shopsphere:phone:whatsapp:cooldown:";
     private static final DefaultRedisScript<String> CONSUME_CHALLENGE = new DefaultRedisScript<>(
             "local value = redis.call('GET', KEYS[1]); "
-                    + "if value then redis.call('DEL', KEYS[1]); end; "
-                    + "return value",
+                    + "if not value then return nil end; "
+                    + "local suffix = '|' .. ARGV[1]; "
+                    + "if string.sub(value, -string.len(suffix)) ~= suffix then return nil end; "
+                    + "redis.call('DEL', KEYS[1]); return value",
             String.class
     );
 
@@ -114,7 +116,7 @@ public class WhatsAppPhoneVerificationService {
 
         String challenge = trimmed.replaceFirst("(?i)^VERIFY\\s+", "");
         String stored = redis.execute(CONSUME_CHALLENGE,
-                List.of(CHALLENGE_PREFIX + challenge));
+                List.of(CHALLENGE_PREFIX + challenge), normalizedSender);
         if (stored == null) {
             return;
         }
