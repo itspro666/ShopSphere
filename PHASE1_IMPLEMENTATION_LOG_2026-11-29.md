@@ -257,3 +257,11 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added regression-test source for a linked provider subject whose current provider email differs from the linked ShopSphere account email. The test asserts that the local linked account is used. Test source has not been executed.
 - Source commit: `4c3d39a5db416e3e3dffd8af723ea5ddf64a7989`; test source commit: `a0de9d2a64920e07994b8e6003bce517d83341a8`.
 - No tests, builds, migrations, OAuth provider calls, Docker checks, or workflows were run. Validate Google OIDC and Facebook linked-account flows locally before activation; Phase 1 remains IN PROGRESS.
+
+
+## Checkout idempotency replay consistency (2026-11-29)
+- Source review found that a checkout retry with an already-cleared cart returned the existing order for the same idempotency key without comparing the retry's payment method or delivery selection/address to the immutable order snapshot.
+- The empty-cart replay branch now compares normalized payment method, delivery selection, and all customer-supplied delivery address fields before returning the existing order. A mismatch raises the existing idempotency conflict response. The verified delivery phone is intentionally not compared because it is sourced from the user profile, not the checkout request.
+- Added source-level regression tests for unchanged replay, changed payment method, changed address, missing address, and pickup/delivery mismatch. Tests were not executed.
+- Source commit: `8652439538a573ab6d51370e55cb9b7aee95c3ce`; test source commit: `bd4177f2e62b74db3a279f8a92c78a1fb1d52264`.
+- No tests, builds, migrations, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
