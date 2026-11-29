@@ -29,6 +29,8 @@ export default function LoginPage() {
     setError('')
     setLoading(true)
     try {
+      // Clear any stale or previous account bearer token before this public login request.
+      logout()
       const result = await authService.login({ email: email.trim(), password })
       if (result.status === 'AUTHENTICATED' && result.auth) {
         login(result.auth)
@@ -39,8 +41,6 @@ export default function LoginPage() {
       }
       if (result.mfaTicket && (result.status === 'ADMIN_MFA_REQUIRED'
           || result.status === 'ADMIN_MFA_ENROLLMENT_REQUIRED')) {
-        // Remove any previous account's bearer token before sending the ticket-only MFA calls.
-        logout()
         navigate('/admin-mfa', {
           replace: true,
           state: {
