@@ -119,8 +119,8 @@ export default function AdminMfaPage() {
                     <ShieldCheck size={20} />
                     <span>Your sign-in is complete. The recovery code you entered cannot be used again.</span>
                 </div>
-                <button type="button" className="ss-primary-button" onClick={() => navigate('/admin', { replace: true })}>
-                    Continue to administrator dashboard <ArrowRight size={18} />
+                <button type="button" className="ss-primary-button" onClick={() => navigate('/admin/security', { replace: true })}>
+                    Review administrator recovery codes <ArrowRight size={18} />
                 </button>
             </AuthShell>
         )
