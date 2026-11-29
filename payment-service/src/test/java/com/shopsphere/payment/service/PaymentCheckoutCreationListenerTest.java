@@ -76,7 +76,7 @@ class PaymentCheckoutCreationListenerTest {
 
 
     @Test
-    void competingCheckoutDeliveryRetriesWithoutCallingProviderOrClaimingEvent() throws Exception {
+    void competingCheckoutDeliveryAcknowledgesWithoutCallingProviderOrClaimingEvent() throws Exception {
         @SuppressWarnings("unchecked")
         ValueOperations<String, String> values = mock(ValueOperations.class);
         org.mockito.Mockito.when(redis.opsForValue()).thenReturn(values);
@@ -89,8 +89,7 @@ class PaymentCheckoutCreationListenerTest {
         EventEnvelope event = new EventEnvelope(
                 "event-123", "PaymentCheckoutRequested", "order-123", Instant.now(), payload);
 
-        assertThrows(IllegalStateException.class,
-                () -> listener.createCheckout(mapper.writeValueAsString(event)));
+        listener.createCheckout(mapper.writeValueAsString(event));
 
         verifyNoInteractions(provider, payments, processed, outbox);
     }
