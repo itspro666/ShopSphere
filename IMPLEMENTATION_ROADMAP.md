@@ -548,3 +548,10 @@ These apply to every phase:
 - Added basic event ID and aggregate ID validation before claim. Handler failure rolls back the claim with reservation/stock changes; duplicate deliveries skip processing.
 - Implementation commit: `cac2bb89446a2ea5bb31cce11cb2d9ab68b9be06`. Details are in `PHASE1_IMPLEMENTATION_LOG_2026-11-29.md`.
 - No tests/builds or MySQL concurrency integration checks were run. Keep the relevant Phase 1 verification criteria unchecked and Phase 1 IN PROGRESS.
+
+
+### Inventory regression coverage and payment lifecycle follow-up (2026-11-29)
+- Added an unrun Product Service regression test proving a duplicate `OrderPlaced` event claim skips product/reservation reads, outbox effects, and cache invalidation. Test source: `product-service/src/test/java/com/shopsphere/product/service/InventoryEventListenerIdempotencyTest.java`.
+- Follow-up source review confirmed the reservation expiry decision remains serialized by Order Service's order-row lock; Product Service only confirms/releases stock after the resulting order event. Refund provider calls are outside DB transactions; retry requires provider-confirmed FAILED and uncertain resume reuses the persisted idempotency key/receipt.
+- Remaining known item: Razorpay payment verification still fetches provider payment details while holding the payment row lock. No rushed rewrite; a safe split needs snapshot validation, provider I/O outside the transaction, and locked finalization rechecks with concurrency tests.
+- Test/build/provider integration verification remains pending. Phase 1 stays IN PROGRESS.
