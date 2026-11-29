@@ -217,3 +217,9 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Confirmation now fails closed for missing or released reservations, and terminal reservation state mismatches are surfaced rather than silently ignored. A cancellation with no reservation remains a valid no-op because inventory rejection legitimately creates no reservation.
 - Added source-level regression tests for missing and released reservation confirmation. Tests were not executed.
 - Source commits: `1f5f8f191fb30f6814b39bc1a4594b968f008e34` (listener) and `eb093d23b0a49cb357d6ccd6d8e130d7c0626d9b` (test). No tests, builds, migrations, Docker checks, or Kafka broker checks were run. Phase 1 remains IN PROGRESS.
+
+## Shared outbox per-aggregate publication ordering (2026-11-29)
+- Source review found that multiple OutboxRelay instances could use SKIP LOCKED to claim different unpublished events for the same Kafka topic and aggregate concurrently. A later event could therefore be published before an earlier event despite using the same Kafka key.
+- Updated the pending-batch query so an event is eligible only when no earlier unpublished event exists for the same topic and aggregate key. Ordering is deterministic by creation timestamp and ID. A dead-lettered predecessor intentionally blocks later events for that aggregate until the predecessor is explicitly replayed or otherwise operationally resolved.
+- This preserves per-aggregate publication order across relay instances while retaining independent processing for different aggregates. At-least-once duplicate publication remains possible if Kafka accepts an event and the process fails before marking it published.
+- Source commit: `61f3c5009bc21554987be28f53f9b41faced5def`. No tests, builds, database checks, Kafka checks, or workflows were run. SQL behavior and concurrent multi-relay behavior require local verification; Phase 1 remains IN PROGRESS.
