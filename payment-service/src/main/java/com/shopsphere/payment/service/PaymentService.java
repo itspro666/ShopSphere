@@ -17,6 +17,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import com.shopsphere.payment.repo.PaymentRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.RoundingMode;
@@ -37,12 +40,14 @@ public class PaymentService {
     private final PaymentReconciliationService paymentReconciliation;
     private final String mode;
     private final boolean mockEnabled;
+    private final TransactionTemplate paymentTransaction;
 
     public PaymentService(PaymentRepository repo, PaymentProvider provider, OutboxService outbox,
                           ObjectMapper mapper, ProcessedEventRepository processedWebhooks,
                           RefundReconciliationAuditRepository refundAudit,
                           RefundExecutionService refundExecution,
                           PaymentReconciliationService paymentReconciliation,
+                          PlatformTransactionManager transactionManager,
                           @Value("${app.payment.provider:mock}") String mode,
                           @Value("${app.payment.mock-enabled:false}") boolean mockEnabled) {
         this.repo = repo;
@@ -53,51 +58,78 @@ public class PaymentService {
         this.refundAudit = refundAudit;
         this.refundExecution = refundExecution;
         this.paymentReconciliation = paymentReconciliation;
+        this.paymentTransaction = new TransactionTemplate(transactionManager);
+        this.paymentTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.mode = mode;
         this.mockEnabled = mockEnabled;
     }
 
-    @Transactional
     public Map<String, Object> verify(VerifyRequest request) {
         var user = CurrentUser.require();
-        PaymentRecord payment = repo.findLockedByOrderIdAndUserId(request.orderId(), user.userId())
+        PaymentRecord snapshot = repo.findByOrderIdAndUserId(request.orderId(), user.userId())
                 .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
 
-        if (!"RAZORPAY".equals(payment.getMethod())
-                || !request.razorpayOrderId().equals(payment.getProviderOrderId())) {
+        if (!"RAZORPAY".equals(snapshot.getMethod())
+                || !request.razorpayOrderId().equals(snapshot.getProviderOrderId())) {
             throw new IllegalArgumentException("Payment reference mismatch");
         }
         if (!provider.verifyCheckoutSignature(
-                payment.getProviderOrderId(), request.razorpayPaymentId(), request.razorpaySignature())) {
+                snapshot.getProviderOrderId(), request.razorpayPaymentId(), request.razorpaySignature())) {
             throw new IllegalArgumentException("Payment signature is invalid");
         }
 
-        if ("CAPTURED".equals(payment.getStatus())) {
-            if (!request.razorpayPaymentId().equals(payment.getProviderPaymentId())) {
+        if ("CAPTURED".equals(snapshot.getStatus())) {
+            if (!request.razorpayPaymentId().equals(snapshot.getProviderPaymentId())) {
                 throw new IllegalArgumentException("Payment was already captured with a different payment reference");
             }
-            return capturedResponse(payment.getOrderId(), "Payment was already verified.");
+            return capturedResponse(snapshot.getOrderId(), "Payment was already verified.");
         }
-        if (!"PENDING".equals(payment.getStatus())) {
+        if (!"PENDING".equals(snapshot.getStatus())) {
             throw new IllegalStateException("Payment is not in a verifiable pending state");
         }
 
+        // Provider network I/O deliberately happens without a database transaction
+        // or row lock. The locked finalization below rechecks every mutable reference.
         PaymentProvider.ProviderPayment providerPayment = provider.fetchPayment(request.razorpayPaymentId());
-        long expectedAmount = payment.getAmount().movePointRight(2)
-                .setScale(0, RoundingMode.HALF_UP).longValueExact();
-        if (!request.razorpayPaymentId().equals(providerPayment.id())
+        long expectedAmount = snapshot.getAmount().movePointRight(2)
+                .setScale(0, RoundingMode.UNNECESSARY).longValueExact();
+        if (providerPayment == null
+                || !request.razorpayPaymentId().equals(providerPayment.id())
                 || !"captured".equalsIgnoreCase(providerPayment.status())
-                || !payment.getProviderOrderId().equals(providerPayment.orderId())
+                || !snapshot.getProviderOrderId().equals(providerPayment.orderId())
                 || providerPayment.amount() != expectedAmount
-                || !payment.getCurrency().equals(providerPayment.currency())) {
+                || !snapshot.getCurrency().equals(providerPayment.currency())) {
             throw new IllegalArgumentException("Provider has not confirmed a matching captured payment");
         }
 
-        payment.captured(providerPayment.id());
-        outbox.publishLater(KafkaTopics.PAYMENT_EVENTS, "PaymentSucceeded", payment.getOrderId(),
-                Map.of("orderId", payment.getOrderId(), "paymentId", payment.getId()));
-        return capturedResponse(payment.getOrderId(),
-                "Payment verified. Order confirmation is processed asynchronously.");
+        return paymentTransaction.execute(status -> {
+            PaymentRecord payment = repo.findLockedByOrderIdAndUserId(request.orderId(), user.userId())
+                    .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
+            if (!"RAZORPAY".equals(payment.getMethod())
+                    || !snapshot.getProviderOrderId().equals(payment.getProviderOrderId())
+                    || !request.razorpayOrderId().equals(payment.getProviderOrderId())
+                    || !snapshot.getId().equals(payment.getId())
+                    || payment.getAmount().compareTo(snapshot.getAmount()) != 0
+                    || !payment.getCurrency().equals(snapshot.getCurrency())) {
+                throw new IllegalStateException("Payment details changed during provider verification");
+            }
+
+            if ("CAPTURED".equals(payment.getStatus())) {
+                if (!request.razorpayPaymentId().equals(payment.getProviderPaymentId())) {
+                    throw new IllegalArgumentException("Payment was already captured with a different payment reference");
+                }
+                return capturedResponse(payment.getOrderId(), "Payment was already verified.");
+            }
+            if (!"PENDING".equals(payment.getStatus())) {
+                throw new IllegalStateException("Payment state changed during provider verification; reconcile before retrying");
+            }
+
+            payment.captured(providerPayment.id());
+            outbox.publishLater(KafkaTopics.PAYMENT_EVENTS, "PaymentSucceeded", payment.getOrderId(),
+                    Map.of("orderId", payment.getOrderId(), "paymentId", payment.getId()));
+            return capturedResponse(payment.getOrderId(),
+                    "Payment verified. Order confirmation is processed asynchronously.");
+        });
     }
 
     @Transactional
