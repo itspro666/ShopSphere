@@ -45,6 +45,7 @@ public class InventoryEventListener {
     public void onOrderEvent(String raw) throws Exception {
         EventEnvelope event = mapper.readValue(raw, EventEnvelope.class);
         validateEnvelope(event);
+        validateAggregateReference(event);
         // Claim atomically in this transaction before applying inventory changes.
         // A competing delivery blocks on the processed-event primary key and observes
         // zero rows after the first transaction commits.
@@ -65,6 +66,20 @@ public class InventoryEventListener {
                 || event.type() == null || event.type().isBlank() || event.type().length() > 80
                 || event.payload() == null || !event.payload().isObject()) {
             throw new IllegalArgumentException("Order event envelope is missing a valid ID, type, aggregate, or object payload");
+        }
+    }
+
+    private void validateAggregateReference(EventEnvelope event) {
+        if (!"OrderPlaced".equals(event.type())
+                && !"OrderConfirmed".equals(event.type())
+                && !"OrderCancelled".equals(event.type())) {
+            return;
+        }
+        String payloadOrderId = event.payload().path("orderId").asText("");
+        if (payloadOrderId.isBlank() || payloadOrderId.length() > 36
+                || !event.aggregateId().equals(payloadOrderId)) {
+            throw new IllegalArgumentException(
+                    "Order event aggregate ID must exactly match its payload orderId");
         }
     }
 
