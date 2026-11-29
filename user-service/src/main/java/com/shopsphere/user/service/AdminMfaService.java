@@ -165,7 +165,8 @@ public class AdminMfaService {
         OptionalLong acceptedStep = totp.verify(pendingSecret, code, credential.getLastAcceptedTimeStep());
         if (acceptedStep.isEmpty()) {
             recordFailedAttempt(ticket, rawTicket);
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid authenticator code");
+            recordFailedAttempt(ticket, rawTicket);
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid authenticator code");
         }
 
         var activeSecret = cryptography.encrypt(ticket.user().getId(), "active", pendingSecret);
@@ -197,6 +198,7 @@ public class AdminMfaService {
             OptionalLong acceptedStep = totp.verify(activeSecret, codeOrRecoveryCode,
                     credential.getLastAcceptedTimeStep());
             if (acceptedStep.isEmpty()) {
+                recordFailedAttempt(ticket, rawTicket);
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid authenticator code");
             }
             credential.acceptTimeStep(acceptedStep.getAsLong());
@@ -295,6 +297,7 @@ public class AdminMfaService {
     }
 
     private void countAttempt(Ticket ticket, String rawTicket) {
+        ensureAccountNotThrottled(ticket.user().getId());
         String key = ticketAttemptKey(rawTicket);
         try {
             Long count = redis.opsForValue().increment(key);
