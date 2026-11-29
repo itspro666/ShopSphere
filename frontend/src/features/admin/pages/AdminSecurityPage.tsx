@@ -23,7 +23,7 @@ export default function AdminSecurityPage() {
             setAcknowledged(false)
             setCopied(false)
             setMessage('A new recovery-code set was created. The previous set has been invalidated.')
-        } catch (problem) {
+        } catch {
             setError('Recovery codes could not be regenerated. Your administrator session may have expired; sign in again and retry.')
         } finally {
             setLoading(false)
