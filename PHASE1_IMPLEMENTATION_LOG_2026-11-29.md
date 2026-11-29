@@ -199,3 +199,5 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 ## Failed-payment webhook regression coverage added (2026-11-29)
 - Added `PaymentServicePaymentWebhookTest` covering a valid failed-payment webhook and rejection of mismatched amount, mismatched currency, and unexpected provider status. The negative cases assert that the local payment remains PENDING and no PaymentFailed outbox event is emitted.
 - Test source commit: `a1d03ed4f839bcf262be0ec8a45291e07ae61c10`. The test was not executed, per the user's instruction; compilation and runtime behavior remain unverified.
+
+- Updated `docs/operations/ADMIN_MFA_ROLLOUT.md` to explicitly state that enrollment setup also honors the account-level failed-code cooldown; this documents the source guard added in commit `2e1adade1fdf81211120f87e84f7098221a64f49`. Documentation-only follow-up; no verification was run.
