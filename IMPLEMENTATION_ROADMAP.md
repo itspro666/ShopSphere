@@ -569,3 +569,9 @@ These apply to every phase:
 - Commit: `56bc6566e19856a4289695b0b005fced9f9e7e65`. No tests/builds/provider integration checks were run; concurrency coverage and local verification remain required. Phase 1 remains IN PROGRESS.
 
 - Updated the existing payment webhook test fixture for the new PaymentService transaction-manager dependency (commit `8c4b5bedd300aa3106b968e0d19c14cbe30821cc`). No test execution was performed.
+
+
+### Payment/webhook and cancellation coordination review (2026-11-29)
+- Source review traced order-row locking across payment success, customer cancellation, and reservation expiry. A late captured payment against a cancelled order emits a durable `RefundRequested` event; Payment Service persists a deterministic attempt key before provider I/O and treats repeated requests for an existing refund attempt as idempotent. If payment success wins the order lock before expiry, the order is confirmed and the expiry handler asks Product Service to finalize the reservation.
+- Hardened Razorpay payment/refund response parsing against empty/non-object JSON bodies and incomplete payment fields. Service-level refund checks continue to validate payment identity, amount, currency, receipt, and attempt identity.
+- Commit: `f081f9d89f28d37e6852995a5fbca3a0956cc994`. No tests/builds/provider integration checks were run. Cross-service concurrent event ordering remains an acceptance item; Phase 1 stays IN PROGRESS.
