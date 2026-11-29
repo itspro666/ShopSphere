@@ -21,6 +21,7 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
+import java.util.Locale;
 
 @Component
 public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
@@ -57,12 +58,13 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         }
 
         Object emailValue = principal.getAttribute("email");
-        if (emailValue == null) {
+        if (!(emailValue instanceof String email) || email.isBlank()) {
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
             return;
         }
 
-        UserAccount user = users.findByEmail(String.valueOf(emailValue).trim().toLowerCase())
+        // Email identifiers must be normalized independently of the host JVM's default locale.
+        UserAccount user = users.findByEmail(email.trim().toLowerCase(Locale.ROOT))
                 .filter(UserAccount::isEnabled)
                 .filter(UserAccount::isEmailVerified)
                 .orElse(null);
