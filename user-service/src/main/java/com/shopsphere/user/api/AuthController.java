@@ -72,9 +72,12 @@ public class AuthController {
     }
 
     @PostMapping("/phone/whatsapp/request")
-    public WhatsAppVerificationStart requestWhatsAppPhoneVerification(
+    public ResponseEntity<WhatsAppVerificationStart> requestWhatsAppPhoneVerification(
             @Valid @RequestBody WhatsAppPhoneRequest request) {
-        return whatsAppVerification.start(request.phone());
+        // The response contains a short-lived verification challenge embedded in a wa.me URL.
+        // Prevent browsers and intermediary caches from retaining or replaying that URL.
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(whatsAppVerification.start(request.phone()));
     }
 
     @GetMapping("/phone/whatsapp/status")
