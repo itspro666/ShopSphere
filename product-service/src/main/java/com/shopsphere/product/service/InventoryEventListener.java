@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shopsphere.common.events.EventEnvelope;
 import com.shopsphere.common.events.KafkaTopics;
 import com.shopsphere.common.outbox.OutboxService;
-import com.shopsphere.common.outbox.ProcessedEvent;
 import com.shopsphere.common.outbox.ProcessedEventRepository;
 import com.shopsphere.product.domain.InventoryReservation;
 import com.shopsphere.product.domain.Product;
@@ -44,7 +43,15 @@ public class InventoryEventListener {
     @Transactional
     public void onOrderEvent(String raw) throws Exception {
         EventEnvelope event = mapper.readValue(raw, EventEnvelope.class);
-        if (processed.existsById(event.eventId())) return;
+        if (event == null || event.eventId() == null || event.eventId().isBlank()
+                || event.eventId().length() > 36 || event.aggregateId() == null
+                || event.aggregateId().isBlank()) {
+            throw new IllegalArgumentException("Order event is missing a valid event or aggregate ID");
+        }
+        // Claim atomically in this transaction before applying inventory changes.
+        // A competing delivery blocks on the processed-event primary key and observes
+        // zero rows after the first transaction commits.
+        if (processed.claim(event.eventId()) == 0) return;
 
         switch (event.type()) {
             case "OrderPlaced" -> reserve(event);
@@ -52,7 +59,6 @@ public class InventoryEventListener {
             case "OrderCancelled" -> finish(event, true);
             default -> { }
         }
-        processed.save(new ProcessedEvent(event.eventId()));
     }
 
     private void reserve(EventEnvelope event) {
