@@ -669,3 +669,7 @@ These apply to every phase:
 
 ### Order payment-method transition enforcement (2026-11-29)
 - PaymentAuthorized is now accepted only for COD orders; PaymentInitiated, PaymentSucceeded, and PaymentFailed only for Razorpay orders. Added regression-test source for cross-method event rejection; not executed. Phase 1 remains IN PROGRESS.
+
+
+### Inventory event aggregate binding (2026-11-29)
+- Product Service now requires payload `orderId` to exactly match envelope `aggregateId` for OrderPlaced, OrderConfirmed, and OrderCancelled before claiming or processing the event. Regression-test source added; not executed. Phase 1 remains IN PROGRESS.
