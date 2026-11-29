@@ -129,3 +129,10 @@ Files:
 - Added authenticated request/status APIs, refreshed JWT issuance after successful verification, and connected the Account & Security UI with automatic status polling. Existing SMS OTP remains available as a fallback.
 - Added environment placeholders, Docker Compose propagation, gateway routing to User Service, and Meta setup documentation in `docs/operations/WHATSAPP_PHONE_VERIFICATION.md`.
 - No Meta credentials, business phone, webhook registration, tests, builds, migrations, Docker checks, or provider callbacks were configured or executed. The feature remains source-implemented but unverified until Meta setup and local verification are completed.
+
+
+## Payment and notification recovery runbook (2026-11-29)
+- Added `docs/operations/PAYMENT_RECOVERY_RUNBOOK.md` based on a source review of the payment controller, payment/refund reconciliation services, refund execution coordinator, and notification dead-letter service.
+- Documented the exact ADMIN operational endpoints and safe decision boundaries: reconcile only provider-matching captured payments; reconcile refunds by provider identity/amount/currency/receipt; resume uncertain attempts with the persisted key; retry only after provider-confirmed terminal failure; and treat notification/Kafka replay as potentially duplicate delivery.
+- Added an incident checklist and clear unverified/deployment prerequisites. No source behavior or API contract was changed by this documentation increment.
+- No tests, builds, migrations, provider calls, Docker checks, or runtime verification were run. Phase 1 remains IN PROGRESS.
