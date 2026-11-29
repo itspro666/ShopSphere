@@ -27,7 +27,8 @@ import java.util.UUID;
  */
 @Component
 public class PaymentCheckoutCreationListener {
-    private static final Duration CHECKOUT_LOCK_TTL = Duration.ofSeconds(30);
+    private static final Duration CHECKOUT_LOCK_TTL = Duration.ofSeconds(60);
+    private static final Duration CHECKOUT_LOCK_WAIT = Duration.ofSeconds(65);
     private static final String CHECKOUT_LOCK_PREFIX = "shopsphere:payment-checkout:create:";
     private static final DefaultRedisScript<Long> RELEASE_LOCK = new DefaultRedisScript<>(
             "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end",
@@ -56,6 +57,28 @@ public class PaymentCheckoutCreationListener {
         this.transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
+    private void acquireCheckoutLease(String lockKey, String lockToken) {
+        long deadline = System.nanoTime() + CHECKOUT_LOCK_WAIT.toNanos();
+        while (true) {
+            final Boolean acquired;
+            try {
+                acquired = redis.opsForValue().setIfAbsent(lockKey, lockToken, CHECKOUT_LOCK_TTL);
+            } catch (RuntimeException failure) {
+                throw new IllegalStateException("Checkout coordination is unavailable", failure);
+            }
+            if (Boolean.TRUE.equals(acquired)) return;
+            if (System.nanoTime() >= deadline) {
+                throw new IllegalStateException("Timed out waiting for the in-progress checkout lease");
+            }
+            try {
+                Thread.sleep(100L);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException("Interrupted while waiting for checkout coordination", interrupted);
+            }
+        }
+    }
+
     @KafkaListener(topics = KafkaTopics.PAYMENT_EVENTS,
             groupId = "payment-checkout-creation-v1")
     public void createCheckout(String raw) throws Exception {
@@ -82,19 +105,7 @@ public class PaymentCheckoutCreationListener {
         // and is retried by Kafka; it must not claim the event or call the provider.
         String lockKey = CHECKOUT_LOCK_PREFIX + orderId;
         String lockToken = UUID.randomUUID().toString();
-        final Boolean acquired;
-        try {
-            acquired = redis.opsForValue().setIfAbsent(lockKey, lockToken, CHECKOUT_LOCK_TTL);
-        } catch (RuntimeException failure) {
-            throw new IllegalStateException("Checkout coordination is unavailable", failure);
-        }
-        if (!Boolean.TRUE.equals(acquired)) {
-            // Another delivery currently owns this order. Do not claim this event:
-            // the owning Kafka record remains uncommitted until its handler finishes.
-            // If that worker fails or crashes, Kafka will redeliver its record after
-            // the lease expires; if it succeeds, it commits the processed-event claim.
-            return;
-        }
+        acquireCheckoutLease(lockKey, lockToken);
 
         Throwable operationFailure = null;
         try {
