@@ -19,9 +19,10 @@ class AuthServiceRegistrationPrivacyTest {
         PasswordEncoder encoder = mock(PasswordEncoder.class);
         OtpService otp = mock(OtpService.class);
         JwtTokenService tokens = mock(JwtTokenService.class);
+        AdminMfaService adminMfa = mock(AdminMfaService.class);
         when(users.existsByEmail("existing@example.com")).thenReturn(true);
 
-        AuthService service = new AuthService(users, pending, encoder, otp, tokens);
+        AuthService service = new AuthService(users, pending, encoder, otp, tokens, adminMfa);
 
         String response = service.requestRegistration(
                 new com.shopsphere.user.api.AuthDtos.RegisterRequest(
