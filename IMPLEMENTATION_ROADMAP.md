@@ -683,3 +683,8 @@ These apply to every phase:
 - Order Service no longer republishes `OrderConfirmed` when handling a reservation-expiry event for an order that is already confirmed. The original payment-success transaction already emitted the canonical confirmation event; a second event could duplicate downstream notification/confirmation side effects.
 - Added source regression coverage for the confirmed-order expiry path. Test source has not been executed.
 - No tests, builds, migrations, provider calls, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
+
+
+### Per-order payment checkout coordination (2026-11-30)
+- Added a short-lived Redis lease keyed by order ID around the out-of-transaction provider checkout call. Competing duplicate deliveries retry without claiming the event or calling the provider; lease release uses token-checked atomic compare-and-delete and expires automatically after 30 seconds if a worker crashes.
+- Added regression-test source for the competing-delivery path; not executed. Redis/Kafka multi-instance behavior and Razorpay receipt recovery remain integration verification gates. Phase 1 remains IN PROGRESS.
