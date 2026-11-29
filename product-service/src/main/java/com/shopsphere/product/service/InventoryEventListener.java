@@ -44,11 +44,7 @@ public class InventoryEventListener {
     @Transactional
     public void onOrderEvent(String raw) throws Exception {
         EventEnvelope event = mapper.readValue(raw, EventEnvelope.class);
-        if (event == null || event.eventId() == null || event.eventId().isBlank()
-                || event.eventId().length() > 36 || event.aggregateId() == null
-                || event.aggregateId().isBlank()) {
-            throw new IllegalArgumentException("Order event is missing a valid event or aggregate ID");
-        }
+        validateEnvelope(event);
         // Claim atomically in this transaction before applying inventory changes.
         // A competing delivery blocks on the processed-event primary key and observes
         // zero rows after the first transaction commits.
@@ -62,14 +58,24 @@ public class InventoryEventListener {
         }
     }
 
+    private void validateEnvelope(EventEnvelope event) {
+        if (event == null || event.eventId() == null || event.eventId().isBlank()
+                || event.eventId().length() > 36 || event.aggregateId() == null
+                || event.aggregateId().isBlank() || event.aggregateId().length() > 100
+                || event.type() == null || event.type().isBlank() || event.type().length() > 80
+                || event.payload() == null || !event.payload().isObject()) {
+            throw new IllegalArgumentException("Order event envelope is missing a valid ID, type, aggregate, or object payload");
+        }
+    }
+
     private void reserve(EventEnvelope event) {
         String orderId = event.aggregateId();
         if (reservations.findByOrderId(orderId).isPresent()) return;
 
-        JsonNode items = event.payload() == null ? null : event.payload().path("items");
+        JsonNode items = event.payload().path("items");
         Map<String, Integer> requestedQuantities = new TreeMap<>();
         String failure = null;
-        if (items == null || !items.isArray() || items.isEmpty()) {
+        if (!items.isArray() || items.isEmpty()) {
             failure = "Order contains no valid inventory items";
         } else {
             for (JsonNode item : items) {
@@ -130,10 +136,29 @@ public class InventoryEventListener {
 
     private void finish(EventEnvelope event, boolean release) {
         InventoryReservation reservation = reservations.findLockedByOrderId(event.aggregateId()).orElse(null);
-        if (reservation == null) return;
+        // A cancellation after InventoryRejected legitimately has no reservation.
+        // Confirmation, however, is only valid after InventoryReserved and must not
+        // silently confirm an order whose stock reservation is missing.
+        if (reservation == null) {
+            if (release) return;
+            throw new IllegalStateException("Cannot confirm order without an inventory reservation: " + event.aggregateId());
+        }
+
         String status = reservation.getStatus();
-        if (!InventoryReservation.RESERVED.equals(status) &&
-                !InventoryReservation.EXPIRY_PENDING.equals(status)) return;
+        if (InventoryReservation.CONFIRMED.equals(status)) {
+            if (release) {
+                throw new IllegalStateException("Cannot release inventory after its reservation was confirmed");
+            }
+            return;
+        }
+        if (InventoryReservation.RELEASED.equals(status)) {
+            if (release) return;
+            throw new IllegalStateException("Cannot confirm an inventory reservation that was already released");
+        }
+        if (!InventoryReservation.RESERVED.equals(status)
+                && !InventoryReservation.EXPIRY_PENDING.equals(status)) {
+            throw new IllegalStateException("Inventory reservation has an unsupported state: " + status);
+        }
 
         if (release) {
             var orderedItems = reservation.getItems().stream()
