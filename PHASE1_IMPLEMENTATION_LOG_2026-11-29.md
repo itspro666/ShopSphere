@@ -273,3 +273,11 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added source-level regression-test cases for mismatched RefundRequested rejection before event claim/provider-side effects and for valid refund routing by aggregate ID. Tests were not executed.
 - Source commit: `afd92e53fc341707a60ad9dbda3a9d2a213697f3`; test source commit: `94a0e29d57c2bdba05469fe7ee1b5d21b7c5676e`.
 - No tests, builds, migrations, provider calls, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
+
+
+## Payment order-notification recipient validation (2026-11-29)
+- Follow-up review found that OrderConfirmed/OrderCancelled events with a missing email were silently marked processed and skipped, permanently dropping the customer notification.
+- Payment Service now requires a nonblank customer email within the database field limit before claiming these order events. Notification handling fails closed rather than silently returning if the recipient is missing.
+- Added source-level regression coverage for rejection before event claim and successful enqueue to the validated recipient. Tests were not executed.
+- Commits: `73a0f6f12a46d0e0eda05892de98d7325fe4baf9`, `6d856c2f3f84ca07a8f5c2307a26c5789212f51d`.
+- No tests, builds, migrations, provider calls, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
