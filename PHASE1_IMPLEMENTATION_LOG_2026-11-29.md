@@ -110,3 +110,10 @@ Files:
 - Facebook provider subjects that were already linked continue to authenticate. New Facebook identities are now rejected until a separate verified-email/account-linking flow is implemented. Google OIDC continues to use its explicit `email_verified` claim.
 - This is a deliberate fail-closed behavior and temporarily limits first-time Facebook sign-in; it avoids account linking based only on an unverified email string.
 - Source-only commit: `b1d4badd25938518350d4c8b30128ee5d31aaa32`. No tests/builds or OAuth provider integration checks were run. Phase 1 remains IN PROGRESS.
+
+
+## OAuth success-handler identity normalization (2026-11-29)
+- Tightened the OAuth success handler to accept only a non-blank String email claim; it no longer stringifies arbitrary attribute objects before account lookup.
+- Email lookup now uses `Locale.ROOT` for deterministic case normalization regardless of the host machine's default locale.
+- This is defense-in-depth around the provider adapter's normalized identity contract; it does not change the explicit Facebook first-time sign-in restriction described above.
+- Source-only commit: `717dd06170ed9fe6a3f7fe09d8f1e4f3029d222d`. No tests, builds, OAuth provider calls, or callback verification were run.
