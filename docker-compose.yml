@@ -15,11 +15,11 @@ services:
       - "--collation-server=utf8mb4_0900_ai_ci"
 
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-localRootPassword_change_me}
-      USER_DB_PASSWORD: ${USER_DB_PASSWORD:-localUserDb_change_me}
-      PRODUCT_DB_PASSWORD: ${PRODUCT_DB_PASSWORD:-localProductDb_change_me}
-      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:-localOrderDb_change_me}
-      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-localPaymentDb_change_me}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Configure MYSQL_ROOT_PASSWORD}
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Configure USER_DB_PASSWORD}
+      PRODUCT_DB_PASSWORD: ${PRODUCT_DB_PASSWORD:?Configure PRODUCT_DB_PASSWORD}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?Configure ORDER_DB_PASSWORD}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Configure PAYMENT_DB_PASSWORD}
 
     ports:
       - "127.0.0.1:3307:3306"
@@ -140,14 +140,14 @@ services:
     mem_limit: 768m
 
     environment:
-      APP_ENV: ${APP_ENV:-development}
+      APP_ENV: ${APP_ENV:?Configure APP_ENV explicitly}
 
       SERVER_PORT: 8081
 
       DB_URL: jdbc:mysql://mysql:3306/shopsphere_userdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
 
       DB_USERNAME: user_service
-      DB_PASSWORD: ${USER_DB_PASSWORD:-localUserDb_change_me}
+      DB_PASSWORD: ${USER_DB_PASSWORD:?Configure USER_DB_PASSWORD}
 
       JWT_SECRET: ${JWT_SECRET:?Copy .env.example to .env and configure JWT_SECRET}
 
@@ -227,7 +227,7 @@ services:
       DB_URL: jdbc:mysql://mysql:3306/shopsphere_productdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
 
       DB_USERNAME: product_service
-      DB_PASSWORD: ${PRODUCT_DB_PASSWORD:-localProductDb_change_me}
+      DB_PASSWORD: ${PRODUCT_DB_PASSWORD:?Configure PRODUCT_DB_PASSWORD}
 
       JWT_SECRET: ${JWT_SECRET:?Configure JWT_SECRET}
 
@@ -286,7 +286,7 @@ services:
       DB_URL: jdbc:mysql://mysql:3306/shopsphere_orderdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
 
       DB_USERNAME: order_service
-      DB_PASSWORD: ${ORDER_DB_PASSWORD:-localOrderDb_change_me}
+      DB_PASSWORD: ${ORDER_DB_PASSWORD:?Configure ORDER_DB_PASSWORD}
 
       JWT_SECRET: ${JWT_SECRET:?Configure JWT_SECRET}
 
@@ -335,7 +335,7 @@ services:
       DB_URL: jdbc:mysql://mysql:3306/shopsphere_paymentdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
 
       DB_USERNAME: payment_service
-      DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-localPaymentDb_change_me}
+      DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Configure PAYMENT_DB_PASSWORD}
 
       JWT_SECRET: ${JWT_SECRET:?Configure JWT_SECRET}
 
@@ -343,7 +343,7 @@ services:
 
       REDIS_HOST: redis
 
-      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:?Configure PAYMENT_PROVIDER explicitly}
 
       MOCK_PAYMENT_ENABLED: ${MOCK_PAYMENT_ENABLED:-false}
       MOCK_PAYMENT_KEY_ID: ${MOCK_PAYMENT_KEY_ID:-mock_key}
