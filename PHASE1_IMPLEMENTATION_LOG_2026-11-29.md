@@ -224,3 +224,8 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - This preserves per-aggregate publication order across relay instances while retaining independent processing for different aggregates. At-least-once duplicate publication remains possible if Kafka accepts an event and the process fails before marking it published.
 - Source commit: `61f3c5009bc21554987be28f53f9b41faced5def`. No tests, builds, database checks, Kafka checks, or workflows were run. SQL behavior and concurrent multi-relay behavior require local verification; Phase 1 remains IN PROGRESS.
 - Follow-up source review corrected the native query aliases to avoid using a potentially reserved SQL keyword. This was a source correction only; no SQL execution or verification was performed. Commit: `a1aa275c4e46fcaaccb7f58b240b819dc6e02577`.
+
+## PaymentRequested event payload validation (2026-11-29)
+- Payment Service now validates that the event aggregate ID matches payload orderId, customer ID/email are present and bounded, payment method is COD or RAZORPAY, currency is INR, and amount is positive and within the payments DECIMAL(12,2) range before creating a payment record or checkout command.
+- Added source-level regression tests for aggregate mismatch, unsupported currency, and excessive amount. Tests were not executed.
+- Source commits: `53453e00d56b34b339002ffdd28e9869a6c9768f` (listener validation) and `8a63e30aa67b7b9c66727c0ef025e5823233d0c8` (test source). No tests, builds, migrations, provider calls, or workflows were run. Phase 1 remains IN PROGRESS.
