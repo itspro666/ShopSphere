@@ -35,7 +35,7 @@ export default function AdminMfaPage() {
     const [copied, setCopied] = useState(false)
 
     useEffect(() => {
-        if (!ticket || !mode) {
+        if (!ticket || (mode !== 'ENROLLMENT' && mode !== 'CHALLENGE')) {
             navigate('/login', { replace: true, state: { message: 'Your administrator sign-in step expired. Please sign in again.' } })
             return
         }
