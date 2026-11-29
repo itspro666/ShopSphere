@@ -105,6 +105,9 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         if (session != null) {
             session.invalidate();
         }
+        response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+        response.setHeader("Pragma", "no-cache");
+        response.setHeader("Referrer-Policy", "no-referrer");
         response.sendRedirect(target);
     }
 }
