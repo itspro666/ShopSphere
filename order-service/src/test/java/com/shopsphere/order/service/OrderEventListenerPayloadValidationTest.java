@@ -206,4 +206,37 @@ class OrderEventListenerPayloadValidationTest {
         org.junit.jupiter.api.Assertions.assertEquals("PAYMENT_PENDING", order.getStatus());
     }
 
+
+    @Test
+    void reservationExpiryDoesNotRepublishConfirmationForAlreadyConfirmedOrder() throws Exception {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        OrderRepository orders = mock(OrderRepository.class);
+        OutboxService outbox = mock(OutboxService.class);
+        String eventId = "99999999-9999-4999-8999-999999999999";
+        when(processed.claim(eventId)).thenReturn(1);
+        CustomerOrder order = new CustomerOrder("user-1", "customer@example.com",
+                "RAZORPAY", new BigDecimal("125.00"), "checkout-key");
+        order.paymentPending();
+        order.awaitingPayment("provider-order-1", "public-key");
+        order.confirm();
+        when(orders.findLockedById("order-1")).thenReturn(Optional.of(order));
+        OrderEventListener listener = new OrderEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, orders, outbox);
+
+        listener.inventory("""
+                {
+                  "eventId": "99999999-9999-4999-8999-999999999999",
+                  "type": "InventoryReservationExpired",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": { "orderId": "order-1", "expiredAt": "2026-11-29T10:00:00Z" }
+                }
+                """);
+
+        org.junit.jupiter.api.Assertions.assertEquals("CONFIRMED", order.getStatus());
+        verify(processed).claim(eventId);
+        verify(orders).findLockedById("order-1");
+        verifyNoInteractions(outbox);
+    }
+
 }
