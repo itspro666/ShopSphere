@@ -150,4 +150,60 @@ class OrderEventListenerPayloadValidationTest {
         org.junit.jupiter.api.Assertions.assertEquals("provider-order-1", order.getProviderOrderId());
     }
 
+
+    @Test
+    void paymentSucceededCannotConfirmCodOrder() {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        OrderRepository orders = mock(OrderRepository.class);
+        String eventId = "66666666-6666-4666-8666-666666666666";
+        when(processed.claim(eventId)).thenReturn(1);
+        CustomerOrder order = new CustomerOrder("user-1", "customer@example.com",
+                "COD", new BigDecimal("125.00"), "checkout-key");
+        order.paymentPending();
+        when(orders.findLockedById("order-1")).thenReturn(Optional.of(order));
+        OrderEventListener listener = new OrderEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, orders, mock(OutboxService.class));
+
+        assertThrows(IllegalArgumentException.class, () -> listener.payment("""
+                {
+                  "eventId": "66666666-6666-4666-8666-666666666666",
+                  "type": "PaymentSucceeded",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": {
+                    "orderId": "order-1",
+                    "paymentId": "77777777-7777-4777-8777-777777777777"
+                  }
+                }
+                """));
+
+        org.junit.jupiter.api.Assertions.assertEquals("PAYMENT_PENDING", order.getStatus());
+    }
+
+    @Test
+    void paymentAuthorizedCannotConfirmRazorpayOrder() {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        OrderRepository orders = mock(OrderRepository.class);
+        String eventId = "88888888-8888-4888-8888-888888888888";
+        when(processed.claim(eventId)).thenReturn(1);
+        CustomerOrder order = new CustomerOrder("user-1", "customer@example.com",
+                "RAZORPAY", new BigDecimal("125.00"), "checkout-key");
+        order.paymentPending();
+        when(orders.findLockedById("order-1")).thenReturn(Optional.of(order));
+        OrderEventListener listener = new OrderEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, orders, mock(OutboxService.class));
+
+        assertThrows(IllegalArgumentException.class, () -> listener.payment("""
+                {
+                  "eventId": "88888888-8888-4888-8888-888888888888",
+                  "type": "PaymentAuthorized",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": { "orderId": "order-1" }
+                }
+                """));
+
+        org.junit.jupiter.api.Assertions.assertEquals("PAYMENT_PENDING", order.getStatus());
+    }
+
 }
