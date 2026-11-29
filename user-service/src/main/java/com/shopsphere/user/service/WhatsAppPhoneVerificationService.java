@@ -1,6 +1,8 @@
 package com.shopsphere.user.service;
 
 import com.shopsphere.common.security.CurrentUser;
+import com.shopsphere.common.security.JwtTokenService;
+import com.shopsphere.user.api.AuthDtos.AuthResponse;
 import com.shopsphere.user.api.AuthDtos.WhatsAppPhoneStatus;
 import com.shopsphere.user.api.AuthDtos.WhatsAppVerificationStart;
 import com.shopsphere.user.domain.UserAccount;
@@ -33,6 +35,7 @@ public class WhatsAppPhoneVerificationService {
     private final UserRepository users;
     private final StringRedisTemplate redis;
     private final JdbcTemplate jdbcTemplate;
+    private final JwtTokenService tokens;
     private final String businessPhone;
     private final SecureRandom random = new SecureRandom();
 
@@ -40,12 +43,14 @@ public class WhatsAppPhoneVerificationService {
             UserRepository users,
             StringRedisTemplate redis,
             JdbcTemplate jdbcTemplate,
+            JwtTokenService tokens,
             @Value("${app.whatsapp.business-phone:}") String configuredBusinessPhone) {
         this.users = users;
         this.redis = redis;
         String digits = digitsOnly(configuredBusinessPhone);
         this.businessPhone = digits.matches("[1-9]\\d{7,14}") ? digits : "";
         this.jdbcTemplate = jdbcTemplate;
+        this.tokens = tokens;
     }
 
     @Transactional
@@ -109,7 +114,14 @@ public class WhatsAppPhoneVerificationService {
     public WhatsAppPhoneStatus status() {
         var principal = CurrentUser.require();
         UserAccount user = users.findById(principal.userId()).orElseThrow();
-        return new WhatsAppPhoneStatus(user.getPhone(), user.isPhoneVerified());
+        AuthResponse refreshedAuth = null;
+        if (user.isPhoneVerified()) {
+            String accessToken = tokens.issue(user.getId(), user.getEmail(),
+                    true, List.of(user.getRole()));
+            refreshedAuth = new AuthResponse(accessToken, "Bearer", tokens.getExpirySeconds(),
+                    user.getId(), user.getEmail(), true, user.getRole());
+        }
+        return new WhatsAppPhoneStatus(user.getPhone(), user.isPhoneVerified(), refreshedAuth);
     }
 
     @Transactional
