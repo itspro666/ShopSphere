@@ -653,3 +653,7 @@ These apply to every phase:
 ### Payment order-event aggregate binding (2026-11-29)
 - Payment Service now rejects PaymentRequested, RefundRequested, OrderConfirmed, and OrderCancelled events unless payload `orderId` exactly matches the event aggregate ID, before claiming the event. Refund and notification routing uses the validated aggregate ID.
 - Added regression-test source for mismatched and valid refund routing; not executed. No tests, builds, provider calls, database checks, or workflows were run. Phase 1 remains IN PROGRESS.
+
+
+### Payment notification recipient validation (2026-11-29)
+- Payment Service now rejects OrderConfirmed/OrderCancelled events with missing or oversized customer email before claiming them; it no longer silently drops notification work. Added regression-test source; not executed. Phase 1 remains IN PROGRESS.
