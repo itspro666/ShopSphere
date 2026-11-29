@@ -184,3 +184,8 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Updated historical roadmap notes that still described the notification outbox and shared Kafka outbox retry/dead-letter work as unimplemented, even though later source increments had completed those items. Marked the old Admin MFA status note as superseded by the newer implementation section.
 - The updates preserve the remaining at-least-once delivery caveats and the outstanding local/runtime verification requirements; no acceptance criteria were marked complete.
 - Source documentation commit: `129d2e599ec0549d570089ec3a53384bb5727563`. No tests, builds, migrations, or workflows were run.
+
+## Phase 1 refund roadmap chronology cleanup (2026-11-29)
+- Clarified older roadmap notes that described the initial refund implementation as lacking a safe retry/resume workflow. Later increments added provider-confirmed-failure ADMIN retry, uncertain-attempt resume with the persisted idempotency key, receipt-based recovery, and the operational recovery runbook.
+- Preserved the remaining provider integration, concurrency, and local verification gates; no completion checklist items were marked done.
+- Documentation-only source commit: `e698d9883f03fd5abe867e45ce05294006aa9338`. No tests, builds, migrations, or workflows were run.
