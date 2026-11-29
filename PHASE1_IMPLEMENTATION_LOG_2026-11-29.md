@@ -179,3 +179,8 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Tightened the MFA page's navigation-state validation to accept only the two supported modes, ENROLLMENT and CHALLENGE. Invalid or missing state now returns to sign-in instead of accidentally attempting the enrollment endpoint with an unsupported mode.
 - This is frontend input/state hygiene; backend ticket-purpose validation remains authoritative.
 - Source-only commit: `cacf7b7b683fb07c13ea0718f598c3c49cd7fe1c`. No tests, builds, or browser checks were run.
+
+## Phase 1 roadmap status reconciliation (2026-11-29)
+- Updated historical roadmap notes that still described the notification outbox and shared Kafka outbox retry/dead-letter work as unimplemented, even though later source increments had completed those items. Marked the old Admin MFA status note as superseded by the newer implementation section.
+- The updates preserve the remaining at-least-once delivery caveats and the outstanding local/runtime verification requirements; no acceptance criteria were marked complete.
+- Source documentation commit: `129d2e599ec0549d570089ec3a53384bb5727563`. No tests, builds, migrations, or workflows were run.
