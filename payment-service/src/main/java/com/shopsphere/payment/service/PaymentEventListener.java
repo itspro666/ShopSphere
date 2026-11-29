@@ -39,12 +39,12 @@ public class PaymentEventListener {
     public void onOrderEvent(String raw) throws Exception {
         EventEnvelope event = mapper.readValue(raw, EventEnvelope.class);
         validateEnvelope(event);
+        validateAggregateReference(event);
         if (!claim(event)) return;
 
         switch (event.type()) {
             case "PaymentRequested" -> create(event);
-            case "RefundRequested" -> refunds.executeLatePaymentRefund(
-                    event.payload().path("orderId").asText(event.aggregateId()));
+            case "RefundRequested" -> refunds.executeLatePaymentRefund(event.aggregateId());
             case "OrderConfirmed", "OrderCancelled" -> notifyOrder(event);
             default -> { }
         }
@@ -60,6 +60,21 @@ public class PaymentEventListener {
         }
     }
 
+    private void validateAggregateReference(EventEnvelope event) {
+        if (!"PaymentRequested".equals(event.type())
+                && !"RefundRequested".equals(event.type())
+                && !"OrderConfirmed".equals(event.type())
+                && !"OrderCancelled".equals(event.type())) {
+            return;
+        }
+        String payloadOrderId = event.payload().path("orderId").asText("");
+        if (payloadOrderId.isBlank() || payloadOrderId.length() > 36
+                || !event.aggregateId().equals(payloadOrderId)) {
+            throw new IllegalArgumentException(
+                    "Order event aggregate ID must exactly match its payload orderId");
+        }
+    }
+
     private boolean claim(EventEnvelope event) {
         return processed.claim(event.eventId()) == 1;
     }
@@ -67,7 +82,7 @@ public class PaymentEventListener {
     private void notifyOrder(EventEnvelope event) {
         String email = event.payload().path("userEmail").asText("");
         if (email.isBlank()) return;
-        String order = event.payload().path("orderId").asText(event.aggregateId());
+        String order = event.aggregateId();
         boolean confirmed = "OrderConfirmed".equals(event.type());
         String subject = "Order " + order + (confirmed ? " confirmed" : " cancelled");
         String detail = "Order " + order + " status: " + (confirmed ? "confirmed" : "cancelled")
