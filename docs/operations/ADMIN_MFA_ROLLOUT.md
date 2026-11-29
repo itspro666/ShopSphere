@@ -39,16 +39,16 @@ Back up the key in the organization's approved secret manager/secure backup syst
 5. The admin confirms enrollment with a six-digit code. The active secret is stored as AES-256-GCM ciphertext with a fresh 12-byte nonce and user/purpose-bound associated data.
 6. Ten 128-bit recovery codes are displayed after enrollment. The database stores only BCrypt hashes. Each code can be used once.
 7. Subsequent admin logins require a current TOTP code or an unused recovery code. TOTP is six digits, 30-second period, HMAC-SHA1, with a ±1 step window and persisted replay prevention.
-8. Restricted tickets are random, single-use, five-minute Redis entries keyed by SHA-256(ticket). Failed attempts are rate-limited and Redis failures fail closed.
+8. Restricted tickets are random, single-use, five-minute Redis entries keyed by SHA-256(ticket). Each ticket allows at most five submissions; ten failed codes against an account within 15 minutes trigger an account cooldown. Redis failures fail closed.
 9. The shared JWT verifier removes ADMIN from effective principal roles when the explicit `adminMfa` claim is absent or false. The shared filter also withholds `ROLE_ADMIN`. All services using this common module must be updated together.
 
 ## Operational restrictions and known gaps
 
 - There is no self-service MFA disable/reset endpoint. Do not add an email-only reset shortcut.
 - Authenticator replacement and operator-assisted recovery/dual-control workflow are not implemented yet.
-- A backend endpoint for recovery-code regeneration exists and requires an MFA-authenticated ADMIN principal; the dedicated frontend settings UI for regeneration is still pending.
-- Initial enrollment uses manual secret entry. QR rendering and explicit acknowledgement gating for the recovery-code screen remain frontend improvements.
-- Recovery-code successful sign-in is audited; a post-login warning/notification is still a UX follow-up.
+- A backend endpoint and protected Admin → MFA & Recovery page support regeneration of recovery codes. The UI confirms that every existing code is invalidated and requires acknowledgement before leaving the new one-time set.
+- Initial enrollment uses manual secret entry (Base32 key and otpauth URI). QR rendering remains a frontend improvement. The recovery-code screen now has an explicit acknowledgement gate and does not persist the admin bearer token until acknowledgement.
+- Recovery-code sign-in is audited and produces a post-login warning that routes the administrator to recovery-code settings.
 - The source has not been compiled or tested. Unit/integration tests must cover RFC 6238 vectors, skew, replay, AES-GCM AAD/nonce/key failures, ticket expiry/consumption/rate limits, concurrent recovery-code use, password/OAuth bypass, and cross-service admin authorization.
 
 ## Safe verification sequence (run later, not part of this change)
