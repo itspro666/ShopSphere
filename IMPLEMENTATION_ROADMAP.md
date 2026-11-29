@@ -661,3 +661,7 @@ These apply to every phase:
 
 ### Order saga incoming-event validation (2026-11-29)
 - Order Service validates supported inventory/payment event payload `orderId` against the envelope aggregate before processed-event claim. PaymentInitiated checkout references and amount/currency are validated; PaymentSucceeded requires a payment ID. Regression-test source added but not executed. Phase 1 remains IN PROGRESS.
+
+
+### Payment checkout-to-order amount binding (2026-11-29)
+- PaymentInitiated must now match the persisted order's total amount, currency, and RAZORPAY method before the order advances to AWAITING_PAYMENT. Added regression-test source; not executed. Phase 1 remains IN PROGRESS.
