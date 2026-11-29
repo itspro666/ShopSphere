@@ -657,3 +657,7 @@ These apply to every phase:
 
 ### Payment notification recipient validation (2026-11-29)
 - Payment Service now rejects OrderConfirmed/OrderCancelled events with missing or oversized customer email before claiming them; it no longer silently drops notification work. Added regression-test source; not executed. Phase 1 remains IN PROGRESS.
+
+
+### Order saga incoming-event validation (2026-11-29)
+- Order Service validates supported inventory/payment event payload `orderId` against the envelope aggregate before processed-event claim. PaymentInitiated checkout references and amount/currency are validated; PaymentSucceeded requires a payment ID. Regression-test source added but not executed. Phase 1 remains IN PROGRESS.
