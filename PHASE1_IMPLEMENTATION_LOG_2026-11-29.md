@@ -211,3 +211,9 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Source commits: `f9595cca890020a3a6babdfe6fa257d74f2252d9` (Order Service) and `9de682cd85fe52a8c8822b5c459bf290a431f374` (Payment Service).
 
 - Added unexecuted Order Service regression-test source for missing aggregate failure and malformed-envelope rejection, alongside the existing duplicate-claim test. Test source commit: `5185bb10f4c214cea3fcf16a42c875cba522abf0`. No tests were run.
+
+## Inventory reservation finalization consistency (2026-11-29)
+- Source review found that Product Service silently committed the processed-event claim for an OrderConfirmed event when no inventory reservation existed. It also silently accepted confirmation of a reservation already marked RELEASED.
+- Confirmation now fails closed for missing or released reservations, and terminal reservation state mismatches are surfaced rather than silently ignored. A cancellation with no reservation remains a valid no-op because inventory rejection legitimately creates no reservation.
+- Added source-level regression tests for missing and released reservation confirmation. Tests were not executed.
+- Source commits: `1f5f8f191fb30f6814b39bc1a4594b968f008e34` (listener) and `eb093d23b0a49cb357d6ccd6d8e130d7c0626d9b` (test). No tests, builds, migrations, Docker checks, or Kafka broker checks were run. Phase 1 remains IN PROGRESS.
