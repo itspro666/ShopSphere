@@ -677,3 +677,9 @@ These apply to every phase:
 
 ### Payment checkout null-envelope handling (2026-11-29)
 - Payment checkout listener now explicitly rejects JSON `null` event envelopes before dispatch; regression-test source added and not executed. Phase 1 remains IN PROGRESS.
+
+
+### Reservation-expiry duplicate confirmation prevention (2026-11-30)
+- Order Service no longer republishes `OrderConfirmed` when handling a reservation-expiry event for an order that is already confirmed. The original payment-success transaction already emitted the canonical confirmation event; a second event could duplicate downstream notification/confirmation side effects.
+- Added source regression coverage for the confirmed-order expiry path. Test source has not been executed.
+- No tests, builds, migrations, provider calls, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
