@@ -585,3 +585,11 @@ These apply to every phase:
 ### OAuth provider email trust-boundary review (2026-11-29)
 - Changed Facebook OAuth handling so a returned email field is no longer treated as an explicit verified-email assertion. Existing linked Facebook provider subjects continue to work; first-time Facebook identities fail closed until a dedicated verified-email/account-linking flow exists. Google OIDC continues to rely on the provider's explicit `email_verified` claim.
 - This intentionally trades first-time Facebook sign-in availability for protection against unsafe account linking. Tests and real provider callback verification remain pending. Source commit: `b1d4badd25938518350d4c8b30128ee5d31aaa32`.
+
+
+### WhatsApp customer-initiated phone verification (2026-11-29)
+- Implemented a direct Meta Cloud API inbound-message verification path with a `wa.me` deep link; ShopSphere does not send a paid authentication template. Customers must tap Send in WhatsApp.
+- Challenges are high-entropy, SHA-256 hashed, single-use, five-minute MySQL records consumed under row lock in the same transaction as phone verification. Redis enforces a per-account 60-second request cooldown.
+- Meta webhook GET verification and raw-body `X-Hub-Signature-256` HMAC validation are implemented. The configured WhatsApp phone-number ID is checked, and the sender must match the exact E.164 number submitted by the authenticated user.
+- Added User Service V6 unique nullable phone constraint and V7 challenge table, authenticated request/status endpoints, JWT refresh after successful verification, Account & Security UI integration, Docker/environment settings, Nginx routing, and `docs/operations/WHATSAPP_PHONE_VERIFICATION.md`.
+- **Not yet operationally enabled:** Meta Business/WABA setup, callback registration, secrets, public HTTPS reachability, and duplicate phone-data review remain necessary. No migration, tests, build, Docker check, or provider callback was run. Keep Phase 1 IN PROGRESS.
