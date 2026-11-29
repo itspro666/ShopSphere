@@ -117,3 +117,15 @@ Files:
 - Email lookup now uses `Locale.ROOT` for deterministic case normalization regardless of the host machine's default locale.
 - This is defense-in-depth around the provider adapter's normalized identity contract; it does not change the explicit Facebook first-time sign-in restriction described above.
 - Source-only commit: `717dd06170ed9fe6a3f7fe09d8f1e4f3029d222d`. No tests, builds, OAuth provider calls, or callback verification were run.
+
+
+## WhatsApp customer-initiated phone verification (2026-11-29)
+
+- Added direct Meta WhatsApp Cloud API inbound-message verification. ShopSphere does not send an authentication template or outbound OTP: the authenticated customer requests a short-lived challenge, opens a pre-filled `wa.me` chat, and taps Send.
+- The User Service stores only a SHA-256 hash of the high-entropy challenge in MySQL, expires it after five minutes, and atomically consumes it under a row lock in the same database transaction that marks the matching phone verified. A Redis per-account cooldown limits new challenges to one per 60 seconds.
+- The webhook supports Meta's GET subscription handshake and validates POST `X-Hub-Signature-256` against the raw request body using the configured Meta App Secret. It also checks the configured WhatsApp phone-number ID before processing messages.
+- The sender must match the exact E.164 phone stored on the authenticated ShopSphere account. A single-use challenge must match the expected `VERIFY <challenge>` message. Wrong senders cannot consume a challenge.
+- Added a unique nullable phone constraint and a forward-only challenge-table migration (User Service V6 and V7). Existing duplicate non-null phone values must be reconciled before applying V6; no migration was executed.
+- Added authenticated request/status APIs, refreshed JWT issuance after successful verification, and connected the Account & Security UI with automatic status polling. Existing SMS OTP remains available as a fallback.
+- Added environment placeholders, Docker Compose propagation, gateway routing to User Service, and Meta setup documentation in `docs/operations/WHATSAPP_PHONE_VERIFICATION.md`.
+- No Meta credentials, business phone, webhook registration, tests, builds, migrations, Docker checks, or provider callbacks were configured or executed. The feature remains source-implemented but unverified until Meta setup and local verification are completed.
