@@ -3,6 +3,7 @@ package com.shopsphere.user.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shopsphere.common.security.JwtTokenService;
 import com.shopsphere.user.api.AuthDtos.AuthResponse;
+import com.shopsphere.user.api.AuthDtos.LoginResult;
 import com.shopsphere.user.domain.UserAccount;
 import com.shopsphere.user.repo.UserRepository;
 import jakarta.servlet.ServletException;
@@ -29,6 +30,7 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
 
     private final UserRepository users;
     private final JwtTokenService tokens;
+    private final AdminMfaService adminMfa;
     private final StringRedisTemplate redis;
     private final ObjectMapper mapper;
     private final String frontendSuccessUrl;
@@ -37,11 +39,13 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
     public OAuth2LoginSuccessHandler(
             UserRepository users,
             JwtTokenService tokens,
+            AdminMfaService adminMfa,
             StringRedisTemplate redis,
             ObjectMapper mapper,
             @Value("${app.oauth2.frontend-success-url}") String frontendSuccessUrl) {
         this.users = users;
         this.tokens = tokens;
+        this.adminMfa = adminMfa;
         this.redis = redis;
         this.mapper = mapper;
         this.frontendSuccessUrl = frontendSuccessUrl;
@@ -73,15 +77,26 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
             return;
         }
 
-        String jwt = tokens.issue(user.getId(), user.getEmail(), user.isPhoneVerified(), List.of(user.getRole()));
-        AuthResponse auth = new AuthResponse(jwt, "Bearer", tokens.getExpirySeconds(),
-                user.getId(), user.getEmail(), user.isPhoneVerified(), user.getRole());
+        LoginResult result;
+        if ("ADMIN".equals(user.getRole())) {
+            boolean enrolled = adminMfa.isEnabled(user.getId());
+            String ticket = adminMfa.issueLoginTicket(user, !enrolled);
+            result = LoginResult.adminMfaRequired(
+                    enrolled ? "ADMIN_MFA_REQUIRED" : "ADMIN_MFA_ENROLLMENT_REQUIRED",
+                    ticket, 300);
+        } else {
+            String jwt = tokens.issue(user.getId(), user.getEmail(), user.isPhoneVerified(),
+                    List.of(user.getRole()));
+            AuthResponse auth = new AuthResponse(jwt, "Bearer", tokens.getExpirySeconds(),
+                    user.getId(), user.getEmail(), user.isPhoneVerified(), user.getRole());
+            result = LoginResult.authenticated(auth);
+        }
 
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String code = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
         redis.opsForValue().set("shopsphere:oauth:exchange:" + code,
-                mapper.writeValueAsString(auth), CODE_TTL);
+                mapper.writeValueAsString(result), CODE_TTL);
 
         // A URL fragment is not sent to the gateway or browser Referer headers.
         String target = UriComponentsBuilder.fromUriString(frontendSuccessUrl)
