@@ -249,3 +249,11 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Updated webhook test fixtures for the environment-aware constructor and added regression-test source proving production configuration rejects mock mode. Tests were not executed.
 - Source commits: `6522dbb396398d66e12a6d0571527444653dcb9b` (configuration), `8f771777e8ebc566ae8f5227c18c5cc8a9e76e55` (mock bean condition), `53717c6a89a9de8b7f287933a54e0f6a7b255dc7` (startup guard), `d912ecf4cae32fc4e80042c01e9a2097cf059b4d` (controller property), `d5efc65c9dfd244b4cd2881659b39dbdc47055b3` (Compose), `852a56df943944954b9ccabc5616abf268e2ef4e` and `69fefe4f928619efd69619baa1f2955bd52c25f7` (test source).
 - No tests, builds, migrations, Docker checks, provider calls, or workflows were run. Production mode wiring and mock-mode rejection require local verification; Phase 1 remains IN PROGRESS.
+
+
+## OAuth linked-identity account binding (2026-11-29)
+- Source review found that the OAuth success callback re-looked up the ShopSphere account by the provider's current email attribute after the provider+subject identity had already been resolved. For an existing linked identity whose provider email changed, this could select a different local account by email rather than the account actually linked to that provider subject.
+- Updated the success callback to require an OAuth authentication token, extract the stable OIDC subject or OAuth provider ID, and resolve the local account through the existing provider+subject mapping. It supplies no email to this lookup, so an unlinked identity fails closed; the returned local account must still be enabled and locally email-verified before a token or admin MFA ticket is issued.
+- Added regression-test source for a linked provider subject whose current provider email differs from the linked ShopSphere account email. The test asserts that the local linked account is used. Test source has not been executed.
+- Source commit: `4c3d39a5db416e3e3dffd8af723ea5ddf64a7989`; test source commit: `a0de9d2a64920e07994b8e6003bce517d83341a8`.
+- No tests, builds, migrations, OAuth provider calls, Docker checks, or workflows were run. Validate Google OIDC and Facebook linked-account flows locally before activation; Phase 1 remains IN PROGRESS.
