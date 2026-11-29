@@ -169,3 +169,8 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Updated ticket validation to acquire the account row lock and then re-read the ticket from Redis, requiring the exact original ticket payload to remain present before continuing. A request that waited behind a successful MFA operation now observes the consumed ticket and fails closed.
 - This uses the existing per-account database lock and does not introduce a separate distributed lock or lease lifecycle.
 - Source-only commit: `32dd61de65769d6d5e861ce161b8f5aa5e023a29`. No tests, builds, migrations, Redis checks, or runtime concurrency checks were run. Phase 1 remains IN PROGRESS.
+
+## Administrator MFA enrollment cooldown consistency (2026-11-29)
+- Follow-up review found that an enrollment ticket issued before an account-level failed-code cooldown could still retrieve the pending authenticator setup secret during the cooldown. Completion was already blocked by the per-ticket/account checks, but the setup endpoint should honor the same account lockout policy.
+- Added the account cooldown check to enrollment setup after authoritative ticket validation. Previously issued enrollment tickets can no longer bypass the account cooldown to retrieve setup material.
+- Source-only commit: `2e1adade1fdf81211120f87e84f7098221a64f49`. No tests, builds, Redis checks, migrations, or runtime checks were run. Phase 1 remains IN PROGRESS.
