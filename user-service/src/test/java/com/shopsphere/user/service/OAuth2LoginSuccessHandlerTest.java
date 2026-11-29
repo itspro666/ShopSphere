@@ -57,7 +57,7 @@ class OAuth2LoginSuccessHandlerTest {
 
         verify(accounts).resolve("google", "provider-subject-123", null, null, false);
         verify(tokens).issue("local-account-1", "local@example.com", false, List.of("CUSTOMER"));
-        verify(tokens, never()).issue(eq("different-provider-email@example.com"), anyString(), anyBoolean(), anyList());
+        verify(tokens, never()).issue(anyString(), eq("different-provider-email@example.com"), anyBoolean(), anyList());
         verify(response).sendRedirect(contains("code="));
         verify(values).set(startsWith("shopsphere:oauth:exchange:"), anyString(), eq(Duration.ofSeconds(60)));
     }
