@@ -599,3 +599,9 @@ These apply to every phase:
 - Added `docs/operations/PAYMENT_RECOVERY_RUNBOOK.md` covering ADMIN-only payment reconciliation, refund inspection/reconciliation, uncertain refund resume, provider-confirmed failed refund retry, notification dead-letter replay, Kafka outbox replay precautions, incident evidence, and production verification prerequisites.
 - The runbook reflects current source-level endpoint contracts and explicitly warns that replay/retry may have duplicate-delivery implications. It does not authorize manual database edits or unsafe creation of replacement refund attempts.
 - Documentation only. No tests, builds, migrations, provider calls, or runtime checks were run. Phase 1 remains IN PROGRESS.
+
+
+### Admin MFA security design (2026-11-29)
+- Added `docs/security/ADMIN_MFA_DESIGN.md` defining mandatory TOTP for ADMIN identities across password and OAuth sign-in, restricted enrollment/challenge tickets, central cross-service JWT enforcement, AES-256-GCM encrypted TOTP secrets, one-time hashed recovery codes, replay protection, rate limits, audit events, recovery policy, and frontend requirements.
+- This is a design-only increment. No MFA code, migration, secret, configuration, or tests have been added. Existing admin authorization is unchanged and Admin MFA remains an open Phase 1 task.
+- The design explicitly requires invalidating existing ADMIN sessions at rollout and preserving customer authentication behavior. Implementation and acceptance checks remain pending.
