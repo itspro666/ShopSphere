@@ -60,4 +60,13 @@ class PaymentCheckoutCreationListenerTest {
 
         verifyNoInteractions(provider, payments, processed, outbox);
     }
+
+    @Test
+    void rejectsNullCheckoutEnvelopeWithoutCallingDependencies() {
+        assertThrows(IllegalArgumentException.class,
+                () -> listener.createCheckout("null"));
+
+        verifyNoInteractions(provider, payments, processed, outbox);
+    }
+
 }
