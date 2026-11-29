@@ -70,7 +70,8 @@ class PaymentServiceRefundWebhookTest {
 
         assertEquals("PENDING", fixture.payment().getRefundStatus());
         assertNull(fixture.payment().getRefundProviderId());
-        verify(fixture.processedEvents(), never()).claim(anyString());
+        // The atomic claim precedes receipt validation; the surrounding DB transaction rolls it back on rejection.
+        verify(fixture.processedEvents()).claim(anyString());
     }
 
     @Test
