@@ -593,3 +593,9 @@ These apply to every phase:
 - Meta webhook GET verification and raw-body `X-Hub-Signature-256` HMAC validation are implemented. The configured WhatsApp phone-number ID is checked, and the sender must match the exact E.164 number submitted by the authenticated user.
 - Added User Service V6 unique nullable phone constraint and V7 challenge table, authenticated request/status endpoints, JWT refresh after successful verification, Account & Security UI integration, Docker/environment settings, Nginx routing, and `docs/operations/WHATSAPP_PHONE_VERIFICATION.md`.
 - **Not yet operationally enabled:** Meta Business/WABA setup, callback registration, secrets, public HTTPS reachability, and duplicate phone-data review remain necessary. No migration, tests, build, Docker check, or provider callback was run. Keep Phase 1 IN PROGRESS.
+
+
+### Payment and notification recovery documentation (2026-11-29)
+- Added `docs/operations/PAYMENT_RECOVERY_RUNBOOK.md` covering ADMIN-only payment reconciliation, refund inspection/reconciliation, uncertain refund resume, provider-confirmed failed refund retry, notification dead-letter replay, Kafka outbox replay precautions, incident evidence, and production verification prerequisites.
+- The runbook reflects current source-level endpoint contracts and explicitly warns that replay/retry may have duplicate-delivery implications. It does not authorize manual database edits or unsafe creation of replacement refund attempts.
+- Documentation only. No tests, builds, migrations, provider calls, or runtime checks were run. Phase 1 remains IN PROGRESS.
