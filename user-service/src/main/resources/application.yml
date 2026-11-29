@@ -86,6 +86,11 @@ app:
     facebook:
       client-id: "${FACEBOOK_CLIENT_ID:}"
       client-secret: "${FACEBOOK_CLIENT_SECRET:}"
+  whatsapp:
+    business-phone: "${WHATSAPP_BUSINESS_PHONE:}"
+    phone-number-id: "${WHATSAPP_PHONE_NUMBER_ID:}"
+    webhook-verify-token: "${WHATSAPP_WEBHOOK_VERIFY_TOKEN:}"
+    app-secret: "${WHATSAPP_APP_SECRET:}"
 management:
   endpoints:
     web:
