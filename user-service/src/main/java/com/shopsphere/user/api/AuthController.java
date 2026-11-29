@@ -35,8 +35,8 @@ public class AuthController {
     }
 
     @PostMapping("/register/verify-otp")
-    public AuthResponse verify(@Valid @RequestBody VerifyEmailRequest request) {
-        return service.verifyRegistration(request);
+    public ResponseEntity<AuthResponse> verify(@Valid @RequestBody VerifyEmailRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.verifyRegistration(request));
     }
 
     @PostMapping("/login")
@@ -67,8 +67,8 @@ public class AuthController {
     }
 
     @PostMapping("/phone/verify-otp")
-    public AuthResponse verifyPhone(@Valid @RequestBody PhoneVerifyRequest request) {
-        return service.verifyPhone(request.otp());
+    public ResponseEntity<AuthResponse> verifyPhone(@Valid @RequestBody PhoneVerifyRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.verifyPhone(request.otp()));
     }
 
     @PostMapping("/phone/whatsapp/request")
@@ -78,8 +78,8 @@ public class AuthController {
     }
 
     @GetMapping("/phone/whatsapp/status")
-    public WhatsAppPhoneStatus whatsAppPhoneStatus() {
-        return whatsAppVerification.status();
+    public ResponseEntity<WhatsAppPhoneStatus> whatsAppPhoneStatus() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(whatsAppVerification.status());
     }
 
     @GetMapping("/oauth/providers")
