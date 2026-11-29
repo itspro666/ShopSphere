@@ -329,3 +329,12 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added regression-test source asserting an already-confirmed order produces no additional outbox event when its reservation-expiry event is handled.
 - Source commit: see the current PR branch history. Test source is not executed.
 - No tests, builds, migrations, Docker checks, provider calls, or workflows were run. Phase 1 remains IN PROGRESS.
+
+
+## Per-order payment checkout coordination (2026-11-30)
+- Source review identified that duplicate `PaymentCheckoutRequested` deliveries could overlap between the initial payment snapshot and the provider call. Receipt lookup helps recover ambiguous provider responses, but a lookup-then-create sequence alone does not serialize two concurrent consumers.
+- Added a short-lived Redis lease keyed by order ID before provider I/O. Only the lease owner may create/recover the provider order; a competing delivery fails without claiming the processed-event ID so Kafka can retry it.
+- The provider call remains outside a database transaction. Lease release uses an atomic compare-and-delete script so one worker cannot delete another worker's lease. The 30-second TTL provides crash recovery; Razorpay receipt lookup remains the provider-side recovery mechanism after lease expiry.
+- Added regression-test source for a competing delivery, asserting it does not call the provider, read payment state, claim the event, or publish an outbox event. Test not executed.
+- Source commit: `6cde1e6623cc2a107de79205fc2be74bea5398e1`; test source commit: `a6217b065066452a495fa2f23ac0d1415794341d`.
+- Redis outage behavior, multi-instance lease behavior, lease expiry during provider calls, Kafka retry policy, and Razorpay integration remain unverified. No tests, builds, migrations, provider calls, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
