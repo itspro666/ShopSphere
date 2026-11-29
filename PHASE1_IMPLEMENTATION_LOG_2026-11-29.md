@@ -265,3 +265,11 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added source-level regression tests for unchanged replay, changed payment method, changed address, missing address, and pickup/delivery mismatch. Tests were not executed.
 - Source commit: `8652439538a573ab6d51370e55cb9b7aee95c3ce`; test source commit: `bd4177f2e62b74db3a279f8a92c78a1fb1d52264`.
 - No tests, builds, migrations, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
+
+
+## Payment order-event aggregate binding (2026-11-29)
+- Source review found that Payment Service used the payload `orderId` from `RefundRequested` without requiring it to match the event aggregate ID. A malformed or misrouted event could therefore direct refund handling at a different order than the event key identified.
+- Payment Service now validates exact aggregate/payload order-ID equality for PaymentRequested, RefundRequested, OrderConfirmed, and OrderCancelled before claiming the processed-event ID. Refund execution and notification order references use the validated aggregate ID.
+- Added source-level regression-test cases for mismatched RefundRequested rejection before event claim/provider-side effects and for valid refund routing by aggregate ID. Tests were not executed.
+- Source commit: `afd92e53fc341707a60ad9dbda3a9d2a213697f3`; test source commit: `94a0e29d57c2bdba05469fe7ee1b5d21b7c5676e`.
+- No tests, builds, migrations, provider calls, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
