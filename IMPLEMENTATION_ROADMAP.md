@@ -555,3 +555,9 @@ These apply to every phase:
 - Follow-up source review confirmed the reservation expiry decision remains serialized by Order Service's order-row lock; Product Service only confirms/releases stock after the resulting order event. Refund provider calls are outside DB transactions; retry requires provider-confirmed FAILED and uncertain resume reuses the persisted idempotency key/receipt.
 - Remaining known item: Razorpay payment verification still fetches provider payment details while holding the payment row lock. No rushed rewrite; a safe split needs snapshot validation, provider I/O outside the transaction, and locked finalization rechecks with concurrency tests.
 - Test/build/provider integration verification remains pending. Phase 1 stays IN PROGRESS.
+
+
+### Duplicate product-line inventory validation (2026-11-29)
+- Fixed a source-level inventory correctness gap: duplicate product IDs within one order are now aggregated before stock validation and reservation, with checked integer addition and deterministic locking of each distinct product once.
+- Empty/malformed item arrays, blank product IDs, and non-positive quantities now emit `InventoryRejected` rather than creating an empty reservation.
+- Commit: `3c507f775bb49389b6a5f4e86c749348a7b9e6e8`. No tests/builds or runtime checks were run; Phase 1 remains IN PROGRESS.
