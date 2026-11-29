@@ -6,6 +6,8 @@ import com.shopsphere.user.service.OAuth2ExchangeService;
 import com.shopsphere.user.service.WhatsAppPhoneVerificationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.web.bind.annotation.*;
 import java.util.Map;
@@ -38,8 +40,8 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public LoginResult login(@Valid @RequestBody LoginRequest request) {
-        return service.login(request);
+    public ResponseEntity<LoginResult> login(@Valid @RequestBody LoginRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.login(request));
     }
 
     @PostMapping("/password/forgot/request-otp")
@@ -87,8 +89,8 @@ public class AuthController {
     }
 
     @PostMapping("/oauth/exchange")
-    public LoginResult exchange(@Valid @RequestBody OAuthExchangeRequest request) {
-        return oauthExchange.exchange(request.code());
+    public ResponseEntity<LoginResult> exchange(@Valid @RequestBody OAuthExchangeRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(oauthExchange.exchange(request.code()));
     }
 
     @GetMapping("/health")
