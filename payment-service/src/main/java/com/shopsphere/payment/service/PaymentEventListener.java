@@ -98,7 +98,7 @@ public class PaymentEventListener {
         } catch (NumberFormatException exception) {
             throw new IllegalArgumentException("PaymentRequested event contains an invalid amount", exception);
         }
-        if (amount.signum() <= 0 || amount.precision() > 12 || amount.scale() > 2) {
+        if (amount.signum() <= 0 || amount.compareTo(new BigDecimal("9999999999.99")) > 0\n                || amount.scale() > 2) {
             throw new IllegalArgumentException("PaymentRequested amount is outside the supported range");
         }
 
