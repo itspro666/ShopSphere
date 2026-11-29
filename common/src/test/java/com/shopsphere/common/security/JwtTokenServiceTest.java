@@ -119,6 +119,16 @@ class JwtTokenServiceTest {
     }
 
     @Test
+    void manuallyConstructedPrincipalCannotRetainAdminRoleWithoutMfa() {
+        JwtPrincipal principal = new JwtPrincipal("admin-1", "admin@example.com", false,
+                java.util.Set.of("CUSTOMER", "ADMIN"));
+
+        assertFalse(principal.adminMfaAuthenticated());
+        assertFalse(principal.roles().contains("ADMIN"));
+        assertTrue(principal.roles().contains("CUSTOMER"));
+    }
+
+    @Test
     void mfaAssertionCannotBeIssuedForCustomerOnlyToken() {
         assertThrows(IllegalArgumentException.class,
                 () -> tokens.issue("user-1", "customer@example.com", false,
