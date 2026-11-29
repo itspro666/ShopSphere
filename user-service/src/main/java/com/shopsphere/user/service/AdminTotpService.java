@@ -7,6 +7,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Locale;
 import java.util.OptionalLong;
@@ -20,6 +21,15 @@ public class AdminTotpService {
     private static final long MODULUS = 1_000_000L;
 
     private final SecureRandom random = new SecureRandom();
+    private final Clock clock;
+
+    public AdminTotpService() {
+        this(Clock.systemUTC());
+    }
+
+    public AdminTotpService(Clock clock) {
+        this.clock = java.util.Objects.requireNonNull(clock, "clock");
+    }
 
     public String generateSecret() {
         byte[] secret = new byte[SECRET_BYTES];
@@ -34,7 +44,7 @@ public class AdminTotpService {
     public OptionalLong verify(String base32Secret, String suppliedCode, long lastAcceptedStep) {
         if (suppliedCode == null || !suppliedCode.matches("[0-9]{6}")) return OptionalLong.empty();
         byte[] secret = decodeBase32(base32Secret);
-        long currentStep = Instant.now().getEpochSecond() / PERIOD_SECONDS;
+        long currentStep = Instant.now(clock).getEpochSecond() / PERIOD_SECONDS;
         byte[] expected = suppliedCode.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
 
         for (long step = currentStep - 1; step <= currentStep + 1; step++) {
