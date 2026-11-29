@@ -108,4 +108,32 @@ class InventoryEventListenerIdempotencyTest {
         verify(reservations).findLockedByOrderId("order-1");
         verifyNoInteractions(products, outbox, cacheInvalidator);
     }
+
+    @Test
+    void orderPlacedWithMismatchedAggregateReferenceIsRejectedBeforeClaim() {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        ProductRepository products = mock(ProductRepository.class);
+        InventoryReservationRepository reservations = mock(InventoryReservationRepository.class);
+        OutboxService outbox = mock(OutboxService.class);
+        CatalogCacheInvalidator cacheInvalidator = mock(CatalogCacheInvalidator.class);
+        InventoryEventListener listener = new InventoryEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, products,
+                reservations, outbox, cacheInvalidator);
+
+        assertThrows(IllegalArgumentException.class, () -> listener.onOrderEvent("""
+                {
+                  "eventId": "77777777-7777-4777-8777-777777777777",
+                  "type": "OrderPlaced",
+                  "aggregateId": "order-real",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": {
+                    "orderId": "order-other",
+                    "items": [{"productId": "product-1", "quantity": 1}]
+                  }
+                }
+                """));
+
+        verifyNoInteractions(processed, products, reservations, outbox, cacheInvalidator);
+    }
+
 }
