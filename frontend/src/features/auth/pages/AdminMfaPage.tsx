@@ -111,6 +111,7 @@ export default function AdminMfaPage() {
             <AuthShell variant="login" eyebrow="ADMINISTRATOR SECURITY" title="Save your recovery codes."
                 description="Your authenticator is now enrolled. Each recovery code can be used once if you lose access to your authenticator."
                 footer={<p>Keep these codes private and store them somewhere secure.</p>}>
+                {error && <div className="ss-alert ss-alert-error" role="alert">{error}</div>}
                 <div className="ss-security-note" role="status">
                     <ShieldCheck size={20} />
                     <span>These codes are shown only once. ShopSphere stores only password hashes, not the original codes.</span>
