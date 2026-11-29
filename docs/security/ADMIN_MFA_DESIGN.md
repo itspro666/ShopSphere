@@ -2,7 +2,7 @@
 
 ## Status
 
-**Design approved for implementation planning; not implemented or verified yet.** This document defines the security contract for a mandatory TOTP second factor on every ADMIN identity. Do not mark Admin MFA complete until the backend, all login paths, frontend enrollment/challenge UX, recovery controls, and acceptance checks are implemented.
+**Source implementation authored; verification and operational activation pending.** This document defines the security contract and records the current state of the mandatory TOTP second factor for every ADMIN identity. The presence of source code is not proof that Admin MFA is ready for production.
 
 ## Security goals and invariants
 
@@ -47,7 +47,7 @@
 
 1. A not-yet-enrolled ADMIN authenticates with their existing first factor and receives a restricted enrollment ticket/session.
 2. The server creates a random TOTP secret and stores it only in encrypted pending state with a short expiry (target: 10 minutes).
-3. The UI presents an otpauth provisioning URI as a QR code and a manual entry key over an authenticated TLS connection. Do not place the secret in URLs, analytics, browser logs, or persistent browser storage.
+3. The current UI presents a manual Base32 entry key and a collapsible otpauth provisioning URI over the restricted HTTPS enrollment flow. QR rendering remains a frontend follow-up. Do not place the secret in URLs, analytics, browser logs, or persistent browser storage.
 4. The administrator enters a valid TOTP. The server verifies it, activates the encrypted secret, records the accepted time-step, and creates recovery-code hashes in one transaction.
 5. The UI displays recovery codes once and requires explicit acknowledgement that they have been saved. Do not allow the plaintext recovery-code response to be fetched again.
 6. Issue a fresh MFA-authenticated access token only after enrollment confirmation.
@@ -100,7 +100,7 @@
 - Google/Facebook callback exchange must handle the same restricted ADMIN outcomes.
 - Add dedicated enrollment, TOTP challenge, and recovery-code challenge screens. Do not store TOTP secrets, challenge tickets, or recovery codes in localStorage/sessionStorage.
 - Store only the final access token using the application's existing approved session strategy.
-- After enrollment, show recovery codes once with a clear save acknowledgement.
+- After enrollment, show recovery codes once. An explicit save acknowledgement gate remains a frontend follow-up.
 - If an ADMIN session lacks MFA authentication, route to enrollment/challenge and do not render or call protected admin features.
 
 ## Implementation sequence
@@ -127,6 +127,27 @@
 - [ ] Existing admin sessions are invalidated during rollout.
 - [ ] Cross-service authorization and frontend flows are verified with automated and manual tests.
 
-## Verification status
+## Implementation status — source authored, not verified
 
-No MFA source code, migration, secret, provider configuration, or test has been added by this design-only increment. The design is not an implemented or active security control. Phase 1 remains IN PROGRESS.
+The following source-level work has since been added to the Phase 1 branch:
+
+- Forward-only User Service migration V8 creates `admin_mfa_credentials`, `admin_mfa_recovery_codes`, and `admin_mfa_audit_events`. It includes the accepted TOTP time-step, optimistic row version, and one-time legacy-session-revocation marker.
+- The shared JWT principal/token verifier and authentication filter carry an explicit `adminMfa` claim and remove effective ADMIN authority unless it is true. Tokens issued before the change have no such claim and are not administrator-authenticated.
+- User Service now contains AES-256-GCM secret encryption with a fresh nonce and user/purpose AAD; RFC 6238 TOTP generation/verification; replay-state persistence; Redis-backed five-minute single-use tickets; a five-attempt limit; one-time BCrypt-hashed recovery codes; and audit records.
+- Password login and OAuth success/exchange return a restricted MFA/enrollment result for administrators rather than minting an ADMIN access token. Customer sign-in continues to use the current customer-token flow.
+- The frontend routes both password and OAuth administrators through a new enrollment/challenge page. The challenge accepts TOTP or a recovery code; enrollment displays a manual setup key and shows recovery codes once.
+- A deployment placeholder for `ADMIN_MFA_ENCRYPTION_KEY` is wired through application configuration, `.env.example`, and Docker Compose. Production startup validates a Base64-encoded 32-byte key. No key has been generated or committed.
+- On first administrator login through the new enrollment path, existing admin token versions are revoked once and recorded before the restricted ticket is issued.
+
+### Remaining implementation and acceptance work
+
+- V8 has **not** been applied. Existing databases are unchanged.
+- No tests, builds, runtime checks, OAuth provider calls, Docker checks, or manual workflows have been run. All acceptance checkboxes above remain unchecked.
+- The code has not yet been compiled/reviewed on the user's Windows environment, and the shared common module must be rebuilt/redeployed to every service at the same time.
+- QR rendering, explicit acknowledgement of saved recovery codes, post-recovery-code login warning, recovery-code regeneration UI, authenticator replacement, and operator-assisted dual-control recovery remain follow-up work.
+- Key backup and controlled versioned key rotation must be formalized before production enrollment. The current implementation uses one configured key and has no key-version/dual-key rotation support.
+- Production key configuration, database backup, V8 application, cross-service compatibility checks, customer regression checks, and all listed security tests remain pending.
+
+See `docs/operations/ADMIN_MFA_ROLLOUT.md` for configuration, migration, rollout, and later verification steps.
+
+Admin MFA is source-implemented but **not yet verified or operationally activated**. Phase 1 remains IN PROGRESS.
