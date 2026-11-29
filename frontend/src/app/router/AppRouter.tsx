@@ -16,6 +16,7 @@ import RegisterPage from '../../features/auth/pages/RegisterPage'
 import LoginPage from '../../features/auth/pages/LoginPage'
 import ForgotPasswordPage from '../../features/auth/pages/ForgotPasswordPage'
 import OAuthCallbackPage from '../../features/auth/pages/OAuthCallbackPage'
+import AdminMfaPage from '../../features/auth/pages/AdminMfaPage'
 
 import ProtectedRoute from '../../features/auth/ProtectedRoute'
 import AdminDashboardPage from '../../features/admin/pages/AdminDashboardPage'
@@ -24,6 +25,7 @@ import AdminModulePlaceholder from '../../features/admin/pages/AdminModulePlaceh
 import AccountScopedPage from '../providers/AccountScopedPage'
 
 export const router = createBrowserRouter([
+  { path: '/admin-mfa', element: <AdminMfaPage /> },
   {
     path: '/',
     element: <CustomerLayout />,
