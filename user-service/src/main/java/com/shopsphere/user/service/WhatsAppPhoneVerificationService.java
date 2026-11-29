@@ -67,7 +67,12 @@ public class WhatsAppPhoneVerificationService {
             return new WhatsAppVerificationStart(true, phone, null, 0,
                     "This phone number is already verified.");
         }
-        if (users.existsByPhoneAndIdNot(phone, user.getId())) {
+        Integer duplicatePhoneCount = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM users
+                WHERE REGEXP_REPLACE(phone, '[^0-9]', '') = ?
+                  AND id <> ?
+                """, Integer.class, digitsOnly(phone), user.getId());
+        if (duplicatePhoneCount != null && duplicatePhoneCount > 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "This phone number is already associated with another account");
         }
