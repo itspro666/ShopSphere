@@ -567,3 +567,5 @@ These apply to every phase:
 - Customer verification now performs provider network I/O outside a database transaction and payment row lock, then uses a short locked finalization transaction with owner, payment identity, provider order, amount, currency, and state rechecks.
 - A concurrent webhook that already captured the same provider payment is handled idempotently; conflicting capture/state changes fail closed. Provider response null checks and exact minor-unit conversion were added.
 - Commit: `56bc6566e19856a4289695b0b005fced9f9e7e65`. No tests/builds/provider integration checks were run; concurrency coverage and local verification remain required. Phase 1 remains IN PROGRESS.
+
+- Updated the existing payment webhook test fixture for the new PaymentService transaction-manager dependency (commit `8c4b5bedd300aa3106b968e0d19c14cbe30821cc`). No test execution was performed.
