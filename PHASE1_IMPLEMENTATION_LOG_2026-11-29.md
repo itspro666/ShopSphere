@@ -49,3 +49,14 @@ Files:
 - Confirmed cart operations derive the Redis key from the authenticated principal; order reads, history, cancellation, and idempotency lookups are scoped to the authenticated user; payment verification and mock completion derive the user from the authenticated principal; payment and notification-outbox administration methods enforce `ROLE_ADMIN` at the service layer.
 - Closed one defense-in-depth gap in the legacy product-create path: `CatalogService.create` now independently requires `ROLE_ADMIN`, in addition to the controller-level restriction. Product admin catalog operations already had service-level role checks.
 - Source review only. Tests/builds and runtime verification remain intentionally deferred until the implementation pass is complete.
+
+
+## Final focused source review — endpoint authorization and product media
+
+- Rechecked the current user, product, order, payment, cart, AI, and media controllers against their service-layer ownership/role checks and the four service security configurations.
+- Public routes are limited to the intended auth/OAuth entry points, catalogue browsing/media, health/docs, and the Razorpay webhook. Customer cart/order/payment/profile operations require authentication. Product and payment administration is guarded by ADMIN matchers and/or method-level checks; the common outbox admin endpoints use method security in the services that import them.
+- Confirmed that the legacy product-create endpoint has both controller- and service-level ADMIN checks. Product catalogue GET rules do not bypass the admin methods' method-level authorization.
+- Reviewed product image ingestion/storage: remote image fetches require HTTPS on port 443, exact host allowlisting, public unicast DNS resolution at connection time, bounded response bytes, bounded dimensions/pixels, content-type/format agreement, and decode/re-encode to metadata-free JPEG. Stored filenames are generated UUIDs; reads and deletes validate the filename before resolving under the media root.
+- No clear high-impact defect was found in these reviewed paths that justified a rushed code change. The review is source-level, not runtime proof. OAuth callback behavior, trusted-proxy deployment, all role/ownership negative cases, and image-fetch integration behavior still need local verification.
+- Payment verification's Razorpay signature check is local HMAC; the provider payment fetch is network I/O with a configured 10-second read timeout. It currently holds a payment row lock during that fetch. Moving it outside the transaction would require a carefully rechecked finalization state transition; no rushed transaction-boundary rewrite was made.
+- No tests, builds, migrations, Compose/Nginx checks, or manual GitHub Actions were run. Phase 1 remains IN PROGRESS.
