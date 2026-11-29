@@ -16,6 +16,7 @@ import com.shopsphere.user.repo.AdminMfaCredentialRepository;
 import com.shopsphere.user.repo.AdminMfaRecoveryCodeRepository;
 import com.shopsphere.user.repo.UserRepository;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -47,6 +48,10 @@ public class AdminMfaService {
     private static final String ACCOUNT_FAILURE_PREFIX = "shopsphere:admin-mfa:account-failures:";
     private static final Duration ACCOUNT_FAILURE_WINDOW = Duration.ofMinutes(15);
     private static final int MAX_ACCOUNT_FAILURES = 10;
+    private static final DefaultRedisScript<Long> INCREMENT_WITH_EXPIRY = new DefaultRedisScript<>(
+            "local count = redis.call('INCR', KEYS[1]); " +
+                    "if count == 1 then redis.call('EXPIRE', KEYS[1], ARGV[1]); end; return count",
+            Long.class);
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final AdminMfaCredentialRepository credentials;
@@ -303,14 +308,10 @@ public class AdminMfaService {
         ensureAccountNotThrottled(ticket.user().getId());
         String key = ticketAttemptKey(rawTicket);
         try {
-            Long count = redis.opsForValue().increment(key);
+            Long count = redis.execute(INCREMENT_WITH_EXPIRY,
+                    List.of(key), Long.toString(TICKET_TTL.toSeconds()));
             if (count == null || count < 1L) {
                 throw new IllegalStateException("Administrator MFA attempt counter is unavailable");
-            }
-            if (count == 1L && !Boolean.TRUE.equals(redis.expire(key, TICKET_TTL))) {
-                redis.delete(key);
-                redis.delete(ticketKey(rawTicket));
-                throw new IllegalStateException("Administrator MFA attempt counter could not be initialized");
             }
             if (count > MAX_ATTEMPTS_PER_TICKET) {
                 redis.delete(ticketKey(rawTicket));
@@ -327,14 +328,10 @@ public class AdminMfaService {
     private void recordFailedAttempt(Ticket ticket, String rawTicket) {
         String key = accountFailureKey(ticket.user().getId());
         try {
-            Long count = redis.opsForValue().increment(key);
+            Long count = redis.execute(INCREMENT_WITH_EXPIRY,
+                    List.of(key), Long.toString(ACCOUNT_FAILURE_WINDOW.toSeconds()));
             if (count == null || count < 1L) {
                 throw new IllegalStateException("Administrator MFA account throttle is unavailable");
-            }
-            if (count == 1L && !Boolean.TRUE.equals(redis.expire(key, ACCOUNT_FAILURE_WINDOW))) {
-                redis.delete(key);
-                redis.delete(ticketKey(rawTicket));
-                throw new IllegalStateException("Administrator MFA account throttle could not be initialized");
             }
             if (count >= MAX_ACCOUNT_FAILURES) {
                 redis.delete(ticketKey(rawTicket));
