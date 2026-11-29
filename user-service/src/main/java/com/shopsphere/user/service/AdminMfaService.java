@@ -86,18 +86,22 @@ public class AdminMfaService {
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public String issueLoginTicket(UserAccount user, boolean enrollmentRequired) {
-        requireEligibleAdmin(user);
+        UserAccount currentUser = users.findByIdForUpdate(user.getId())
+                .filter(AdminMfaService::isEligibleAdmin)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Administrator account is unavailable"));
+        String userId = currentUser.getId();
         String purpose = enrollmentRequired ? "ENROLL" : "CHALLENGE";
-        ensureAccountNotThrottled(user.getId());
+        ensureAccountNotThrottled(userId);
         if (enrollmentRequired) {
-            AdminMfaCredential credential = credentials.findByUserIdForUpdate(user.getId())
-                    .orElseGet(() -> new AdminMfaCredential(user.getId()));
+            AdminMfaCredential credential = credentials.findByUserIdForUpdate(userId)
+                    .orElseGet(() -> new AdminMfaCredential(userId));
             if (!credential.isLegacySessionsRevoked()) {
                 // Invalidate every pre-MFA admin JWT once, before restricted enrollment begins.
-                tokens.revokeAllSessions(user.getId());
+                tokens.revokeAllSessions(userId);
                 credential.markLegacySessionsRevoked();
                 credentials.save(credential);
-                auditEvents.save(new AdminMfaAuditEvent(user.getId(),
+                auditEvents.save(new AdminMfaAuditEvent(userId,
                         "LEGACY_ADMIN_SESSIONS_REVOKED", "MFA_ROLLOUT"));
             }
         }
@@ -105,7 +109,7 @@ public class AdminMfaService {
         RANDOM.nextBytes(randomBytes);
         String ticket = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
         try {
-            redis.opsForValue().set(ticketKey(ticket), user.getId() + "|" + purpose, TICKET_TTL);
+            redis.opsForValue().set(ticketKey(ticket), userId + "|" + purpose, TICKET_TTL);
         } catch (RuntimeException failure) {
             throw new IllegalStateException("Administrator MFA ticket service is unavailable", failure);
         }
@@ -238,7 +242,7 @@ public class AdminMfaService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "A completed administrator MFA session is required");
         }
-        UserAccount user = users.findById(principal.userId()).filter(AdminMfaService::isEligibleAdmin)
+        UserAccount user = users.findByIdForUpdate(principal.userId()).filter(AdminMfaService::isEligibleAdmin)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator account is unavailable"));
         AdminMfaCredential credential = credentials.findByUserIdForUpdate(user.getId())
                 .filter(AdminMfaCredential::isEnabled)
@@ -289,7 +293,7 @@ public class AdminMfaService {
         if (parts.length != 2 || !expectedPurpose.equals(parts[1])) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired administrator MFA ticket");
         }
-        UserAccount user = users.findById(parts[0]).filter(AdminMfaService::isEligibleAdmin)
+        UserAccount user = users.findByIdForUpdate(parts[0]).filter(AdminMfaService::isEligibleAdmin)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "Invalid or expired administrator MFA ticket"));
         return new Ticket(user, expectedPurpose);
