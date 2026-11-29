@@ -74,6 +74,8 @@ app:
     account-sid: "${TWILIO_ACCOUNT_SID:}"
     auth-token: "${TWILIO_AUTH_TOKEN:}"
     from: "${TWILIO_FROM:}"
+  admin-mfa:
+    encryption-key: "${ADMIN_MFA_ENCRYPTION_KEY:}"
   otp:
     hmac-secret: "${OTP_HMAC_SECRET}"
   oauth2:
