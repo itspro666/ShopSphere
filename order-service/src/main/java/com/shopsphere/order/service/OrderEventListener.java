@@ -42,6 +42,7 @@ public class OrderEventListener {
 
     private void handle(EventEnvelope event) {
         validateEnvelope(event);
+        validateEventPayload(event);
         if (!claim(event)) return;
 
         // Do not commit the processed-event claim when its aggregate is absent.
@@ -115,6 +116,47 @@ public class OrderEventListener {
                 || event.type() == null || event.type().isBlank() || event.type().length() > 80
                 || event.payload() == null || !event.payload().isObject()) {
             throw new IllegalArgumentException("Event envelope is missing a valid ID, type, aggregate, or object payload");
+        }
+    }
+
+    private void validateEventPayload(EventEnvelope event) {
+        switch (event.type()) {
+            case "InventoryReserved", "InventoryRejected", "InventoryReservationExpired",
+                    "PaymentInitiated", "PaymentAuthorized", "PaymentSucceeded", "PaymentFailed" -> {
+                String payloadOrderId = event.payload().path("orderId").asText("");
+                if (payloadOrderId.isBlank() || payloadOrderId.length() > 36
+                        || !event.aggregateId().equals(payloadOrderId)) {
+                    throw new IllegalArgumentException(
+                            "Order event aggregate ID must exactly match its payload orderId");
+                }
+            }
+            default -> { return; }
+        }
+
+        if ("PaymentInitiated".equals(event.type())) {
+            String providerOrderId = event.payload().path("providerOrderId").asText("");
+            String keyId = event.payload().path("keyId").asText("");
+            String currency = event.payload().path("currency").asText("");
+            String amount = event.payload().path("amount").asText("");
+            if (providerOrderId.isBlank() || providerOrderId.length() > 100
+                    || keyId.isBlank() || keyId.length() > 100
+                    || !"INR".equals(currency) || amount.isBlank()) {
+                throw new IllegalArgumentException("PaymentInitiated event is missing valid checkout references");
+            }
+            try {
+                java.math.BigDecimal parsed = new java.math.BigDecimal(amount);
+                if (parsed.signum() <= 0 || parsed.scale() > 2
+                        || parsed.compareTo(new java.math.BigDecimal("9999999999.99")) > 0) {
+                    throw new IllegalArgumentException("PaymentInitiated amount is outside the supported range");
+                }
+            } catch (NumberFormatException exception) {
+                throw new IllegalArgumentException("PaymentInitiated amount is invalid", exception);
+            }
+        } else if ("PaymentSucceeded".equals(event.type())) {
+            String paymentId = event.payload().path("paymentId").asText("");
+            if (paymentId.isBlank() || paymentId.length() > 36) {
+                throw new IllegalArgumentException("PaymentSucceeded event requires a valid payment ID");
+            }
         }
     }
 
