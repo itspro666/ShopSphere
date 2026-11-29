@@ -673,3 +673,7 @@ These apply to every phase:
 
 ### Inventory event aggregate binding (2026-11-29)
 - Product Service now requires payload `orderId` to exactly match envelope `aggregateId` for OrderPlaced, OrderConfirmed, and OrderCancelled before claiming or processing the event. Regression-test source added; not executed. Phase 1 remains IN PROGRESS.
+
+
+### Payment checkout null-envelope handling (2026-11-29)
+- Payment checkout listener now explicitly rejects JSON `null` event envelopes before dispatch; regression-test source added and not executed. Phase 1 remains IN PROGRESS.
