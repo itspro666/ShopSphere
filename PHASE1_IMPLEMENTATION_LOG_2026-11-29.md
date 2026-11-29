@@ -69,3 +69,12 @@ Files:
 - Added validation for missing/blank/oversized event IDs and missing aggregate IDs before claiming.
 - Source change committed as `cac2bb89446a2ea5bb31cce11cb2d9ab68b9be06`.
 - No tests, builds, migrations, Compose checks, or runtime verification were run. MySQL concurrent-delivery integration coverage remains pending; Phase 1 remains IN PROGRESS.
+
+
+## Inventory duplicate-delivery regression coverage
+
+- Added `InventoryEventListenerIdempotencyTest` to assert that a duplicate `OrderPlaced` event whose atomic claim returns zero performs no product lookup, reservation lookup, outbox publication, or cache invalidation.
+- Test source committed as `db5540998fb43edea512a6042cf26135dd47f0ee`. It has **not** been run.
+- Follow-up source review of inventory expiry/payment races found the intended coordination remains in place: Product Service marks reservations `EXPIRY_PENDING` and asks Order Service to decide; Order Service serializes payment success versus expiry under the order row lock; Product Service only confirms/releases a reservation after the corresponding order event.
+- Refund retry/resume source review confirmed provider calls occur outside the payment DB transaction and are guarded by persisted attempt keys/receipts; explicit retry requires provider-confirmed FAILED, while uncertain resume reuses the existing key. This is source review only; no provider integration or concurrency tests were run.
+- The known Razorpay `PaymentService.verify` provider fetch still occurs while holding the payment row lock. It remains a focused optimization/reliability item, but no transaction rewrite was made without adding a dedicated snapshot/finalization boundary and race coverage.
