@@ -150,7 +150,7 @@ Files:
 Authored the first end-to-end MFA source path for ADMIN identities:
 
 - User Service V8 adds encrypted-credential state, pending enrollment, accepted TOTP step, legacy-session-revocation state, recovery-code hashes, and MFA audit storage. Migration V8 has not been applied.
-- Added AES-256-GCM secret protection with dedicated `ADMIN_MFA_ENCRYPTION_KEY`, Base64 32-byte key validation, fresh 12-byte nonce, and user/purpose AAD. Production User Service startup fails closed for a missing or malformed key.
+- Added AES-256-GCM secret protection with dedicated `ADMIN_MFA_ENCRYPTION_KEY`, Base64 32-byte key validation, fresh 12-byte nonce, and user/purpose AAD. Production User Service startup fails closed for a missing or malformed key. MFA setup/challenge/completion/recovery responses and password/OAuth login results are explicitly no-store.
 - Added RFC 6238 TOTP (HMAC-SHA1, 30 seconds, six digits, ±1 window, injectable UTC clock), persisted time-step replay prevention, five-minute one-time Redis tickets, five attempts per ticket plus ten failed codes per account in 15 minutes, and one-time BCrypt-hashed recovery codes.
 - Password and OAuth admin logins now return restricted enrollment/challenge tickets rather than administrator access tokens. The common JWT verifier/filter removes effective ADMIN privileges without an explicit `adminMfa=true` assertion; legacy tokens without the claim no longer authorize admin APIs.
 - First enrollment invalidates existing administrator token versions once, before issuing the enrollment ticket. Customer login continues to issue its existing customer access token.
