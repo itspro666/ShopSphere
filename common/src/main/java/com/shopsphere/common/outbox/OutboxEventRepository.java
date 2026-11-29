@@ -13,11 +13,22 @@ import java.util.Optional;
 
 public interface OutboxEventRepository extends JpaRepository<OutboxEvent, String> {
     @Query(value = """
-            SELECT * FROM outbox_events
-            WHERE published_at IS NULL AND dead_lettered_at IS NULL
-              AND attempts < 8 AND next_attempt_at <= :now
-              AND (claimed_until IS NULL OR claimed_until <= :now)
-            ORDER BY created_at LIMIT 5 FOR UPDATE SKIP LOCKED
+            SELECT event.* FROM outbox_events event
+            WHERE event.published_at IS NULL AND event.dead_lettered_at IS NULL
+              AND event.attempts < 8 AND event.next_attempt_at <= :now
+              AND (event.claimed_until IS NULL OR event.claimed_until <= :now)
+              AND NOT EXISTS (
+                  SELECT 1 FROM outbox_events earlier
+                  WHERE earlier.topic = event.topic
+                    AND earlier.aggregate_key = event.aggregate_key
+                    AND earlier.published_at IS NULL
+                    AND (
+                        earlier.created_at < event.created_at
+                        OR (earlier.created_at = event.created_at AND earlier.id < event.id)
+                    )
+              )
+            ORDER BY event.created_at, event.id
+            LIMIT 5 FOR UPDATE SKIP LOCKED
             """, nativeQuery = true)
     List<OutboxEvent> lockPendingBatch(@Param("now") Instant now);
 
