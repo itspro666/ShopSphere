@@ -37,6 +37,7 @@ public class PaymentEventListener {
     @Transactional
     public void onOrderEvent(String raw) throws Exception {
         EventEnvelope event = mapper.readValue(raw, EventEnvelope.class);
+        validateEnvelope(event);
         if (!claim(event)) return;
 
         switch (event.type()) {
@@ -48,11 +49,17 @@ public class PaymentEventListener {
         }
     }
 
-    private boolean claim(EventEnvelope event) {
-        if (event == null || event.eventId() == null
-                || event.eventId().isBlank() || event.eventId().length() > 36) {
-            throw new IllegalArgumentException("Event is missing a valid event ID");
+    private void validateEnvelope(EventEnvelope event) {
+        if (event == null || event.eventId() == null || event.eventId().isBlank()
+                || event.eventId().length() > 36 || event.aggregateId() == null
+                || event.aggregateId().isBlank() || event.aggregateId().length() > 100
+                || event.type() == null || event.type().isBlank() || event.type().length() > 80
+                || event.payload() == null || !event.payload().isObject()) {
+            throw new IllegalArgumentException("Event envelope is missing a valid ID, type, aggregate, or object payload");
         }
+    }
+
+    private boolean claim(EventEnvelope event) {
         return processed.claim(event.eventId()) == 1;
     }
 
