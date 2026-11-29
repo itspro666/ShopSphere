@@ -297,3 +297,11 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added regression-test source for mismatched amount rejection and matching amount acceptance. Tests were not executed.
 - Commits: `563bb09aa95cc2fa8ad037ffdde8134bc1e9d344`, `8d8ab1806ce4fd69884a52ef0cd1c4fa89e8a645`.
 - No tests, builds, migrations, provider calls, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
+
+
+## Order payment-method transition enforcement (2026-11-29)
+- Review found Order Service accepted PaymentAuthorized for any pending order and PaymentSucceeded/PaymentFailed for any pending or awaiting order, without checking that the event type matched the order's chosen payment method.
+- Order Service now accepts PaymentAuthorized only for COD orders and PaymentInitiated/PaymentSucceeded/PaymentFailed only for Razorpay orders. Rejection occurs after the aggregate lock and before any state transition; the transactional processed-event claim rolls back on failure.
+- Added regression-test source for a PaymentSucceeded event targeting COD and PaymentAuthorized targeting Razorpay. Tests were not executed.
+- Commits: `afde13a05086c788e2a978ba676527f534b34629`, `d47c32081ef17ecdc61a3ab5ef2c30cbcc539ac4`.
+- No tests, builds, migrations, provider calls, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
