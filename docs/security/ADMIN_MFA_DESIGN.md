@@ -33,7 +33,7 @@
 - Verify RFC 6238 TOTP using HMAC-SHA1, a 30-second time step, and a narrow clock-skew window of at most one step in either direction.
 - Atomically persist the accepted time-step so the same TOTP time-step cannot be replayed.
 - On success, consume the ticket and issue a normal short-lived access token with an explicit MFA-authenticated claim (for example, amr containing pwd and totp, or equivalent). Only such a token may carry effective ADMIN authority.
-- Rate-limit attempts by challenge and account. A missing Redis/database result or storage error must fail closed.
+- Rate-limit attempts per challenge (five submissions) and per account (ten failed codes within a 15-minute window). A missing Redis/database result or storage error must fail closed.
 
 ### Recovery-code challenge
 
@@ -54,10 +54,10 @@
 
 ### Rotation and disablement
 
-- Replacing an authenticator requires a fresh MFA-authenticated session and confirmation with the current TOTP or a remaining recovery code.
+- Replacing an authenticator requires a fresh MFA-authenticated session and confirmation with the current TOTP or a remaining recovery code. This lifecycle endpoint is not implemented yet.
 - Generate a new pending secret and invalidate the old secret only when the new secret is confirmed.
 - Disabling MFA must not be a self-service email-only operation. Prefer a documented, audited, out-of-band operator recovery procedure with identity verification and dual control for production.
-- Recovery-code regeneration requires a fresh TOTP-authenticated session; atomically invalidate all prior recovery codes and show the new set once.
+- Recovery-code regeneration requires an MFA-authenticated session; atomically invalidate all prior recovery codes and show the new set once. A protected admin security page now exposes this action and requires acknowledgement of the new set.
 - Password reset, password change, and global session revocation must not silently disable or reset MFA.
 
 ## JWT and authorization enforcement
@@ -100,7 +100,7 @@
 - Google/Facebook callback exchange must handle the same restricted ADMIN outcomes.
 - Add dedicated enrollment, TOTP challenge, and recovery-code challenge screens. Do not store TOTP secrets, challenge tickets, or recovery codes in localStorage/sessionStorage.
 - Store only the final access token using the application's existing approved session strategy.
-- After enrollment, show recovery codes once. An explicit save acknowledgement gate remains a frontend follow-up.
+- After enrollment, show recovery codes once and require explicit acknowledgement before the final admin bearer token is saved in the browser session.
 - If an ADMIN session lacks MFA authentication, route to enrollment/challenge and do not render or call protected admin features.
 
 ## Implementation sequence
@@ -133,7 +133,7 @@ The following source-level work has since been added to the Phase 1 branch:
 
 - Forward-only User Service migration V8 creates `admin_mfa_credentials`, `admin_mfa_recovery_codes`, and `admin_mfa_audit_events`. It includes the accepted TOTP time-step, optimistic row version, and one-time legacy-session-revocation marker.
 - The shared JWT principal/token verifier and authentication filter carry an explicit `adminMfa` claim and remove effective ADMIN authority unless it is true. Tokens issued before the change have no such claim and are not administrator-authenticated.
-- User Service now contains AES-256-GCM secret encryption with a fresh nonce and user/purpose AAD; RFC 6238 TOTP generation/verification; replay-state persistence; Redis-backed five-minute single-use tickets; a five-attempt limit; one-time BCrypt-hashed recovery codes; and audit records.
+- User Service now contains AES-256-GCM secret encryption with a fresh nonce and user/purpose AAD; RFC 6238 TOTP generation/verification with an injectable UTC clock; replay-state persistence; Redis-backed five-minute single-use tickets; a five-attempt per-ticket limit plus ten failed codes per account per 15 minutes; one-time BCrypt-hashed recovery codes; and audit records.
 - Password login and OAuth success/exchange return a restricted MFA/enrollment result for administrators rather than minting an ADMIN access token. Customer sign-in continues to use the current customer-token flow.
 - The frontend routes both password and OAuth administrators through a new enrollment/challenge page. The challenge accepts TOTP or a recovery code; enrollment displays a manual setup key and shows recovery codes once.
 - A deployment placeholder for `ADMIN_MFA_ENCRYPTION_KEY` is wired through application configuration, `.env.example`, and Docker Compose. Production startup validates a Base64-encoded 32-byte key. No key has been generated or committed.
@@ -144,7 +144,7 @@ The following source-level work has since been added to the Phase 1 branch:
 - V8 has **not** been applied. Existing databases are unchanged.
 - No tests, builds, runtime checks, OAuth provider calls, Docker checks, or manual workflows have been run. All acceptance checkboxes above remain unchecked.
 - The code has not yet been compiled/reviewed on the user's Windows environment, and the shared common module must be rebuilt/redeployed to every service at the same time.
-- QR rendering, explicit acknowledgement of saved recovery codes, post-recovery-code login warning, recovery-code regeneration UI, authenticator replacement, and operator-assisted dual-control recovery remain follow-up work.
+- QR rendering, authenticator replacement, and operator-assisted dual-control recovery remain follow-up work. The recovery-code UI, acknowledgement gate, and post-recovery-code sign-in warning are now present.
 - Key backup and controlled versioned key rotation must be formalized before production enrollment. The current implementation uses one configured key and has no key-version/dual-key rotation support.
 - Production key configuration, database backup, V8 application, cross-service compatibility checks, customer regression checks, and all listed security tests remain pending.
 
