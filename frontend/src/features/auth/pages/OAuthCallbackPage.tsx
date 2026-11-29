@@ -46,7 +46,7 @@ export default function OAuthCallbackPage() {
             .catch(() => {
                 setError('The sign-in code is invalid or expired. Please try again.')
             })
-    }, [login, navigate])
+    }, [login, logout, navigate])
 
     return (
         <AuthShell variant="login" eyebrow="SECURE SIGN-IN" title="Finishing sign-in."
