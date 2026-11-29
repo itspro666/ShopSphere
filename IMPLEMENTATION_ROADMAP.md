@@ -619,3 +619,7 @@ These apply to every phase:
 - Order Service no longer commits a processed-event claim when the referenced order aggregate is missing. The handler throws so the claim rolls back with the transaction and the configured Kafka retry/dead-letter path can preserve the event for investigation.
 - Order Service and Payment Service now validate event ID, aggregate ID, event type, and object payload before claiming the event.
 - Source-only changes; Kafka retry/DLT behavior, transaction rollback, and event ordering have not been verified. Keep Phase 1 IN PROGRESS.
+
+### Inventory reservation finalization consistency (2026-11-29)
+- Product Service now rejects OrderConfirmed events when the reservation is missing or already released, instead of silently committing the processed-event claim. A missing reservation remains an allowed no-op for OrderCancelled because an InventoryRejected order has no reservation to release.
+- Terminal reservation-state contradictions fail visibly for operator investigation. Regression-test source was added but not executed. Kafka/DLT and database rollback behavior remain unverified; Phase 1 remains IN PROGRESS.
