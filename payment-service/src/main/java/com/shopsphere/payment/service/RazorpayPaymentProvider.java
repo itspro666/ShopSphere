@@ -117,8 +117,18 @@ public class RazorpayPaymentProvider implements PaymentProvider {
 
     public ProviderPayment fetchPayment(String paymentId) {
         JsonNode j = auth(client.get().uri("/payments/{id}", paymentId)).retrieve().body(JsonNode.class);
-        return new ProviderPayment(j.path("id").asText(), j.path("order_id").asText(),
-                j.path("status").asText(), j.path("amount").asLong(), j.path("currency").asText());
+        if (j == null || !j.isObject()) {
+            throw new IllegalStateException("Payment provider returned an empty payment response");
+        }
+        String id = j.path("id").asText("");
+        String orderId = j.path("order_id").asText("");
+        String status = j.path("status").asText("");
+        long amount = j.path("amount").asLong(-1);
+        String currency = j.path("currency").asText("");
+        if (id.isBlank() || orderId.isBlank() || status.isBlank() || amount <= 0 || currency.isBlank()) {
+            throw new IllegalStateException("Payment provider returned incomplete payment details");
+        }
+        return new ProviderPayment(id, orderId, status, amount, currency);
     }
 
     public java.util.List<ProviderPayment> fetchPaymentsForOrder(String providerOrderId) {
@@ -150,9 +160,12 @@ public class RazorpayPaymentProvider implements PaymentProvider {
                 .retrieve().onStatus(HttpStatusCode::isError, (req, res) -> {
                     throw new IllegalStateException("Payment refund request failed: HTTP " + res.getStatusCode());
                 }).body(JsonNode.class);
-        return new ProviderRefund(j.path("id").asText(), j.path("status").asText(),
-                j.path("payment_id").asText(), j.path("amount").asLong(), j.path("currency").asText(),
-                j.path("receipt").asText(""));
+        if (j == null || !j.isObject()) {
+            throw new IllegalStateException("Payment provider returned an empty refund response");
+        }
+        return new ProviderRefund(j.path("id").asText(""), j.path("status").asText(""),
+                j.path("payment_id").asText(""), j.path("amount").asLong(-1),
+                j.path("currency").asText(""), j.path("receipt").asText(""));
     }
 
     public java.util.List<ProviderRefund> fetchRefundsForPayment(String paymentId) {
@@ -179,9 +192,12 @@ public class RazorpayPaymentProvider implements PaymentProvider {
                 .onStatus(HttpStatusCode::isError, (req, res) -> {
                     throw new IllegalStateException("Payment provider refund lookup failed: HTTP " + res.getStatusCode());
                 }).body(JsonNode.class);
-        return new ProviderRefund(j.path("id").asText(), j.path("status").asText(),
-                j.path("payment_id").asText(), j.path("amount").asLong(), j.path("currency").asText(),
-                j.path("receipt").asText(""));
+        if (j == null || !j.isObject()) {
+            throw new IllegalStateException("Payment provider returned an empty refund lookup response");
+        }
+        return new ProviderRefund(j.path("id").asText(""), j.path("status").asText(""),
+                j.path("payment_id").asText(""), j.path("amount").asLong(-1),
+                j.path("currency").asText(""), j.path("receipt").asText(""));
     }
 
     public boolean verifyWebhookSignature(String raw, String signature) {
