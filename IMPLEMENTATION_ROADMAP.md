@@ -627,3 +627,8 @@ These apply to every phase:
 ### Shared outbox per-aggregate ordering follow-up (2026-11-29)
 - Outbox relay eligibility now prevents a later unpublished event from being claimed while an earlier event for the same topic and aggregate key remains unpublished. This closes a multi-instance SKIP LOCKED ordering gap; dead-lettered predecessors block later aggregate events until operator resolution/replay.
 - The relay remains at-least-once. SQL execution, multi-instance concurrency, and dead-letter replay ordering are unverified and remain local acceptance checks. Phase 1 remains IN PROGRESS.
+
+### Payment checkout event identity validation (2026-11-29)
+- Payment Service's dedicated checkout consumer now rejects malformed object payloads and aggregate/payload order-ID mismatches before any payment lookup or provider request.
+- Regression-test source covers both rejection cases; it has not been executed. Provider calls remain outside DB transactions. Receipt-based recovery and overlapping duplicate-delivery behavior still require provider integration/concurrency verification.
+- No tests, builds, provider calls, database checks, or workflows were run. Phase 1 remains IN PROGRESS.
