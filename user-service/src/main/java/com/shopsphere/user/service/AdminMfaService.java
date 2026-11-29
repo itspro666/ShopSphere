@@ -137,8 +137,10 @@ public class AdminMfaService {
             auditEvents.save(new AdminMfaAuditEvent(user.getId(), "ENROLLMENT_STARTED", "SIGN_IN"));
         }
 
+        long expiresIn = credential.getPendingExpiresAt() == null ? 0L
+                : Math.max(0L, Duration.between(Instant.now(), credential.getPendingExpiresAt()).toSeconds());
         return new AdminMfaEnrollmentStart(secret,
-                totp.provisioningUri(user.getEmail(), secret), PENDING_ENROLLMENT_TTL.toSeconds());
+                totp.provisioningUri(user.getEmail(), secret), expiresIn);
     }
 
     @Transactional
