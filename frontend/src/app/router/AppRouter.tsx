@@ -21,6 +21,7 @@ import AdminMfaPage from '../../features/auth/pages/AdminMfaPage'
 import ProtectedRoute from '../../features/auth/ProtectedRoute'
 import AdminDashboardPage from '../../features/admin/pages/AdminDashboardPage'
 import AdminProductsPage from '../../features/admin/pages/AdminProductsPage'
+import AdminSecurityPage from '../../features/admin/pages/AdminSecurityPage'
 import AdminModulePlaceholder from '../../features/admin/pages/AdminModulePlaceholder'
 import AccountScopedPage from '../providers/AccountScopedPage'
 
@@ -58,6 +59,7 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <AdminDashboardPage /> },
           { path: 'products', element: <AdminProductsPage /> },
+          { path: 'security', element: <AdminSecurityPage /> },
           {
             path: 'inventory',
             element: (
