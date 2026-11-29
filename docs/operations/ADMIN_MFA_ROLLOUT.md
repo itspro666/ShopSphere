@@ -35,7 +35,7 @@ Back up the key in the organization's approved secret manager/secure backup syst
 1. Password and OAuth sign-in for CUSTOMER accounts retain the existing customer-token flow.
 2. Password and OAuth sign-in for ADMIN accounts return a five-minute restricted ticket, not an access token.
 3. On first admin login through the new code, existing admin token versions are revoked once and recorded in the credential row before the enrollment ticket is issued.
-4. The admin enters a time-based authenticator secret manually using an authenticator application. The current frontend displays a Base32 setup key and a collapsed `otpauth://` manual URI; it does not render a QR code yet.
+4. The admin enters a time-based authenticator secret manually using an authenticator application. The current frontend displays a Base32 setup key and a collapsed `otpauth://` manual URI; it does not render a QR code yet. Setup, challenge, login, OAuth-exchange, completion, and recovery-code responses carry `Cache-Control: no-store`.
 5. The admin confirms enrollment with a six-digit code. The active secret is stored as AES-256-GCM ciphertext with a fresh 12-byte nonce and user/purpose-bound associated data.
 6. Ten 128-bit recovery codes are displayed after enrollment. The database stores only BCrypt hashes. Each code can be used once.
 7. Subsequent admin logins require a current TOTP code or an unused recovery code. TOTP is six digits, 30-second period, HMAC-SHA1, with a ±1 step window and persisted replay prevention.
