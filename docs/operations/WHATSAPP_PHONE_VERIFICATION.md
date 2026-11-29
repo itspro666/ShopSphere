@@ -5,22 +5,22 @@
 ShopSphere uses a customer-initiated WhatsApp message rather than sending an OTP template.
 
 1. An authenticated customer submits an international-format phone number (E.164, including the leading `+`) to `POST /api/auth/phone/whatsapp/request`.
-2. The User Service creates a cryptographically random, single-use challenge with a five-minute Redis TTL and returns a `wa.me` URL.
+2. The User Service creates a cryptographically random challenge, stores only its SHA-256 hash in MySQL with a five-minute expiry, and returns a `wa.me` URL. Redis applies a 60-second per-account request cooldown.
 3. The customer opens WhatsApp and sends the pre-filled `VERIFY <challenge>` message to the ShopSphere WhatsApp Business number.
 4. Meta delivers the incoming message to `POST /api/webhooks/whatsapp`.
 5. The webhook validates Meta's `X-Hub-Signature-256` HMAC using the app secret and checks the configured WhatsApp phone-number ID.
-6. ShopSphere atomically consumes the challenge, matches the WhatsApp sender to the exact phone number on the authenticated account, and marks that number verified.
+6. ShopSphere locks and consumes the challenge row in MySQL, matches the WhatsApp sender to the exact phone number on the authenticated account, and marks that number verified in the same database transaction.
 
 No OTP or confirmation message is sent by ShopSphere. The user initiates the conversation, so this flow avoids an outbound authentication-template charge. Meta/WhatsApp account setup, business eligibility, hosting, and any provider/hosting charges are separate. Do not describe the whole integration as unconditionally free.
 
 ## API
 
 - `POST /api/auth/phone/whatsapp/request` — authenticated; JSON body: `{"phone":"+919876543210"}`. Returns `verified`, `phone`, `whatsappUrl`, `expiresInSeconds`, and a user-facing message.
-- `GET /api/auth/phone/whatsapp/status` — authenticated; returns the current phone and verification state. The frontend can poll this endpoint after the customer sends the message.
+- `GET /api/auth/phone/whatsapp/status` — authenticated; returns the current phone, verification state, and a refreshed ShopSphere JWT when verification is complete.
 - `GET /api/webhooks/whatsapp` — public Meta webhook subscription challenge.
 - `POST /api/webhooks/whatsapp` — public endpoint, but accepts events only with a valid Meta HMAC signature and the configured phone-number ID.
 
-The webhook does not trust a message's text alone. It requires a high-entropy, short-lived, single-use challenge and exact sender-number match. Challenges are consumed atomically in Redis. A per-account cooldown limits challenge creation. A unique database index prevents one phone number from belonging to multiple accounts.
+The webhook does not trust a message's text alone. It requires a high-entropy, short-lived, single-use challenge and exact sender-number match. Challenges are consumed atomically in MySQL under a row lock, in the same transaction as the user update. A per-account cooldown limits challenge creation. A unique database index prevents one phone number from belonging to multiple accounts.
 
 ## Required environment variables
 
