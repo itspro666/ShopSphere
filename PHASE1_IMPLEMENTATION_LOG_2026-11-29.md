@@ -96,3 +96,10 @@ Files:
 - No tests, builds, migrations, provider calls, or runtime checks were run. Add focused concurrent verify/webhook coverage and verify on the user's Windows environment before accepting the change. Phase 1 remains IN PROGRESS.
 
 - Updated the existing PaymentService webhook test fixture for the new transaction-manager constructor dependency (`8c4b5bedd300aa3106b968e0d19c14cbe30821cc`). The test was not run.
+
+
+## Razorpay provider response validation follow-up (2026-11-29)
+- Follow-up review of payment/webhook and order-cancellation coordination confirmed that order-row locking serializes payment success against reservation expiry/cancellation. If expiry/cancellation wins, a later captured payment emits a durable refund request; the payment-side handler persists a stable refund attempt key before provider I/O and repeated requests do not create a new attempt. If payment success wins, the order is confirmed and the expiry event requests reservation finalization. This is source review only; cross-service concurrency integration verification remains pending.
+- Hardened Razorpay provider response parsing: payment lookup now explicitly rejects an empty/non-object body and incomplete payment identity/order/status/amount/currency fields. Refund create and refund lookup reject empty/non-object bodies instead of dereferencing null JSON nodes; incomplete refund fields are returned as invalid provider data for the service's existing strict identity/amount/currency/receipt validation to reject.
+- Source-only commit: `f081f9d89f28d37e6852995a5fbca3a0956cc994`.
+- No tests, builds, provider calls, migrations, Docker checks, or runtime verification were run. Phase 1 remains IN PROGRESS.
