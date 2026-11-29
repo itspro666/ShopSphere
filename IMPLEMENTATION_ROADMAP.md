@@ -637,3 +637,9 @@ These apply to every phase:
 - Payment Service no longer silently defaults to the mock provider. `PAYMENT_PROVIDER` and `APP_ENV` are required; mock mode is available only when explicitly selected in the development environment, and mock completion must also be explicitly enabled.
 - Payment Service's database password no longer falls back to a committed development value. Compose passes APP_ENV to the service.
 - Added a source-level regression case for rejecting production mock mode; no tests were executed. Deployment configuration and startup behavior remain to be verified locally. Phase 1 remains IN PROGRESS.
+
+
+### OAuth linked-identity account binding (2026-11-29)
+- The OAuth success callback now resolves the ShopSphere account using the already-linked provider+subject identity, not the provider's mutable email attribute. An identity without an established link fails closed; the returned local account must be enabled and locally email-verified.
+- Added regression-test source for a provider email change on an existing linked identity. Not executed.
+- No tests, builds, OAuth provider calls, migrations, or workflows were run. Google OIDC and Facebook callback behavior remain local verification gates. Phase 1 remains IN PROGRESS.
