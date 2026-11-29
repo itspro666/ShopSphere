@@ -3,7 +3,6 @@ package com.shopsphere.user.api;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shopsphere.user.service.WhatsAppPhoneVerificationService;
-import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -57,8 +56,7 @@ public class WhatsAppWebhookController {
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Void> receive(
             @RequestBody byte[] rawBody,
-            @RequestHeader(name = "X-Hub-Signature-256", required = false) String signature,
-            HttpServletRequest request) {
+            @RequestHeader(name = "X-Hub-Signature-256", required = false) String signature) {
         requireConfigured(appSecret, "WhatsApp app secret");
         requireConfigured(phoneNumberId, "WhatsApp phone number ID");
         if (!validSignature(rawBody, signature)) {
