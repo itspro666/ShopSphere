@@ -643,3 +643,8 @@ These apply to every phase:
 - The OAuth success callback now resolves the ShopSphere account using the already-linked provider+subject identity, not the provider's mutable email attribute. An identity without an established link fails closed; the returned local account must be enabled and locally email-verified.
 - Added regression-test source for a provider email change on an existing linked identity. Not executed.
 - No tests, builds, OAuth provider calls, migrations, or workflows were run. Google OIDC and Facebook callback behavior remain local verification gates. Phase 1 remains IN PROGRESS.
+
+
+### Checkout idempotency replay consistency (2026-11-29)
+- When a checkout retry arrives after the original cart has been cleared, the existing order is now replayed only if payment method, delivery selection, and supplied address fields match the persisted order snapshot. Changed options return the established idempotency conflict response.
+- Regression-test source added for matching and mismatching replay options; not executed. No tests, builds, database checks, or workflows were run. Phase 1 remains IN PROGRESS.
