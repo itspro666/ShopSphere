@@ -235,3 +235,9 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added unexecuted regression-test source for aggregate/payload mismatch and non-object payload rejection. These cases assert that payment/provider/outbox dependencies are not touched.
 - The provider call remains outside the database transaction; the existing receipt-based retry recovery and post-call locked state check are unchanged. Concurrent duplicate delivery may still issue overlapping provider calls before event claim; correctness continues to rely on the provider receipt lookup/uniqueness behavior and requires integration verification.
 - Source commit: `68c524462146ac84d6db2f8eecd4676556903dac`; test source commit: `f0d315e00f21fd299e5a864e5f81814a0d5e9a17`. No tests, builds, provider calls, database checks, or workflows were run. Phase 1 remains IN PROGRESS.
+
+## Explicit Compose deployment configuration (2026-11-29)
+- Removed silent fallback values for MySQL root/service passwords, `APP_ENV`, and `PAYMENT_PROVIDER`; Compose now fails interpolation when these required values are absent.
+- Added explicit `APP_ENV=development` to the local-only `.env.example`. The example credentials remain development-only and must be replaced before deployment. This checks presence, not password strength or production secret-manager policy.
+- No Compose rendering, container startup, database checks, builds, or workflows were run. Production environment review remains pending; Phase 1 remains IN PROGRESS.
+- Source commits: `720dee18131ff31d901e58dad61075d6c25ed9b6` (Compose), `9a2aa78a979858b6266a24c8353094e4650042b9` (.env.example), `476f3f934c148a3aaa5840bff888c841468292f0` (network security documentation).
