@@ -7,7 +7,7 @@ import { useAuth } from '../AuthContext'
 
 export default function OAuthCallbackPage() {
     const navigate = useNavigate()
-    const { login } = useAuth()
+    const { login, logout } = useAuth()
     const exchangeStarted = useRef(false)
     const [error, setError] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('code') ? '' : 'The social sign-in could not be completed. Please try again.')
 
@@ -30,6 +30,8 @@ export default function OAuthCallbackPage() {
                 }
                 if (result.mfaTicket && (result.status === 'ADMIN_MFA_REQUIRED'
                     || result.status === 'ADMIN_MFA_ENROLLMENT_REQUIRED')) {
+                    // OAuth admin challenge is ticket-authenticated, not bearer-session-authenticated.
+                    logout()
                     navigate('/admin-mfa', {
                         replace: true,
                         state: {
