@@ -189,3 +189,9 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Clarified older roadmap notes that described the initial refund implementation as lacking a safe retry/resume workflow. Later increments added provider-confirmed-failure ADMIN retry, uncertain-attempt resume with the persisted idempotency key, receipt-based recovery, and the operational recovery runbook.
 - Preserved the remaining provider integration, concurrency, and local verification gates; no completion checklist items were marked done.
 - Documentation-only source commit: `e698d9883f03fd5abe867e45ce05294006aa9338`. No tests, builds, migrations, or workflows were run.
+
+## Razorpay failed-payment webhook payload validation (2026-11-29)
+- Source review found that the signed `payment.failed` webhook path matched the provider order ID but did not validate the event's amount, currency, or provider status before moving a pending local payment to FAILED.
+- Unified the captured/failed webhook payload checks: both event types must match the persisted payment amount in exact minor units, the stored currency, and the expected provider status. Amount conversion now rejects any unexpected fractional minor unit rather than silently rounding.
+- This is a source-only validation hardening. No webhook fixture tests, builds, provider callbacks, or runtime checks were run; payment webhook acceptance remains pending local verification.
+- Source commit: `15aaa2e01c431aef05078664403a3a4bcc8d0882`.
