@@ -305,3 +305,11 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added regression-test source for a PaymentSucceeded event targeting COD and PaymentAuthorized targeting Razorpay. Tests were not executed.
 - Commits: `afde13a05086c788e2a978ba676527f534b34629`, `d47c32081ef17ecdc61a3ab5ef2c30cbcc539ac4`.
 - No tests, builds, migrations, provider calls, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
+
+
+## Inventory event aggregate binding (2026-11-29)
+- Product Service previously validated the event envelope but did not require the payload `orderId` to match the event's authoritative `aggregateId` for OrderPlaced, OrderConfirmed, and OrderCancelled.
+- Added exact aggregate/payload binding before the processed-event claim and before inventory reservation/finalization logic. Invalid messages fail before claiming an event or touching inventory.
+- Added regression-test source for mismatched OrderPlaced aggregate/payload identity. Test not executed.
+- Commits: `b99b8f355dfd962f26f937723d325d700d7f4e6c`, `a6f4d483070f4fd9493941ef73c01050c3d66ac6`.
+- No tests, builds, migrations, provider calls, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
