@@ -62,9 +62,9 @@ public class AuthService {
         return token(user, false);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public LoginResult login(LoginRequest request) {
-        UserAccount user = users.findByEmail(norm(request.email()))
+        UserAccount user = users.findByEmailForUpdate(norm(request.email()))
                 .orElseThrow(() -> new IllegalArgumentException("Invalid email or password"));
         if (!encoder.matches(request.password(), user.getPasswordHash())
                 || !user.isEnabled() || !user.isEmailVerified()) {
@@ -99,7 +99,7 @@ public class AuthService {
         if (!otp.verify(email, "PASSWORD_RESET", request.otp())) {
             throw new IllegalArgumentException("Invalid or expired code");
         }
-        UserAccount user = users.findByEmail(email)
+        UserAccount user = users.findByEmailForUpdate(email)
                 .orElseThrow(() -> new IllegalArgumentException("Invalid or expired code"));
         user.setPasswordHash(encoder.encode(request.newPassword()));
         // Increment before commit: if Redis is unavailable the DB transaction rolls back.
@@ -131,7 +131,7 @@ public class AuthService {
     @Transactional
     public void changePassword(ChangePasswordRequest request) {
         var principal = CurrentUser.require();
-        UserAccount user = users.findById(principal.userId()).orElseThrow();
+        UserAccount user = users.findByIdForUpdate(principal.userId()).orElseThrow();
         if (!encoder.matches(request.currentPassword(), user.getPasswordHash())) {
             throw new IllegalArgumentException("Current password is incorrect");
         }
