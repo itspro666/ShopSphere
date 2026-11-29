@@ -92,11 +92,15 @@ function AccountPage() {
       && whatsAppStatusQuery.data.phone === internationalPhone) {
       setWhatsAppPending(false)
       setWhatsAppUrl(null)
+      setEditingVerifiedPhone(false)
       setMessage('Your WhatsApp phone number has been verified successfully.')
       setError('')
       void queryClient.invalidateQueries({ queryKey: profileQueryKey })
+      if (safeReturnTo) {
+        navigate(safeReturnTo, { replace: true, state: { from: location.pathname } })
+      }
     }
-  }, [whatsAppPending, whatsAppStatusQuery.data, internationalPhone, queryClient, profileQueryKey])
+  }, [whatsAppPending, whatsAppStatusQuery.data, internationalPhone, queryClient, profileQueryKey, safeReturnTo, navigate, location.pathname])
 
   useEffect(() => {
     if (!countryOpen) return
