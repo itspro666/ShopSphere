@@ -1,10 +1,10 @@
 package com.shopsphere.user.service;
 
 import com.shopsphere.common.security.CurrentUser;
-import com.shopsphere.common.security.JwtTokenService;
 import com.shopsphere.user.api.AuthDtos.*;
 import com.shopsphere.user.domain.*;
 import com.shopsphere.user.repo.*;
+import com.shopsphere.common.security.JwtTokenService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,14 +19,17 @@ public class AuthService {
     private final PasswordEncoder encoder;
     private final OtpService otp;
     private final JwtTokenService tokens;
+    private final AdminMfaService adminMfa;
 
     public AuthService(UserRepository users, PendingRegistrationRepository pending,
-                       PasswordEncoder encoder, OtpService otp, JwtTokenService tokens) {
+                       PasswordEncoder encoder, OtpService otp, JwtTokenService tokens,
+                       AdminMfaService adminMfa) {
         this.users = users;
         this.pending = pending;
         this.encoder = encoder;
         this.otp = otp;
         this.tokens = tokens;
+        this.adminMfa = adminMfa;
     }
 
     @Transactional
@@ -56,18 +59,25 @@ public class AuthService {
         UserAccount user = users.save(new UserAccount(UUID.randomUUID().toString(),
                 registration.getName(), email, registration.getPasswordHash(), registration.getPhone()));
         pending.delete(registration);
-        return token(user);
+        return token(user, false);
     }
 
     @Transactional(readOnly = true)
-    public AuthResponse login(LoginRequest request) {
+    public LoginResult login(LoginRequest request) {
         UserAccount user = users.findByEmail(norm(request.email()))
                 .orElseThrow(() -> new IllegalArgumentException("Invalid email or password"));
         if (!encoder.matches(request.password(), user.getPasswordHash())
                 || !user.isEnabled() || !user.isEmailVerified()) {
             throw new IllegalArgumentException("Invalid email or password");
         }
-        return token(user);
+
+        if ("ADMIN".equals(user.getRole())) {
+            boolean enrolled = adminMfa.isEnabled(user.getId());
+            String ticket = adminMfa.issueLoginTicket(user, !enrolled);
+            String status = enrolled ? "ADMIN_MFA_REQUIRED" : "ADMIN_MFA_ENROLLMENT_REQUIRED";
+            return LoginResult.adminMfaRequired(status, ticket, 300);
+        }
+        return LoginResult.authenticated(token(user, false));
     }
 
     @Transactional
@@ -115,7 +125,7 @@ public class AuthService {
             throw new IllegalArgumentException("Invalid or expired code");
         }
         user.verifyPhone();
-        return token(user);
+        return token(user, principal.adminMfaAuthenticated());
     }
 
     @Transactional
@@ -129,9 +139,12 @@ public class AuthService {
         tokens.revokeAllSessions(user.getId());
     }
 
-    private AuthResponse token(UserAccount user) {
+    private AuthResponse token(UserAccount user, boolean adminMfaAuthenticated) {
+        if ("ADMIN".equals(user.getRole()) && !adminMfaAuthenticated) {
+            throw new IllegalStateException("Administrator sessions require completed MFA");
+        }
         String token = tokens.issue(user.getId(), user.getEmail(),
-                user.isPhoneVerified(), List.of(user.getRole()));
+                user.isPhoneVerified(), List.of(user.getRole()), adminMfaAuthenticated);
         return new AuthResponse(token, "Bearer", tokens.getExpirySeconds(),
                 user.getId(), user.getEmail(), user.isPhoneVerified(), user.getRole());
     }
