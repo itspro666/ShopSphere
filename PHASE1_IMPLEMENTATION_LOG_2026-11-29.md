@@ -86,3 +86,11 @@ Files:
 - Invalid or empty item collections produce an `InventoryRejected` event instead of creating an empty reservation.
 - Source-only commit: `3c507f775bb49389b6a5f4e86c749348a7b9e6e8`.
 - No tests, builds, migrations, Docker checks, or runtime verification were run. Phase 1 remains IN PROGRESS.
+
+
+## Razorpay verification transaction-boundary hardening (2026-11-29)
+- Moved the customer payment-verification provider lookup out of the database transaction and pessimistic payment-row lock. The flow now reads an owner-scoped snapshot, validates the checkout signature, fetches the provider payment, then opens a short new transaction to lock and revalidate the same payment row before applying CAPTURED and writing the PaymentSucceeded outbox event.
+- Finalization rechecks payment identity, provider order, amount, currency, ownership, and state. If a concurrent webhook already captured the same provider payment, verification returns the idempotent success response; a different captured payment or changed state is rejected for reconciliation.
+- Provider responses are null-checked and amount conversion now requires exact minor-unit precision.
+- Source-only commit: `56bc6566e19856a4289695b0b005fced9f9e7e65`.
+- No tests, builds, migrations, provider calls, or runtime checks were run. Add focused concurrent verify/webhook coverage and verify on the user's Windows environment before accepting the change. Phase 1 remains IN PROGRESS.
