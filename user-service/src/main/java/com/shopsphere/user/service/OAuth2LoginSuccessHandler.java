@@ -5,7 +5,9 @@ import com.shopsphere.common.security.JwtTokenService;
 import com.shopsphere.user.api.AuthDtos.AuthResponse;
 import com.shopsphere.user.api.AuthDtos.LoginResult;
 import com.shopsphere.user.domain.UserAccount;
-import com.shopsphere.user.repo.UserRepository;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -22,13 +24,12 @@ import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
-import java.util.Locale;
 
 @Component
 public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
     private static final Duration CODE_TTL = Duration.ofSeconds(60);
 
-    private final UserRepository users;
+    private final SocialAccountService accounts;
     private final JwtTokenService tokens;
     private final AdminMfaService adminMfa;
     private final StringRedisTemplate redis;
@@ -37,13 +38,13 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
     private final SecureRandom random = new SecureRandom();
 
     public OAuth2LoginSuccessHandler(
-            UserRepository users,
+            SocialAccountService accounts,
             JwtTokenService tokens,
             AdminMfaService adminMfa,
             StringRedisTemplate redis,
             ObjectMapper mapper,
             @Value("${app.oauth2.frontend-success-url}") String frontendSuccessUrl) {
-        this.users = users;
+        this.accounts = accounts;
         this.tokens = tokens;
         this.adminMfa = adminMfa;
         this.redis = redis;
@@ -51,28 +52,47 @@ public class OAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
         this.frontendSuccessUrl = frontendSuccessUrl;
     }
 
+    private String stringAttribute(OAuth2User principal, String key) {
+        Object value = principal.getAttribute(key);
+        return value instanceof String text ? text : null;
+    }
+
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request,
                                         HttpServletResponse response,
                                         Authentication authentication)
             throws IOException, ServletException {
-        if (!(authentication.getPrincipal() instanceof OAuth2User principal)) {
+        if (!(authentication instanceof OAuth2AuthenticationToken oauthToken)
+                || !(authentication.getPrincipal() instanceof OAuth2User principal)) {
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
             return;
         }
 
-        Object emailValue = principal.getAttribute("email");
-        if (!(emailValue instanceof String email) || email.isBlank()) {
+        // The provider subject is the identity that was linked during OAuth user loading.
+        // Never re-resolve the local account from the provider's mutable email attribute:
+        // an email change must not redirect an already-linked identity to another account.
+        String subject = principal instanceof OidcUser oidcUser
+                ? oidcUser.getSubject()
+                : stringAttribute(principal, "id");
+        if (subject == null || subject.isBlank()) {
+            subject = stringAttribute(principal, "sub");
+        }
+        if (subject == null || subject.isBlank()) {
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
             return;
         }
 
-        // Email identifiers must be normalized independently of the host JVM's default locale.
-        UserAccount user = users.findByEmail(email.trim().toLowerCase(Locale.ROOT))
-                .filter(UserAccount::isEnabled)
-                .filter(UserAccount::isEmailVerified)
-                .orElse(null);
-        if (user == null) {
+        final UserAccount user;
+        try {
+            // Both OAuth user services have already established this provider+subject link.
+            // Passing no email makes this callback fail closed if no link exists.
+            user = accounts.resolve(oauthToken.getAuthorizedClientRegistrationId(),
+                    subject, null, null, false);
+        } catch (OAuth2AuthenticationException invalidIdentity) {
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
+        }
+        if (!user.isEnabled() || !user.isEmailVerified()) {
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
             return;
         }
