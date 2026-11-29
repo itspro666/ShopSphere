@@ -533,3 +533,11 @@ These apply to every phase:
 - Added a duplicate-delivery unit test asserting that a failed atomic claim skips payment lookup and mutation.
 - This is source-level coverage only; tests and builds remain intentionally deferred to the user's Windows environment. MySQL concurrency integration verification is still required.
 - Updated `PHASE1_IMPLEMENTATION_LOG_2026-11-29.md`; Phase 1 remains IN PROGRESS.
+
+
+### Focused authorization and product-media source review (2026-11-29)
+- Rechecked the current user, product, order, payment, cart, AI, and media controllers against service-layer ownership/role checks and service security configurations. Customer operations require authentication; intended public auth/OAuth, catalogue/media, health/docs, and Razorpay webhook routes remain public. Product/payment/outbox administration uses ADMIN enforcement at the applicable HTTP and/or method/service layers.
+- Reviewed product image ingestion and storage controls: HTTPS/443, exact host allowlist, public-unicast DNS resolution at socket connection, bounded bytes/dimensions/pixels, content-type/format matching, JPEG decode/re-encode, UUID filenames, and validated root-confined reads/deletes.
+- No obvious high-impact defect justified a rushed source change. This is source review only; negative authorization cases, OAuth callback behavior, trusted-proxy deployment, and image-fetch integration still require local verification.
+- Razorpay checkout signature verification is local HMAC; provider payment retrieval is network I/O with a configured 10-second read timeout and currently holds the payment row lock. No rushed transaction rewrite was made; a safe split requires a locked finalization recheck.
+- No tests, builds, migrations, Compose/Nginx checks, or manual workflows were run. Phase 1 remains IN PROGRESS.
