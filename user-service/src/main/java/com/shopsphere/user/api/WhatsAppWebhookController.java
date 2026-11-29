@@ -12,6 +12,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -63,38 +64,38 @@ public class WhatsAppWebhookController {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid WhatsApp webhook signature");
         }
 
+        JsonNode root;
         try {
-            JsonNode root = mapper.readTree(rawBody);
-            JsonNode entries = root.path("entry");
-            if (!entries.isArray()) {
-                return ResponseEntity.ok().build();
-            }
-            for (JsonNode entry : entries) {
-                JsonNode changes = entry.path("changes");
-                if (!changes.isArray()) continue;
-                for (JsonNode change : changes) {
-                    JsonNode value = change.path("value");
-                    String receivedPhoneNumberId = value.path("metadata")
-                            .path("phone_number_id").asText("");
-                    if (!phoneNumberId.equals(receivedPhoneNumberId)) continue;
-
-                    JsonNode messages = value.path("messages");
-                    if (!messages.isArray()) continue;
-                    for (JsonNode message : messages) {
-                        if (!"text".equals(message.path("type").asText())) continue;
-                        String sender = message.path("from").asText("");
-                        String body = message.path("text").path("body").asText("");
-                        verification.acceptIncomingMessage(sender, body);
-                    }
-                }
-            }
-            return ResponseEntity.ok().build();
-        } catch (ResponseStatusException ex) {
-            throw ex;
-        } catch (Exception ex) {
+            root = mapper.readTree(rawBody);
+        } catch (IOException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Invalid WhatsApp webhook payload");
         }
+
+        JsonNode entries = root.path("entry");
+        if (!entries.isArray()) {
+            return ResponseEntity.ok().build();
+        }
+        for (JsonNode entry : entries) {
+            JsonNode changes = entry.path("changes");
+            if (!changes.isArray()) continue;
+            for (JsonNode change : changes) {
+                JsonNode value = change.path("value");
+                String receivedPhoneNumberId = value.path("metadata")
+                        .path("phone_number_id").asText("");
+                if (!phoneNumberId.equals(receivedPhoneNumberId)) continue;
+
+                JsonNode messages = value.path("messages");
+                if (!messages.isArray()) continue;
+                for (JsonNode message : messages) {
+                    if (!"text".equals(message.path("type").asText())) continue;
+                    String sender = message.path("from").asText("");
+                    String body = message.path("text").path("body").asText("");
+                    verification.acceptIncomingMessage(sender, body);
+                }
+            }
+        }
+        return ResponseEntity.ok().build();
     }
 
     private boolean validSignature(byte[] body, String supplied) {
