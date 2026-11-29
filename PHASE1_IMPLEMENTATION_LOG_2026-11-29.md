@@ -320,3 +320,12 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added a null-envelope guard before type dispatch and regression-test source confirming no provider, repository, processed-event, or outbox interaction occurs. Test not executed.
 - Commits: `58d328510664615ea681330565fc069cd8a4d8cc`, `cdf069b40ac66d8039f3aa75476f5b002e86ab8e`.
 - No tests, builds, migrations, provider calls, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
+
+
+## Reservation-expiry duplicate confirmation prevention (2026-11-30)
+- Source review found that an `InventoryReservationExpired` event for an already-confirmed order caused Order Service to publish a second `OrderConfirmed` event.
+- The original payment-success transaction has already durably emitted the canonical confirmation event. Re-publishing from the expiry path could cause duplicate downstream notification or other confirmation side effects.
+- Changed the confirmed-order expiry branch to leave confirmation publication to the original event; cancelled and pending-payment handling remain unchanged.
+- Added regression-test source asserting an already-confirmed order produces no additional outbox event when its reservation-expiry event is handled.
+- Source commit: see the current PR branch history. Test source is not executed.
+- No tests, builds, migrations, Docker checks, provider calls, or workflows were run. Phase 1 remains IN PROGRESS.
