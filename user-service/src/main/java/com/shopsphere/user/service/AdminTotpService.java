@@ -17,7 +17,6 @@ public class AdminTotpService {
     private static final String BASE32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     private static final int SECRET_BYTES = 20;
     private static final long PERIOD_SECONDS = 30L;
-    private static final int DIGITS = 6;
     private static final long MODULUS = 1_000_000L;
 
     private final SecureRandom random = new SecureRandom();
@@ -47,7 +46,10 @@ public class AdminTotpService {
         long currentStep = Instant.now(clock).getEpochSecond() / PERIOD_SECONDS;
         byte[] expected = suppliedCode.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
 
-        for (long step = currentStep - 1; step <= currentStep + 1; step++) {
+        // Prefer the newest matching step. In the exceptionally rare event that
+        // adjacent steps produce the same six-digit value, this prevents reusing
+        // the earlier value from being accepted as the later step.
+        for (long step = currentStep + 1; step >= currentStep - 1; step--) {
             if (step <= lastAcceptedStep || step < 0) continue;
             byte[] candidate = codeForStep(secret, step)
                     .getBytes(java.nio.charset.StandardCharsets.US_ASCII);
