@@ -97,4 +97,32 @@ class JwtTokenServiceTest {
                 () -> tokens.issue("user-1", "customer@example.com", false, List.of("CUSTOMER")));
         assertThrows(IllegalStateException.class, () -> tokens.revokeAllSessions("user-1"));
     }
+    @Test
+    void adminTokenWithoutMfaAssertionHasNoEffectiveAdminRole() {
+        String token = tokens.issue("admin-1", "admin@example.com", false, List.of("ADMIN"));
+
+        JwtPrincipal principal = tokens.verify(token);
+
+        assertFalse(principal.adminMfaAuthenticated());
+        assertFalse(principal.roles().contains("ADMIN"));
+    }
+
+    @Test
+    void adminTokenWithExplicitMfaAssertionRetainsAdminRole() {
+        String token = tokens.issue("admin-1", "admin@example.com", false,
+                List.of("ADMIN"), true);
+
+        JwtPrincipal principal = tokens.verify(token);
+
+        assertTrue(principal.adminMfaAuthenticated());
+        assertTrue(principal.roles().contains("ADMIN"));
+    }
+
+    @Test
+    void mfaAssertionCannotBeIssuedForCustomerOnlyToken() {
+        assertThrows(IllegalArgumentException.class,
+                () -> tokens.issue("user-1", "customer@example.com", false,
+                        List.of("CUSTOMER"), true));
+    }
+
 }
