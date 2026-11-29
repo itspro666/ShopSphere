@@ -165,8 +165,7 @@ public class AdminMfaService {
         OptionalLong acceptedStep = totp.verify(pendingSecret, code, credential.getLastAcceptedTimeStep());
         if (acceptedStep.isEmpty()) {
             recordFailedAttempt(ticket, rawTicket);
-            recordFailedAttempt(ticket, rawTicket);
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid authenticator code");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid authenticator code");
         }
 
         var activeSecret = cryptography.encrypt(ticket.user().getId(), "active", pendingSecret);
