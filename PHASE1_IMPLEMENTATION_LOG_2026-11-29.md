@@ -60,3 +60,12 @@ Files:
 - No clear high-impact defect was found in these reviewed paths that justified a rushed code change. The review is source-level, not runtime proof. OAuth callback behavior, trusted-proxy deployment, all role/ownership negative cases, and image-fetch integration behavior still need local verification.
 - Payment verification's Razorpay signature check is local HMAC; the provider payment fetch is network I/O with a configured 10-second read timeout. It currently holds a payment row lock during that fetch. Moving it outside the transaction would require a carefully rechecked finalization state transition; no rushed transaction-boundary rewrite was made.
 - No tests, builds, migrations, Compose/Nginx checks, or manual GitHub Actions were run. Phase 1 remains IN PROGRESS.
+
+
+## Inventory event deduplication race fix
+
+- Source review found Product Service's order-event consumer used a non-atomic `existsById` check followed by `save`. Concurrent delivery of the same `OrderPlaced` event could allow both transactions to proceed into inventory reservation logic.
+- Replaced the check-then-save flow with the shared MySQL `INSERT IGNORE` atomic event claim, performed before business effects in the same transaction. Duplicate deliveries now return without applying inventory changes; a failed handler rolls back the claim with its inventory updates.
+- Added validation for missing/blank/oversized event IDs and missing aggregate IDs before claiming.
+- Source change committed as `cac2bb89446a2ea5bb31cce11cb2d9ab68b9be06`.
+- No tests, builds, migrations, Compose checks, or runtime verification were run. MySQL concurrent-delivery integration coverage remains pending; Phase 1 remains IN PROGRESS.
