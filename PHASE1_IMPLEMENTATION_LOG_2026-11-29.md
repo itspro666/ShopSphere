@@ -103,3 +103,10 @@ Files:
 - Hardened Razorpay provider response parsing: payment lookup now explicitly rejects an empty/non-object body and incomplete payment identity/order/status/amount/currency fields. Refund create and refund lookup reject empty/non-object bodies instead of dereferencing null JSON nodes; incomplete refund fields are returned as invalid provider data for the service's existing strict identity/amount/currency/receipt validation to reject.
 - Source-only commit: `f081f9d89f28d37e6852995a5fbca3a0956cc994`.
 - No tests, builds, provider calls, migrations, Docker checks, or runtime verification were run. Phase 1 remains IN PROGRESS.
+
+
+## OAuth email-verification trust-boundary hardening (2026-11-29)
+- Authentication review found that the Facebook OAuth adapter treated the presence of a Meta Graph API `email` field as proof that the email address was verified. The field's presence is not an explicit email-verification assertion and must not be used to auto-link a new provider identity to an existing ShopSphere account.
+- Facebook provider subjects that were already linked continue to authenticate. New Facebook identities are now rejected until a separate verified-email/account-linking flow is implemented. Google OIDC continues to use its explicit `email_verified` claim.
+- This is a deliberate fail-closed behavior and temporarily limits first-time Facebook sign-in; it avoids account linking based only on an unverified email string.
+- Source-only commit: `b1d4badd25938518350d4c8b30128ee5d31aaa32`. No tests/builds or OAuth provider integration checks were run. Phase 1 remains IN PROGRESS.
