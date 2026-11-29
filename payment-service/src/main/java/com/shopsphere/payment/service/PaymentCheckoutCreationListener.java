@@ -48,13 +48,18 @@ public class PaymentCheckoutCreationListener {
     public void createCheckout(String raw) throws Exception {
         EventEnvelope event = mapper.readValue(raw, EventEnvelope.class);
         if (!"PaymentCheckoutRequested".equals(event.type())) return;
-        if (event.eventId() == null || event.eventId().isBlank()
+        if (event == null || event.eventId() == null || event.eventId().isBlank()
                 || event.eventId().length() > 36 || event.aggregateId() == null
-                || event.aggregateId().isBlank()) {
-            throw new IllegalArgumentException("Checkout event is missing a valid event or order ID");
+                || event.aggregateId().isBlank() || event.aggregateId().length() > 36
+                || event.payload() == null || !event.payload().isObject()) {
+            throw new IllegalArgumentException("Checkout event is missing a valid event ID, order ID, or object payload");
         }
 
         String orderId = event.aggregateId();
+        String payloadOrderId = event.payload().path("orderId").asText("");
+        if (!orderId.equals(payloadOrderId)) {
+            throw new IllegalArgumentException("Checkout event aggregate and payload order IDs do not match");
+        }
         PaymentRecord snapshot = payments.findByOrderId(orderId)
                 .orElseThrow(() -> new IllegalStateException("Checkout requested before payment record exists"));
         if (!"CREATING".equals(snapshot.getStatus())) {
