@@ -260,7 +260,7 @@ public class AdminMfaService {
         return new Ticket(user, expectedPurpose);
     }
 
-    private void countAttempt(Ticket ticket) {
+    private void countAttempt(Ticket ticket, String rawTicket) {
         String key = attemptKey(ticket.user().getId(), ticket.purpose());
         try {
             Long count = redis.opsForValue().increment(key);
@@ -272,7 +272,7 @@ public class AdminMfaService {
                 throw new IllegalStateException("Administrator MFA attempt counter could not be initialized");
             }
             if (count > MAX_ATTEMPTS_PER_TICKET) {
-                redis.delete(ticketKeyForUserTicket(ticket));
+                redis.delete(ticketKey(rawTicket));
                 throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
                         "Too many administrator MFA attempts; sign in again");
             }
@@ -307,12 +307,6 @@ public class AdminMfaService {
 
     private String ticketKey(String rawTicket) {
         return TICKET_PREFIX + sha256(rawTicket);
-    }
-
-    private String ticketKeyForUserTicket(Ticket ticket) {
-        // The ticket itself is intentionally not retained in the service-side Ticket value.
-        // Expiry is the authoritative limit; this helper returns no user-derived deletion key.
-        return ATTEMPT_PREFIX + ticket.user().getId() + ":" + ticket.purpose();
     }
 
     private String attemptKey(String userId, String purpose) {
