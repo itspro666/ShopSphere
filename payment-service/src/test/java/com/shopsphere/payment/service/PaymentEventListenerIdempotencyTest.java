@@ -3,8 +3,12 @@ package com.shopsphere.payment.service;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shopsphere.common.outbox.OutboxService;
 import com.shopsphere.common.outbox.ProcessedEventRepository;
+import com.shopsphere.payment.domain.PaymentRecord;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 class PaymentEventListenerIdempotencyTest {
@@ -41,5 +45,71 @@ class PaymentEventListenerIdempotencyTest {
 
         verify(processed).claim(eventId);
         verifyNoInteractions(refunds, outbox, provider, notifications);
+    }
+
+    @Test
+    void paymentRequestWithMismatchedAggregateIsRejectedBeforePaymentCreation() {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        RefundExecutionService refunds = mock(RefundExecutionService.class);
+        OutboxService outbox = mock(OutboxService.class);
+        PaymentProvider provider = mock(PaymentProvider.class);
+        NotificationOutboxService notifications = mock(NotificationOutboxService.class);
+        when(processed.claim("22222222-2222-4222-8222-222222222222")).thenReturn(1);
+
+        PaymentEventListener listener = new PaymentEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, refunds, outbox, provider, notifications);
+
+        assertThrows(IllegalArgumentException.class, () -> listener.onOrderEvent("""
+                {
+                  "eventId": "22222222-2222-4222-8222-222222222222",
+                  "type": "PaymentRequested",
+                  "aggregateId": "order-real",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": {
+                    "orderId": "order-other",
+                    "userId": "user-1",
+                    "userEmail": "customer@example.com",
+                    "amount": "100.00",
+                    "currency": "INR",
+                    "paymentMethod": "RAZORPAY"
+                  }
+                }
+                """));
+
+        verify(processed).claim("22222222-2222-4222-8222-222222222222");
+        verifyNoInteractions(refunds, outbox, provider, notifications);
+    }
+
+    @Test
+    void paymentRequestRejectsUnsupportedCurrencyAndExcessiveAmount() {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        RefundExecutionService refunds = mock(RefundExecutionService.class);
+        OutboxService outbox = mock(OutboxService.class);
+        PaymentProvider provider = mock(PaymentProvider.class);
+        NotificationOutboxService notifications = mock(NotificationOutboxService.class);
+        when(processed.claim(anyString())).thenReturn(1);
+
+        PaymentEventListener listener = new PaymentEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, refunds, outbox, provider, notifications);
+
+        assertThrows(IllegalArgumentException.class, () -> listener.onOrderEvent("""
+                {
+                  "eventId": "33333333-3333-4333-8333-333333333333",
+                  "type": "PaymentRequested",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": {
+                    "orderId": "order-1",
+                    "userId": "user-1",
+                    "userEmail": "customer@example.com",
+                    "amount": "10000000000.00",
+                    "currency": "USD",
+                    "paymentMethod": "RAZORPAY"
+                  }
+                }
+                """));
+
+        verify(refunds, never()).savePayment(any(PaymentRecord.class));
+        verifyNoInteractions(outbox, provider, notifications);
     }
 }
