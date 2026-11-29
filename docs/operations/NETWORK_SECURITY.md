@@ -33,3 +33,10 @@ The Compose file does not provision Cloudflare Tunnel itself. Deployment must se
 - Run the relevant authorization, rate-limit, and network isolation integration checks.
 
 These checks have not been run as part of this implementation increment.
+
+## Explicit Compose environment requirements (2026-11-29)
+
+- Compose now requires explicit `APP_ENV`, `PAYMENT_PROVIDER`, and all five MySQL root/service database passwords instead of silently falling back to development values when variables are absent.
+- `.env.example` now declares `APP_ENV=development` for local setup. Its sample credentials remain development-only and must all be replaced before deployment.
+- This prevents an incomplete environment from silently selecting a development runtime/payment mode or fallback database credentials. It does not validate the strength or production suitability of values supplied by an operator; deployment secret review remains required.
+- No Compose rendering, container startup, or deployment validation was run.
