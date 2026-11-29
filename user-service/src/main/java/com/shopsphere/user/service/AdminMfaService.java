@@ -21,7 +21,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
@@ -89,7 +88,7 @@ public class AdminMfaService {
         return credentials.findById(userId).map(AdminMfaCredential::isEnabled).orElse(false);
     }
 
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional
     public String issueLoginTicket(UserAccount user, boolean enrollmentRequired) {
         UserAccount currentUser = users.findByIdForUpdate(user.getId())
                 .filter(AdminMfaService::isEligibleAdmin)
