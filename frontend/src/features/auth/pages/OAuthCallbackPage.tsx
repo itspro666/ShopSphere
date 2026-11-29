@@ -22,9 +22,24 @@ export default function OAuthCallbackPage() {
         if (!code) return
 
         authService.exchangeOAuthCode({ code })
-            .then(response => {
-                login(response)
-                navigate(response.role === 'ADMIN' ? '/admin' : '/', { replace: true })
+            .then(result => {
+                if (result.status === 'AUTHENTICATED' && result.auth) {
+                    login(result.auth)
+                    navigate(result.auth.role === 'ADMIN' ? '/admin' : '/', { replace: true })
+                    return
+                }
+                if (result.mfaTicket && (result.status === 'ADMIN_MFA_REQUIRED'
+                    || result.status === 'ADMIN_MFA_ENROLLMENT_REQUIRED')) {
+                    navigate('/admin-mfa', {
+                        replace: true,
+                        state: {
+                            ticket: result.mfaTicket,
+                            mode: result.status === 'ADMIN_MFA_ENROLLMENT_REQUIRED' ? 'ENROLLMENT' : 'CHALLENGE',
+                        },
+                    })
+                    return
+                }
+                setError('The administrator sign-in response was incomplete. Please try again.')
             })
             .catch(() => {
                 setError('The sign-in code is invalid or expired. Please try again.')
