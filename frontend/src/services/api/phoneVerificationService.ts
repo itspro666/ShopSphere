@@ -23,6 +23,7 @@ export interface WhatsAppVerificationStart {
 export interface WhatsAppPhoneStatus {
   phone: string | null
   phoneVerified: boolean
+  auth: AuthResponse | null
 }
 
 interface ApiMessage { message: string }
