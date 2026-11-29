@@ -7,47 +7,45 @@ import com.shopsphere.user.domain.UserAccount;
 import com.shopsphere.user.repo.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.List;
-import java.util.Locale;
 
 @Service
 public class WhatsAppPhoneVerificationService {
     private static final Duration CHALLENGE_TTL = Duration.ofMinutes(5);
     private static final Duration REQUEST_COOLDOWN = Duration.ofSeconds(60);
-    private static final String CHALLENGE_PREFIX = "shopsphere:phone:whatsapp:challenge:";
     private static final String COOLDOWN_PREFIX = "shopsphere:phone:whatsapp:cooldown:";
-    private static final DefaultRedisScript<String> CONSUME_CHALLENGE = new DefaultRedisScript<>(
-            "local value = redis.call('GET', KEYS[1]); "
-                    + "if not value then return nil end; "
-                    + "local suffix = '|' .. ARGV[1]; "
-                    + "if string.sub(value, -string.len(suffix)) ~= suffix then return nil end; "
-                    + "redis.call('DEL', KEYS[1]); return value",
-            String.class
-    );
 
     private final UserRepository users;
     private final StringRedisTemplate redis;
+    private final JdbcTemplate jdbcTemplate;
     private final String businessPhone;
     private final SecureRandom random = new SecureRandom();
 
     public WhatsAppPhoneVerificationService(
             UserRepository users,
             StringRedisTemplate redis,
-            @Value("${app.whatsapp.business-phone:}") String businessPhone) {
+            JdbcTemplate jdbcTemplate,
+            @Value("${app.whatsapp.business-phone:}") String configuredBusinessPhone) {
         this.users = users;
         this.redis = redis;
-        this.businessPhone = digitsOnly(businessPhone);
+        String digits = digitsOnly(configuredBusinessPhone);
+        this.businessPhone = digits.matches("[1-9]\\d{7,14}") ? digits : "";
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Transactional
@@ -79,8 +77,14 @@ public class WhatsAppPhoneVerificationService {
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
-        redis.opsForValue().set(CHALLENGE_PREFIX + challenge,
-                user.getId() + "|" + phone, CHALLENGE_TTL);
+        String challengeHash = sha256(challenge);
+        Instant expiresAt = Instant.now().plus(CHALLENGE_TTL);
+        jdbcTemplate.update("""
+                INSERT INTO whatsapp_phone_verification_challenges
+                    (challenge_hash, user_id, phone, expires_at, created_at)
+                VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP(6))
+                """, challengeHash, user.getId(), phone,
+                java.sql.Timestamp.from(expiresAt));
 
         user.setPhone(phone);
         String whatsappUrl = UriComponentsBuilder
@@ -104,33 +108,45 @@ public class WhatsAppPhoneVerificationService {
 
     @Transactional
     public void acceptIncomingMessage(String sender, String message) {
-        if (sender == null || message == null) {
-            return;
-        }
+        if (sender == null || message == null) return;
 
         String normalizedSender = normalizeMetaSender(sender);
         String trimmed = message.trim();
-        if (!trimmed.matches("(?i)^VERIFY\\s+[A-Za-z0-9_-]{40,64}$")) {
-            return;
-        }
+        if (!trimmed.matches("(?i)^VERIFY\\s+[A-Za-z0-9_-]{40,64}$")) return;
 
         String challenge = trimmed.replaceFirst("(?i)^VERIFY\\s+", "");
-        String stored = redis.execute(CONSUME_CHALLENGE,
-                List.of(CHALLENGE_PREFIX + challenge), normalizedSender);
-        if (stored == null) {
+        String challengeHash = sha256(challenge);
+        var challengeRows = jdbcTemplate.query("""
+                SELECT user_id, phone, expires_at, consumed_at
+                FROM whatsapp_phone_verification_challenges
+                WHERE challenge_hash = ?
+                FOR UPDATE
+                """, (rs, rowNum) -> new ChallengeRecord(
+                rs.getString("user_id"),
+                rs.getString("phone"),
+                rs.getTimestamp("expires_at").toInstant(),
+                rs.getTimestamp("consumed_at") == null
+                        ? null : rs.getTimestamp("consumed_at").toInstant()
+        ), challengeHash);
+
+        if (challengeRows.isEmpty()) return;
+        ChallengeRecord record = challengeRows.get(0);
+        if (record.consumedAt() != null || !record.expiresAt().isAfter(Instant.now())
+                || !record.phone().equals(normalizedSender)) {
             return;
         }
 
-        String[] parts = stored.split("\\|", 2);
-        if (parts.length != 2 || !parts[1].equals(normalizedSender)) {
-            return;
-        }
+        UserAccount user = users.findByIdForUpdate(record.userId()).orElse(null);
+        if (user == null || !record.phone().equals(user.getPhone())) return;
 
-        UserAccount user = users.findByIdForUpdate(parts[0]).orElse(null);
-        if (user == null || !parts[1].equals(user.getPhone()) || user.isPhoneVerified()) {
-            return;
+        jdbcTemplate.update("""
+                UPDATE whatsapp_phone_verification_challenges
+                SET consumed_at = CURRENT_TIMESTAMP(6)
+                WHERE challenge_hash = ? AND consumed_at IS NULL
+                """, challengeHash);
+        if (!user.isPhoneVerified()) {
+            user.verifyPhone();
         }
-        user.verifyPhone();
     }
 
     private static String normalizeE164(String value) {
@@ -147,9 +163,7 @@ public class WhatsAppPhoneVerificationService {
 
     private static String normalizeMetaSender(String value) {
         String digits = digitsOnly(value);
-        if (!digits.matches("[1-9]\\d{7,14}")) {
-            return "";
-        }
+        if (!digits.matches("[1-9]\\d{7,14}")) return "";
         return "+" + digits;
     }
 
@@ -157,4 +171,16 @@ public class WhatsAppPhoneVerificationService {
         if (value == null) return "";
         return value.replaceAll("[^0-9]", "");
     }
+
+    private static String sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(
+                    MessageDigest.getInstance("SHA-256")
+                            .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 is unavailable", ex);
+        }
+    }
+
+    private record ChallengeRecord(String userId, String phone, Instant expiresAt, Instant consumedAt) {}
 }
