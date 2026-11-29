@@ -289,3 +289,11 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added source-level regression tests for mismatched inventory aggregate, incomplete PaymentInitiated, and missing PaymentSucceeded payment reference. Tests were not executed.
 - Commits: `cb222c510c1a2100918e0fd7573e3881f68e7ea8`, `a664d2e151041c937be87aba7bb9602570bfb97b`.
 - No tests, builds, migrations, provider calls, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
+
+
+## Payment checkout-to-order amount binding (2026-11-29)
+- Follow-up review found PaymentInitiated validated its amount format and INR currency but did not compare them with the locked order's authoritative total and currency before moving the order to AWAITING_PAYMENT.
+- Order Service now requires the event amount and currency to equal the persisted order total/currency and requires the order to use RAZORPAY before accepting the checkout reference.
+- Added regression-test source for mismatched amount rejection and matching amount acceptance. Tests were not executed.
+- Commits: `563bb09aa95cc2fa8ad037ffdde8134bc1e9d344`, `8d8ab1806ce4fd69884a52ef0cd1c4fa89e8a645`.
+- No tests, builds, migrations, provider calls, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
