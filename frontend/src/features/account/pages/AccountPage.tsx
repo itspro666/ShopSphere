@@ -77,6 +77,7 @@ function AccountPage() {
     staleTime: 0,
   })
   const profile = profileQuery.data
+  const internationalPhone = `${selectedCountry.dialCode}${phone}`
   const whatsAppStatusQuery = useQuery({
     queryKey: ['account', 'phone-whatsapp-status', user?.userId],
     queryFn: phoneVerificationService.getWhatsAppPhoneStatus,
@@ -158,7 +159,6 @@ function AccountPage() {
     },
   })
 
-  const internationalPhone = `${selectedCountry.dialCode}${phone}`
   const verifyOtp = useMutation({
     mutationFn: () => phoneVerificationService.verifyPhoneOtp(otp),
     onSuccess: async (response) => {
@@ -290,7 +290,7 @@ function AccountPage() {
                   aria-haspopup="listbox"
                   aria-expanded={countryOpen}
                   onClick={() => setCountryOpen((open) => !open)}
-                  disabled={busy || otpRequested}
+                  disabled={busy || otpRequested || whatsAppPending}
                   className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3 text-left text-sm text-ink outline-none transition hover:border-burgundy/60 focus:border-burgundy focus:ring-2 focus:ring-burgundy/10 disabled:cursor-not-allowed disabled:bg-stone-50"
                 >
                   <span className="flex min-w-0 items-center gap-3"><span className="text-xl leading-none" aria-hidden="true">{selectedCountry.flag}</span><span className="truncate font-medium">{selectedCountry.name} ({selectedCountry.dialCode})</span></span>
