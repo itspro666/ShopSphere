@@ -83,7 +83,7 @@ function AccountPage() {
     queryFn: phoneVerificationService.getWhatsAppPhoneStatus,
     enabled: Boolean(user?.userId && whatsAppPending),
     staleTime: 0,
-    refetchInterval: whatsAppPending ? 5000 : false,
+    refetchInterval: whatsAppPending ? 10000 : false,
     refetchIntervalInBackground: false,
   })
 
