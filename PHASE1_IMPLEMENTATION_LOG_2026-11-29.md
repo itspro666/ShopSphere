@@ -313,3 +313,10 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added regression-test source for mismatched OrderPlaced aggregate/payload identity. Test not executed.
 - Commits: `b99b8f355dfd962f26f937723d325d700d7f4e6c`, `a6f4d483070f4fd9493941ef73c01050c3d66ac6`.
 - No tests, builds, migrations, provider calls, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
+
+
+## Payment checkout null-envelope handling (2026-11-29)
+- PaymentCheckoutCreationListener dereferenced `event.type()` before checking whether Jackson had deserialized a JSON `null` envelope. Such a message caused an uncontrolled NullPointerException rather than the listener's explicit malformed-event rejection.
+- Added a null-envelope guard before type dispatch and regression-test source confirming no provider, repository, processed-event, or outbox interaction occurs. Test not executed.
+- Commits: `58d328510664615ea681330565fc069cd8a4d8cc`, `cdf069b40ac66d8039f3aa75476f5b002e86ab8e`.
+- No tests, builds, migrations, provider calls, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
