@@ -73,6 +73,12 @@ public class PaymentEventListener {
             throw new IllegalArgumentException(
                     "Order event aggregate ID must exactly match its payload orderId");
         }
+        if ("OrderConfirmed".equals(event.type()) || "OrderCancelled".equals(event.type())) {
+            String email = event.payload().path("userEmail").asText("");
+            if (email.isBlank() || email.length() > 190) {
+                throw new IllegalArgumentException("Order notification event requires a valid customer email");
+            }
+        }
     }
 
     private boolean claim(EventEnvelope event) {
@@ -81,7 +87,7 @@ public class PaymentEventListener {
 
     private void notifyOrder(EventEnvelope event) {
         String email = event.payload().path("userEmail").asText("");
-        if (email.isBlank()) return;
+        if (email.isBlank()) throw new IllegalArgumentException("Order notification email is missing");
         String order = event.aggregateId();
         boolean confirmed = "OrderConfirmed".equals(event.type());
         String subject = "Order " + order + (confirmed ? " confirmed" : " cancelled");
