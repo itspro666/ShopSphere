@@ -90,6 +90,7 @@ function AccountPage() {
   useEffect(() => {
     if (whatsAppPending && whatsAppStatusQuery.data?.phoneVerified
       && whatsAppStatusQuery.data.phone === internationalPhone) {
+      if (whatsAppStatusQuery.data.auth) login(whatsAppStatusQuery.data.auth)
       setWhatsAppPending(false)
       setWhatsAppUrl(null)
       setEditingVerifiedPhone(false)
@@ -100,7 +101,7 @@ function AccountPage() {
         navigate(safeReturnTo, { replace: true, state: { from: location.pathname } })
       }
     }
-  }, [whatsAppPending, whatsAppStatusQuery.data, internationalPhone, queryClient, profileQueryKey, safeReturnTo, navigate, location.pathname])
+  }, [whatsAppPending, whatsAppStatusQuery.data, internationalPhone, queryClient, profileQueryKey, safeReturnTo, navigate, location.pathname, login])
 
   useEffect(() => {
     if (!countryOpen) return
@@ -139,6 +140,7 @@ function AccountPage() {
       setOtp('')
       setWhatsAppUrl(response.whatsappUrl)
       setWhatsAppPending(!response.verified)
+      if (response.verified) setEditingVerifiedPhone(false)
       setMessage(response.message)
       void queryClient.invalidateQueries({ queryKey: profileQueryKey })
     },
