@@ -7,6 +7,8 @@ import com.shopsphere.user.api.AuthDtos.AdminMfaRecoveryCodes;
 import com.shopsphere.user.api.AuthDtos.AdminMfaTicketRequest;
 import com.shopsphere.user.service.AdminMfaService;
 import jakarta.validation.Valid;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -19,22 +21,22 @@ public class AdminMfaController {
     }
 
     @PostMapping("/enroll/start")
-    public AdminMfaEnrollmentStart startEnrollment(@Valid @RequestBody AdminMfaTicketRequest request) {
-        return adminMfa.startEnrollment(request.ticket());
+    public ResponseEntity<AdminMfaEnrollmentStart> startEnrollment(@Valid @RequestBody AdminMfaTicketRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(adminMfa.startEnrollment(request.ticket()));
     }
 
     @PostMapping("/enroll/confirm")
-    public AdminMfaCompletion confirmEnrollment(@Valid @RequestBody AdminMfaCodeRequest request) {
-        return adminMfa.confirmEnrollment(request.ticket(), request.code());
+    public ResponseEntity<AdminMfaCompletion> confirmEnrollment(@Valid @RequestBody AdminMfaCodeRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(adminMfa.confirmEnrollment(request.ticket(), request.code()));
     }
 
     @PostMapping("/challenge")
-    public AdminMfaCompletion completeChallenge(@Valid @RequestBody AdminMfaCodeRequest request) {
-        return adminMfa.completeChallenge(request.ticket(), request.code());
+    public ResponseEntity<AdminMfaCompletion> completeChallenge(@Valid @RequestBody AdminMfaCodeRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(adminMfa.completeChallenge(request.ticket(), request.code()));
     }
 
     @PostMapping("/recovery-codes/regenerate")
-    public AdminMfaRecoveryCodes regenerateRecoveryCodes() {
-        return adminMfa.regenerateRecoveryCodes();
+    public ResponseEntity<AdminMfaRecoveryCodes> regenerateRecoveryCodes() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(adminMfa.regenerateRecoveryCodes());
     }
 }
