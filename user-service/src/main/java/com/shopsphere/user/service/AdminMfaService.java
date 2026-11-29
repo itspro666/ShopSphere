@@ -43,7 +43,10 @@ public class AdminMfaService {
     private static final int MAX_ATTEMPTS_PER_TICKET = 5;
     private static final int RECOVERY_CODE_COUNT = 10;
     private static final String TICKET_PREFIX = "shopsphere:admin-mfa:ticket:";
-    private static final String ATTEMPT_PREFIX = "shopsphere:admin-mfa:attempt:";
+    private static final String TICKET_ATTEMPT_PREFIX = "shopsphere:admin-mfa:ticket-attempt:";
+    private static final String ACCOUNT_FAILURE_PREFIX = "shopsphere:admin-mfa:account-failures:";
+    private static final Duration ACCOUNT_FAILURE_WINDOW = Duration.ofMinutes(15);
+    private static final int MAX_ACCOUNT_FAILURES = 10;
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final AdminMfaCredentialRepository credentials;
@@ -85,6 +88,7 @@ public class AdminMfaService {
     public String issueLoginTicket(UserAccount user, boolean enrollmentRequired) {
         requireEligibleAdmin(user);
         String purpose = enrollmentRequired ? "ENROLL" : "CHALLENGE";
+        ensureAccountNotThrottled(user.getId());
         if (enrollmentRequired) {
             AdminMfaCredential credential = credentials.findByUserIdForUpdate(user.getId())
                     .orElseGet(() -> new AdminMfaCredential(user.getId()));
@@ -160,6 +164,7 @@ public class AdminMfaService {
                 credential.getPendingSecretCiphertext(), credential.getPendingSecretNonce());
         OptionalLong acceptedStep = totp.verify(pendingSecret, code, credential.getLastAcceptedTimeStep());
         if (acceptedStep.isEmpty()) {
+            recordFailedAttempt(ticket, rawTicket);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid authenticator code");
         }
 
@@ -199,6 +204,7 @@ public class AdminMfaService {
         } else {
             String normalizedCode = normalizeRecoveryCode(codeOrRecoveryCode);
             if (normalizedCode == null) {
+                recordFailedAttempt(ticket, rawTicket);
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "Enter a valid authenticator or recovery code");
             }
@@ -206,8 +212,12 @@ public class AdminMfaService {
                     .findUnusedByUserIdForUpdate(ticket.user().getId()).stream()
                     .filter(saved -> passwordEncoder.matches(normalizedCode, saved.getCodeHash()))
                     .findFirst()
-                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                            "Invalid or already-used recovery code"));
+                    .orElse(null);
+            if (matched == null) {
+                recordFailedAttempt(ticket, rawTicket);
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        "Invalid or already-used recovery code");
+            }
             matched.consume(Instant.now());
             recoveryCodes.save(matched);
             recoveryCodeUsed = true;
@@ -285,7 +295,7 @@ public class AdminMfaService {
     }
 
     private void countAttempt(Ticket ticket, String rawTicket) {
-        String key = attemptKey(ticket.user().getId(), ticket.purpose());
+        String key = ticketAttemptKey(rawTicket);
         try {
             Long count = redis.opsForValue().increment(key);
             if (count == null || count < 1L) {
@@ -308,6 +318,44 @@ public class AdminMfaService {
         }
     }
 
+    private void recordFailedAttempt(Ticket ticket, String rawTicket) {
+        String key = accountFailureKey(ticket.user().getId());
+        try {
+            Long count = redis.opsForValue().increment(key);
+            if (count == null || count < 1L) {
+                throw new IllegalStateException("Administrator MFA account throttle is unavailable");
+            }
+            if (count == 1L && !Boolean.TRUE.equals(redis.expire(key, ACCOUNT_FAILURE_WINDOW))) {
+                redis.delete(key);
+                redis.delete(ticketKey(rawTicket));
+                throw new IllegalStateException("Administrator MFA account throttle could not be initialized");
+            }
+            if (count >= MAX_ACCOUNT_FAILURES) {
+                redis.delete(ticketKey(rawTicket));
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                        "Too many administrator MFA failures; try again after the account cooldown");
+            }
+        } catch (ResponseStatusException exception) {
+            throw exception;
+        } catch (RuntimeException failure) {
+            throw new IllegalStateException("Administrator MFA account throttle is unavailable", failure);
+        }
+    }
+
+    private void ensureAccountNotThrottled(String userId) {
+        try {
+            String value = redis.opsForValue().get(accountFailureKey(userId));
+            if (value != null && Long.parseLong(value) >= MAX_ACCOUNT_FAILURES) {
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                        "Too many administrator MFA failures; try again after the account cooldown");
+            }
+        } catch (ResponseStatusException exception) {
+            throw exception;
+        } catch (RuntimeException failure) {
+            throw new IllegalStateException("Administrator MFA account throttle is unavailable", failure);
+        }
+    }
+
     private void consumeTicket(String rawTicket, Ticket ticket) {
         try {
             String consumed = redis.opsForValue().getAndDelete(ticketKey(rawTicket));
@@ -316,7 +364,8 @@ public class AdminMfaService {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "Administrator MFA ticket has already been used or expired");
             }
-            redis.delete(attemptKey(ticket.user().getId(), ticket.purpose()));
+            redis.delete(ticketAttemptKey(rawTicket));
+            redis.delete(accountFailureKey(ticket.user().getId()));
         } catch (ResponseStatusException exception) {
             throw exception;
         } catch (RuntimeException failure) {
@@ -334,8 +383,12 @@ public class AdminMfaService {
         return TICKET_PREFIX + sha256(rawTicket);
     }
 
-    private String attemptKey(String userId, String purpose) {
-        return ATTEMPT_PREFIX + userId + ":" + purpose;
+    private String ticketAttemptKey(String rawTicket) {
+        return TICKET_ATTEMPT_PREFIX + sha256(rawTicket);
+    }
+
+    private String accountFailureKey(String userId) {
+        return ACCOUNT_FAILURE_PREFIX + userId;
     }
 
     private static String sha256(String value) {
