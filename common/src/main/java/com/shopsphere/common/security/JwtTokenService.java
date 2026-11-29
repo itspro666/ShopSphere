@@ -128,6 +128,9 @@ public class JwtTokenService {
         if (adminMfaAuthenticated && !roles.contains("ADMIN")) {
             throw new IllegalArgumentException("Access token has inconsistent administrator MFA assurance");
         }
+        // Expose effective roles to every service. This also protects service code
+        // that checks JwtPrincipal.roles() directly instead of Spring authorities.
+        if (!adminMfaAuthenticated) roles.remove("ADMIN");
         return new JwtPrincipal(userId, email, phoneVerified, roles, adminMfaAuthenticated);
     }
 
