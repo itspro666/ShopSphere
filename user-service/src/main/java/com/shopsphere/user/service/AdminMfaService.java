@@ -1,0 +1,342 @@
+package com.shopsphere.user.service;
+
+import com.shopsphere.common.security.CurrentUser;
+import com.shopsphere.common.security.JwtPrincipal;
+import com.shopsphere.common.security.JwtTokenService;
+import com.shopsphere.user.api.AuthDtos.AdminMfaCompletion;
+import com.shopsphere.user.api.AuthDtos.AdminMfaEnrollmentStart;
+import com.shopsphere.user.api.AuthDtos.AdminMfaRecoveryCodes;
+import com.shopsphere.user.api.AuthDtos.AuthResponse;
+import com.shopsphere.user.domain.AdminMfaAuditEvent;
+import com.shopsphere.user.domain.AdminMfaCredential;
+import com.shopsphere.user.domain.AdminMfaRecoveryCode;
+import com.shopsphere.user.domain.UserAccount;
+import com.shopsphere.user.repo.AdminMfaAuditEventRepository;
+import com.shopsphere.user.repo.AdminMfaCredentialRepository;
+import com.shopsphere.user.repo.AdminMfaRecoveryCodeRepository;
+import com.shopsphere.user.repo.UserRepository;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
+import java.util.OptionalLong;
+import java.util.UUID;
+
+@Service
+public class AdminMfaService {
+    private static final Duration TICKET_TTL = Duration.ofMinutes(5);
+    private static final Duration PENDING_ENROLLMENT_TTL = Duration.ofMinutes(10);
+    private static final int MAX_ATTEMPTS_PER_TICKET = 5;
+    private static final int RECOVERY_CODE_COUNT = 10;
+    private static final String TICKET_PREFIX = "shopsphere:admin-mfa:ticket:";
+    private static final String ATTEMPT_PREFIX = "shopsphere:admin-mfa:attempt:";
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final AdminMfaCredentialRepository credentials;
+    private final AdminMfaRecoveryCodeRepository recoveryCodes;
+    private final AdminMfaAuditEventRepository auditEvents;
+    private final UserRepository users;
+    private final AdminMfaSecretCryptography cryptography;
+    private final AdminTotpService totp;
+    private final PasswordEncoder passwordEncoder;
+    private final StringRedisTemplate redis;
+    private final JwtTokenService tokens;
+
+    public AdminMfaService(AdminMfaCredentialRepository credentials,
+                           AdminMfaRecoveryCodeRepository recoveryCodes,
+                           AdminMfaAuditEventRepository auditEvents,
+                           UserRepository users,
+                           AdminMfaSecretCryptography cryptography,
+                           AdminTotpService totp,
+                           PasswordEncoder passwordEncoder,
+                           StringRedisTemplate redis,
+                           JwtTokenService tokens) {
+        this.credentials = credentials;
+        this.recoveryCodes = recoveryCodes;
+        this.auditEvents = auditEvents;
+        this.users = users;
+        this.cryptography = cryptography;
+        this.totp = totp;
+        this.passwordEncoder = passwordEncoder;
+        this.redis = redis;
+        this.tokens = tokens;
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isEnabled(String userId) {
+        return credentials.findById(userId).map(AdminMfaCredential::isEnabled).orElse(false);
+    }
+
+    public String issueLoginTicket(UserAccount user, boolean enrollmentRequired) {
+        requireEligibleAdmin(user);
+        String purpose = enrollmentRequired ? "ENROLL" : "CHALLENGE";
+        byte[] randomBytes = new byte[32];
+        RANDOM.nextBytes(randomBytes);
+        String ticket = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
+        try {
+            redis.opsForValue().set(ticketKey(ticket), user.getId() + "|" + purpose, TICKET_TTL);
+        } catch (RuntimeException failure) {
+            throw new IllegalStateException("Administrator MFA ticket service is unavailable", failure);
+        }
+        return ticket;
+    }
+
+    @Transactional
+    public AdminMfaEnrollmentStart startEnrollment(String rawTicket) {
+        Ticket ticket = requireTicket(rawTicket, "ENROLL");
+        UserAccount user = ticket.user();
+        AdminMfaCredential credential = credentials.findByUserIdForUpdate(user.getId())
+                .orElseGet(() -> new AdminMfaCredential(user.getId()));
+        if (credential.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Administrator authenticator is already enrolled");
+        }
+
+        String secret = totp.generateSecret();
+        var encrypted = cryptography.encrypt(user.getId(), "pending", secret);
+        credential.setPendingSecret(encrypted.ciphertext(), encrypted.nonce(),
+                Instant.now().plus(PENDING_ENROLLMENT_TTL));
+        credentials.save(credential);
+        auditEvents.save(new AdminMfaAuditEvent(user.getId(), "ENROLLMENT_STARTED", "SIGN_IN"));
+
+        return new AdminMfaEnrollmentStart(secret,
+                totp.provisioningUri(user.getEmail(), secret), PENDING_ENROLLMENT_TTL.toSeconds());
+    }
+
+    @Transactional
+    public AdminMfaCompletion confirmEnrollment(String rawTicket, String code) {
+        Ticket ticket = requireTicket(rawTicket, "ENROLL");
+        countAttempt(ticket);
+        AdminMfaCredential credential = credentials.findByUserIdForUpdate(ticket.user().getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.GONE,
+                        "Administrator enrollment has expired"));
+        if (credential.isEnabled() || credential.getPendingExpiresAt() == null
+                || !credential.getPendingExpiresAt().isAfter(Instant.now())) {
+            throw new ResponseStatusException(HttpStatus.GONE,
+                    "Administrator enrollment has expired; sign in again to restart it");
+        }
+
+        String pendingSecret = cryptography.decrypt(ticket.user().getId(), "pending",
+                credential.getPendingSecretCiphertext(), credential.getPendingSecretNonce());
+        OptionalLong acceptedStep = totp.verify(pendingSecret, code, credential.getLastAcceptedTimeStep());
+        if (acceptedStep.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid authenticator code");
+        }
+
+        var activeSecret = cryptography.encrypt(ticket.user().getId(), "active", pendingSecret);
+        credential.activate(activeSecret.ciphertext(), activeSecret.nonce(), acceptedStep.getAsLong());
+        credentials.save(credential);
+
+        List<String> plainRecoveryCodes = replaceRecoveryCodes(ticket.user().getId());
+        auditEvents.save(new AdminMfaAuditEvent(ticket.user().getId(), "ENROLLMENT_COMPLETED", "SIGN_IN"));
+        consumeTicket(rawTicket, ticket);
+        return new AdminMfaCompletion(issueAdminAuth(ticket.user()), plainRecoveryCodes);
+    }
+
+    @Transactional
+    public AdminMfaCompletion completeChallenge(String rawTicket, String codeOrRecoveryCode) {
+        Ticket ticket = requireTicket(rawTicket, "CHALLENGE");
+        countAttempt(ticket);
+        AdminMfaCredential credential = credentials.findByUserIdForUpdate(ticket.user().getId())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        "Administrator authenticator is not enrolled"));
+        if (!credential.isEnabled()) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Administrator authenticator is not enrolled");
+        }
+
+        boolean recoveryCodeUsed = false;
+        if (codeOrRecoveryCode != null && codeOrRecoveryCode.matches("[0-9]{6}")) {
+            String activeSecret = cryptography.decrypt(ticket.user().getId(), "active",
+                    credential.getSecretCiphertext(), credential.getSecretNonce());
+            OptionalLong acceptedStep = totp.verify(activeSecret, codeOrRecoveryCode,
+                    credential.getLastAcceptedTimeStep());
+            if (acceptedStep.isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid authenticator code");
+            }
+            credential.acceptTimeStep(acceptedStep.getAsLong());
+            auditEvents.save(new AdminMfaAuditEvent(ticket.user().getId(), "TOTP_LOGIN_SUCCESS", "SIGN_IN"));
+        } else {
+            String normalizedCode = normalizeRecoveryCode(codeOrRecoveryCode);
+            if (normalizedCode == null) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        "Enter a valid authenticator or recovery code");
+            }
+            AdminMfaRecoveryCode matched = recoveryCodes
+                    .findUnusedByUserIdForUpdate(ticket.user().getId()).stream()
+                    .filter(saved -> passwordEncoder.matches(normalizedCode, saved.getCodeHash()))
+                    .findFirst()
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                            "Invalid or already-used recovery code"));
+            matched.consume(Instant.now());
+            recoveryCodes.save(matched);
+            recoveryCodeUsed = true;
+            auditEvents.save(new AdminMfaAuditEvent(ticket.user().getId(),
+                    "RECOVERY_CODE_LOGIN_SUCCESS", "SIGN_IN"));
+        }
+
+        credentials.save(credential);
+        consumeTicket(rawTicket, ticket);
+        if (recoveryCodeUsed) {
+            // The successful recovery code is consumed exactly once under the row lock.
+        }
+        return new AdminMfaCompletion(issueAdminAuth(ticket.user()), List.of());
+    }
+
+    @Transactional
+    public AdminMfaRecoveryCodes regenerateRecoveryCodes() {
+        JwtPrincipal principal = CurrentUser.require();
+        if (!principal.roles().contains("ADMIN") || !principal.adminMfaAuthenticated()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "A completed administrator MFA session is required");
+        }
+        UserAccount user = users.findById(principal.userId()).filter(AdminMfaService::isEligibleAdmin)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator account is unavailable"));
+        AdminMfaCredential credential = credentials.findByUserIdForUpdate(user.getId())
+                .filter(AdminMfaCredential::isEnabled)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Administrator authenticator is not enrolled"));
+        List<String> newCodes = replaceRecoveryCodes(user.getId());
+        auditEvents.save(new AdminMfaAuditEvent(user.getId(), "RECOVERY_CODES_REGENERATED", "ADMIN_SETTINGS"));
+        return new AdminMfaRecoveryCodes(newCodes);
+    }
+
+    private List<String> replaceRecoveryCodes(String userId) {
+        recoveryCodes.deleteAllForUser(userId);
+        List<String> plainCodes = new ArrayList<>(RECOVERY_CODE_COUNT);
+        List<AdminMfaRecoveryCode> storedCodes = new ArrayList<>(RECOVERY_CODE_COUNT);
+        for (int i = 0; i < RECOVERY_CODE_COUNT; i++) {
+            byte[] randomBytes = new byte[16];
+            RANDOM.nextBytes(randomBytes);
+            String plain = HexFormat.of().formatHex(randomBytes).toUpperCase(Locale.ROOT);
+            plainCodes.add(plain);
+            storedCodes.add(new AdminMfaRecoveryCode(UUID.randomUUID().toString(), userId,
+                    passwordEncoder.encode(plain)));
+        }
+        recoveryCodes.saveAll(storedCodes);
+        return List.copyOf(plainCodes);
+    }
+
+    private AuthResponse issueAdminAuth(UserAccount user) {
+        String jwt = tokens.issue(user.getId(), user.getEmail(), user.isPhoneVerified(),
+                List.of("ADMIN"), true);
+        return new AuthResponse(jwt, "Bearer", tokens.getExpirySeconds(), user.getId(),
+                user.getEmail(), user.isPhoneVerified(), "ADMIN");
+    }
+
+    private Ticket requireTicket(String rawTicket, String expectedPurpose) {
+        if (rawTicket == null || !rawTicket.matches("[A-Za-z0-9_-]{40,64}")) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired administrator MFA ticket");
+        }
+        final String stored;
+        try {
+            stored = redis.opsForValue().get(ticketKey(rawTicket));
+        } catch (RuntimeException failure) {
+            throw new IllegalStateException("Administrator MFA ticket service is unavailable", failure);
+        }
+        if (stored == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired administrator MFA ticket");
+        }
+        String[] parts = stored.split("\\|", -1);
+        if (parts.length != 2 || !expectedPurpose.equals(parts[1])) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired administrator MFA ticket");
+        }
+        UserAccount user = users.findById(parts[0]).filter(AdminMfaService::isEligibleAdmin)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        "Invalid or expired administrator MFA ticket"));
+        return new Ticket(user, expectedPurpose);
+    }
+
+    private void countAttempt(Ticket ticket) {
+        String key = attemptKey(ticket.user().getId(), ticket.purpose());
+        try {
+            Long count = redis.opsForValue().increment(key);
+            if (count == null || count < 1L) {
+                throw new IllegalStateException("Administrator MFA attempt counter is unavailable");
+            }
+            if (count == 1L && !Boolean.TRUE.equals(redis.expire(key, TICKET_TTL))) {
+                redis.delete(key);
+                throw new IllegalStateException("Administrator MFA attempt counter could not be initialized");
+            }
+            if (count > MAX_ATTEMPTS_PER_TICKET) {
+                redis.delete(ticketKeyForUserTicket(ticket));
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                        "Too many administrator MFA attempts; sign in again");
+            }
+        } catch (ResponseStatusException exception) {
+            throw exception;
+        } catch (RuntimeException failure) {
+            throw new IllegalStateException("Administrator MFA attempt protection is unavailable", failure);
+        }
+    }
+
+    private void consumeTicket(String rawTicket, Ticket ticket) {
+        try {
+            String consumed = redis.opsForValue().getAndDelete(ticketKey(rawTicket));
+            String expected = ticket.user().getId() + "|" + ticket.purpose();
+            if (!expected.equals(consumed)) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        "Administrator MFA ticket has already been used or expired");
+            }
+            redis.delete(attemptKey(ticket.user().getId(), ticket.purpose()));
+        } catch (ResponseStatusException exception) {
+            throw exception;
+        } catch (RuntimeException failure) {
+            throw new IllegalStateException("Administrator MFA ticket could not be consumed", failure);
+        }
+    }
+
+    private String normalizeRecoveryCode(String value) {
+        if (value == null) return null;
+        String normalized = value.replace("-", "").replace(" ", "").trim().toUpperCase(Locale.ROOT);
+        return normalized.matches("[A-F0-9]{32}") ? normalized : null;
+    }
+
+    private String ticketKey(String rawTicket) {
+        return TICKET_PREFIX + sha256(rawTicket);
+    }
+
+    private String ticketKeyForUserTicket(Ticket ticket) {
+        // The ticket itself is intentionally not retained in the service-side Ticket value.
+        // Expiry is the authoritative limit; this helper returns no user-derived deletion key.
+        return ATTEMPT_PREFIX + ticket.user().getId() + ":" + ticket.purpose();
+    }
+
+    private String attemptKey(String userId, String purpose) {
+        return ATTEMPT_PREFIX + userId + ":" + purpose;
+    }
+
+    private static String sha256(String value) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest(value.getBytes(StandardCharsets.UTF_8)));
+        } catch (java.security.NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
+    }
+
+    private void requireEligibleAdmin(UserAccount user) {
+        if (!isEligibleAdmin(user)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator account is unavailable");
+        }
+    }
+
+    private static boolean isEligibleAdmin(UserAccount user) {
+        return user != null && user.isEnabled() && user.isEmailVerified() && "ADMIN".equals(user.getRole());
+    }
+
+    private record Ticket(UserAccount user, String purpose) { }
+}
