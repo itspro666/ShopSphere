@@ -29,6 +29,8 @@ export default function AdminMfaPage() {
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState('')
     const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null)
+    const [recoveryCodeWarning, setRecoveryCodeWarning] = useState(false)
+    const [recoveryCodesAcknowledged, setRecoveryCodesAcknowledged] = useState(false)
     const [copied, setCopied] = useState(false)
 
     useEffect(() => {
@@ -86,6 +88,8 @@ export default function AdminMfaPage() {
             setCode('')
             if (mode === 'ENROLLMENT') {
                 setRecoveryCodes(completion.recoveryCodes)
+            } else if (completion.recoveryCodeUsed) {
+                setRecoveryCodeWarning(true)
             } else {
                 navigate('/admin', { replace: true })
             }
@@ -104,6 +108,31 @@ export default function AdminMfaPage() {
         } catch {
             setError('Clipboard access is unavailable. Copy the codes manually and store them securely.')
         }
+    }
+
+    if (recoveryCodeWarning) {
+        return (
+            <AuthShell variant="login" eyebrow="ADMINISTRATOR SECURITY" title="A recovery code was used."
+                description="That code has been permanently consumed. After signing in, generate a fresh recovery-code set from the administrator security controls."
+                footer={<p>Recovery codes should be stored separately from your authenticator device.</p>}>
+                <div className="ss-security-note" role="status">
+                    <ShieldCheck size={20} />
+                    <span>Your sign-in is complete. The recovery code you entered cannot be used again.</span>
+                </div>
+                <label className="ss-check">
+                    <input
+                        type="checkbox"
+                        checked={recoveryCodesAcknowledged}
+                        onChange={event => setRecoveryCodesAcknowledged(event.target.checked)}
+                    />
+                    I have saved these recovery codes somewhere secure.
+                </label>
+                <button type="button" className="ss-primary-button" disabled={!recoveryCodesAcknowledged}
+                    onClick={() => navigate('/admin', { replace: true })}>
+                    Continue to administrator dashboard <ArrowRight size={18} />
+                </button>
+            </AuthShell>
+        )
     }
 
     if (recoveryCodes) {
