@@ -158,3 +158,8 @@ Authored the first end-to-end MFA source path for ADMIN identities:
 - Added `docs/operations/ADMIN_MFA_ROLLOUT.md` with key setup, migration, cross-service rollout, and later acceptance sequence.
 
 Source only. No tests, builds, migrations, Docker checks, provider calls, or runtime verification were performed. The new MFA path is not yet operationally activated. Remaining UI items include QR rendering only; the remaining backend lifecycle gaps include authenticator replacement, operator-assisted dual-control recovery, and versioned encryption-key rotation support. Authenticator replacement, dual-control operator recovery, and versioned key rotation support remain open. The source still needs local compile/review, automated security/concurrency coverage, V8 migration review/application, and coordinated rollout to every service using the shared JWT module. Phase 1 remains IN PROGRESS.
+
+## WhatsApp challenge response cache protection follow-up (2026-11-29)
+- Source review found that the authenticated WhatsApp request endpoint returned a short-lived `wa.me` URL containing the raw verification challenge without an explicit cache policy.
+- Updated the endpoint to return `Cache-Control: no-store`, matching the existing no-store policy on WhatsApp status/JWT refresh and other authentication/MFA responses. Updated the WhatsApp operations guide to document the policy.
+- Source-only commits: `6ac12516055e6d1478e5ae6670e3abdab947fda6` (controller) and `49dafab37b81199a90064d99b8083d17d8902c81` (operations guide). No tests, builds, migrations, provider callbacks, or runtime checks were run.
