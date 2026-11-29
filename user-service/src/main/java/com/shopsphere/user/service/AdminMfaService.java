@@ -169,7 +169,6 @@ public class AdminMfaService {
                     "Administrator authenticator is not enrolled");
         }
 
-        boolean recoveryCodeUsed = false;
         if (codeOrRecoveryCode != null && codeOrRecoveryCode.matches("[0-9]{6}")) {
             String activeSecret = cryptography.decrypt(ticket.user().getId(), "active",
                     credential.getSecretCiphertext(), credential.getSecretNonce());
@@ -194,16 +193,12 @@ public class AdminMfaService {
                             "Invalid or already-used recovery code"));
             matched.consume(Instant.now());
             recoveryCodes.save(matched);
-            recoveryCodeUsed = true;
             auditEvents.save(new AdminMfaAuditEvent(ticket.user().getId(),
                     "RECOVERY_CODE_LOGIN_SUCCESS", "SIGN_IN"));
         }
 
         credentials.save(credential);
         consumeTicket(rawTicket, ticket);
-        if (recoveryCodeUsed) {
-            // The successful recovery code is consumed exactly once under the row lock.
-        }
         return new AdminMfaCompletion(issueAdminAuth(ticket.user()), List.of());
     }
 
@@ -280,6 +275,7 @@ public class AdminMfaService {
             }
             if (count == 1L && !Boolean.TRUE.equals(redis.expire(key, TICKET_TTL))) {
                 redis.delete(key);
+                redis.delete(ticketKey(rawTicket));
                 throw new IllegalStateException("Administrator MFA attempt counter could not be initialized");
             }
             if (count > MAX_ATTEMPTS_PER_TICKET) {
