@@ -297,9 +297,24 @@ public class AdminMfaService {
         if (parts.length != 2 || !expectedPurpose.equals(parts[1])) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired administrator MFA ticket");
         }
+        // Serialize ticket validation with all other MFA operations for this account.
+        // The first read discovers the account ID; the locked re-read below is authoritative.
+        // A concurrent request may have read the ticket before waiting on this row lock, so
+        // checking Redis again after acquiring the lock prevents that stale read from reusing
+        // a ticket consumed by the operation that held the lock first.
         UserAccount user = users.findByIdForUpdate(parts[0]).filter(AdminMfaService::isEligibleAdmin)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "Invalid or expired administrator MFA ticket"));
+        final String currentStored;
+        try {
+            currentStored = redis.opsForValue().get(ticketKey(rawTicket));
+        } catch (RuntimeException failure) {
+            throw new IllegalStateException("Administrator MFA ticket service is unavailable", failure);
+        }
+        if (!stored.equals(currentStored)) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Invalid or expired administrator MFA ticket");
+        }
         return new Ticket(user, expectedPurpose);
     }
 
