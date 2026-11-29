@@ -613,3 +613,9 @@ These apply to every phase:
 - **Not verified or activated:** V8 has not been applied; no tests/builds/runtime checks, provider callbacks, Docker checks, or manual workflow runs were performed. The common module must be rebuilt/redeployed to every service together. Cross-service auth, password/OAuth, enrollment, TOTP replay, recovery-code, ticket-expiry/concurrency, outage, and customer-regression checks remain pending.
 - Authenticator replacement, operator-assisted dual-control recovery, QR rendering, and versioned encryption-key rotation support remain follow-up work. Do not rotate the configured key until versioned rotation support exists.
 - Phase 1 remains IN PROGRESS and PR #2 remains draft. See `docs/security/ADMIN_MFA_DESIGN.md` and `docs/operations/ADMIN_MFA_ROLLOUT.md`.
+
+
+### Kafka consumer aggregate and envelope validation follow-up (2026-11-29)
+- Order Service no longer commits a processed-event claim when the referenced order aggregate is missing. The handler throws so the claim rolls back with the transaction and the configured Kafka retry/dead-letter path can preserve the event for investigation.
+- Order Service and Payment Service now validate event ID, aggregate ID, event type, and object payload before claiming the event.
+- Source-only changes; Kafka retry/DLT behavior, transaction rollback, and event ordering have not been verified. Keep Phase 1 IN PROGRESS.
