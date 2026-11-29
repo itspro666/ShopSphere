@@ -20,6 +20,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.nio.charset.StandardCharsets;
@@ -80,9 +81,22 @@ public class AdminMfaService {
         return credentials.findById(userId).map(AdminMfaCredential::isEnabled).orElse(false);
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public String issueLoginTicket(UserAccount user, boolean enrollmentRequired) {
         requireEligibleAdmin(user);
         String purpose = enrollmentRequired ? "ENROLL" : "CHALLENGE";
+        if (enrollmentRequired) {
+            AdminMfaCredential credential = credentials.findByUserIdForUpdate(user.getId())
+                    .orElseGet(() -> new AdminMfaCredential(user.getId()));
+            if (!credential.isLegacySessionsRevoked()) {
+                // Invalidate every pre-MFA admin JWT once, before restricted enrollment begins.
+                tokens.revokeAllSessions(user.getId());
+                credential.markLegacySessionsRevoked();
+                credentials.save(credential);
+                auditEvents.save(new AdminMfaAuditEvent(user.getId(),
+                        "LEGACY_ADMIN_SESSIONS_REVOKED", "MFA_ROLLOUT"));
+            }
+        }
         byte[] randomBytes = new byte[32];
         RANDOM.nextBytes(randomBytes);
         String ticket = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
