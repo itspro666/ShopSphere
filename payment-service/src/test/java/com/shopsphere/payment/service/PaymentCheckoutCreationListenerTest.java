@@ -9,6 +9,9 @@ import com.shopsphere.payment.repo.PaymentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
+import java.time.Duration;
 
 import java.time.Instant;
 
@@ -23,6 +26,7 @@ class PaymentCheckoutCreationListenerTest {
     private ProcessedEventRepository processed;
     private OutboxService outbox;
     private PlatformTransactionManager transactionManager;
+    private StringRedisTemplate redis;
     private PaymentCheckoutCreationListener listener;
 
     @BeforeEach
@@ -33,8 +37,9 @@ class PaymentCheckoutCreationListenerTest {
         processed = mock(ProcessedEventRepository.class);
         outbox = mock(OutboxService.class);
         transactionManager = mock(PlatformTransactionManager.class);
+        redis = mock(StringRedisTemplate.class);
         listener = new PaymentCheckoutCreationListener(
-                mapper, provider, payments, processed, outbox, transactionManager);
+                mapper, provider, payments, processed, outbox, transactionManager, redis);
     }
 
     @Test
@@ -65,6 +70,27 @@ class PaymentCheckoutCreationListenerTest {
     void rejectsNullCheckoutEnvelopeWithoutCallingDependencies() {
         assertThrows(IllegalArgumentException.class,
                 () -> listener.createCheckout("null"));
+
+        verifyNoInteractions(provider, payments, processed, outbox);
+    }
+
+
+    @Test
+    void competingCheckoutDeliveryRetriesWithoutCallingProviderOrClaimingEvent() throws Exception {
+        @SuppressWarnings("unchecked")
+        ValueOperations<String, String> values = mock(ValueOperations.class);
+        org.mockito.Mockito.when(redis.opsForValue()).thenReturn(values);
+        org.mockito.Mockito.when(values.setIfAbsent(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(Duration.class))).thenReturn(false);
+
+        ObjectNode payload = mapper.createObjectNode().put("orderId", "order-123");
+        EventEnvelope event = new EventEnvelope(
+                "event-123", "PaymentCheckoutRequested", "order-123", Instant.now(), payload);
+
+        assertThrows(IllegalStateException.class,
+                () -> listener.createCheckout(mapper.writeValueAsString(event)));
 
         verifyNoInteractions(provider, payments, processed, outbox);
     }
