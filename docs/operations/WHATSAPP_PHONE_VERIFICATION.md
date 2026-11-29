@@ -35,6 +35,22 @@ Configure the Meta app's WhatsApp webhook callback URL as:
 
 Subscribe the app to the `messages` webhook field. The public callback must reach the API gateway and be routed to User Service. The Meta app must be connected to the intended WhatsApp Business Account and phone number.
 
+## Deferred setup — do this only after the other ShopSphere checks
+
+**Do not configure or activate the Meta integration yet.** The source code and configuration placeholders are prepared, but WhatsApp setup is intentionally deferred until the rest of ShopSphere has been tested and accepted.
+
+When we are ready to enable WhatsApp, follow this checklist:
+
+1. Create or select the Meta developer app and WhatsApp Business Account that will own the ShopSphere business number.
+2. Complete Meta's required business/account setup and add or select the WhatsApp Business phone number.
+3. Record the Cloud API `phone_number_id` and the business phone number. Do not put access tokens, app secrets, or verification tokens in source files.
+4. Set `WHATSAPP_BUSINESS_PHONE`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN`, and `WHATSAPP_APP_SECRET` in the local untracked `.env` for local verification, or in the deployment platform's secret manager for deployment. Keep real values out of GitHub commits, frontend variables, screenshots, and logs.
+5. Make the API callback publicly reachable over HTTPS, then enter `https://<your-public-api-domain>/api/webhooks/whatsapp` and the same webhook verify token in Meta.
+6. Subscribe the Meta app to the `messages` webhook field and confirm Meta's webhook subscription handshake.
+7. Only then enable the WhatsApp option for users and run the dedicated end-to-end checks: valid sender/challenge, wrong sender, invalid signature, expired challenge, replayed challenge, duplicate phone, cooldown, and status/JWT refresh.
+
+Until this deferred setup and verification are complete, treat WhatsApp phone verification as **not live**. Keep the existing SMS verification fallback available. Do not mark this workstream complete merely because the code is present.
+
 ## Operational and security notes
 
 - This proves that the user controls the WhatsApp account receiving messages from the entered number. It is not independent proof of legal SIM ownership or the identity of the SIM subscriber.
