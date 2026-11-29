@@ -648,3 +648,8 @@ These apply to every phase:
 ### Checkout idempotency replay consistency (2026-11-29)
 - When a checkout retry arrives after the original cart has been cleared, the existing order is now replayed only if payment method, delivery selection, and supplied address fields match the persisted order snapshot. Changed options return the established idempotency conflict response.
 - Regression-test source added for matching and mismatching replay options; not executed. No tests, builds, database checks, or workflows were run. Phase 1 remains IN PROGRESS.
+
+
+### Payment order-event aggregate binding (2026-11-29)
+- Payment Service now rejects PaymentRequested, RefundRequested, OrderConfirmed, and OrderCancelled events unless payload `orderId` exactly matches the event aggregate ID, before claiming the event. Refund and notification routing uses the validated aggregate ID.
+- Added regression-test source for mismatched and valid refund routing; not executed. No tests, builds, provider calls, database checks, or workflows were run. Phase 1 remains IN PROGRESS.
