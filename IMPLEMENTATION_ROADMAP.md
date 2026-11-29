@@ -623,3 +623,7 @@ These apply to every phase:
 ### Inventory reservation finalization consistency (2026-11-29)
 - Product Service now rejects OrderConfirmed events when the reservation is missing or already released, instead of silently committing the processed-event claim. A missing reservation remains an allowed no-op for OrderCancelled because an InventoryRejected order has no reservation to release.
 - Terminal reservation-state contradictions fail visibly for operator investigation. Regression-test source was added but not executed. Kafka/DLT and database rollback behavior remain unverified; Phase 1 remains IN PROGRESS.
+
+### Shared outbox per-aggregate ordering follow-up (2026-11-29)
+- Outbox relay eligibility now prevents a later unpublished event from being claimed while an earlier event for the same topic and aggregate key remains unpublished. This closes a multi-instance SKIP LOCKED ordering gap; dead-lettered predecessors block later aggregate events until operator resolution/replay.
+- The relay remains at-least-once. SQL execution, multi-instance concurrency, and dead-letter replay ordering are unverified and remain local acceptance checks. Phase 1 remains IN PROGRESS.
