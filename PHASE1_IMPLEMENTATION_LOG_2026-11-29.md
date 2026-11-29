@@ -209,3 +209,5 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added explicit event envelope validation in Order Service and Payment Service for event ID, aggregate ID, type, and object payload before claiming. Invalid envelopes now fail rather than being marked processed.
 - This is source-only hardening. No tests, builds, Kafka broker checks, database checks, or workflow runs were performed. Retry/DLT behavior and aggregate-ordering assumptions remain pending local verification; Phase 1 remains IN PROGRESS.
 - Source commits: `f9595cca890020a3a6babdfe6fa257d74f2252d9` (Order Service) and `9de682cd85fe52a8c8822b5c459bf290a431f374` (Payment Service).
+
+- Added unexecuted Order Service regression-test source for missing aggregate failure and malformed-envelope rejection, alongside the existing duplicate-claim test. Test source commit: `5185bb10f4c214cea3fcf16a42c875cba522abf0`. No tests were run.
