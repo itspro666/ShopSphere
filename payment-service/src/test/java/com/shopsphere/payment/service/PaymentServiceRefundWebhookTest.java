@@ -115,7 +115,7 @@ class PaymentServiceRefundWebhookTest {
 
         PaymentService service = new PaymentService(payments, provider, mock(OutboxService.class),
                 new ObjectMapper(), processedEvents, refundAudit, refundExecution,
-                paymentReconciliation, mock(PlatformTransactionManager.class), "razorpay", false);
+                paymentReconciliation, mock(PlatformTransactionManager.class), "razorpay", false, "development");
 
         return new Fixture(payment, service, processedEvents, payments);
     }
