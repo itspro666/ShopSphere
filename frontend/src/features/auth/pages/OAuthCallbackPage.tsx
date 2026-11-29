@@ -21,6 +21,8 @@ export default function OAuthCallbackPage() {
 
         if (!code) return
 
+        // The one-time exchange is public; remove any stale bearer token before calling it.
+        logout()
         authService.exchangeOAuthCode({ code })
             .then(result => {
                 if (result.status === 'AUTHENTICATED' && result.auth) {
@@ -30,8 +32,6 @@ export default function OAuthCallbackPage() {
                 }
                 if (result.mfaTicket && (result.status === 'ADMIN_MFA_REQUIRED'
                     || result.status === 'ADMIN_MFA_ENROLLMENT_REQUIRED')) {
-                    // OAuth admin challenge is ticket-authenticated, not bearer-session-authenticated.
-                    logout()
                     navigate('/admin-mfa', {
                         replace: true,
                         state: {
