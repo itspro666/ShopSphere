@@ -33,6 +33,9 @@ public class AdminMfaCredential {
     @Column(nullable = false)
     private boolean enabled;
 
+    @Column(name = "legacy_sessions_revoked", nullable = false)
+    private boolean legacySessionsRevoked;
+
     @Column(name = "last_accepted_time_step", nullable = false)
     private long lastAcceptedTimeStep = -1L;
 
@@ -86,5 +89,10 @@ public class AdminMfaCredential {
     public String getPendingSecretNonce() { return pendingSecretNonce; }
     public Instant getPendingExpiresAt() { return pendingExpiresAt; }
     public boolean isEnabled() { return enabled; }
+    public boolean isLegacySessionsRevoked() { return legacySessionsRevoked; }
+    public void markLegacySessionsRevoked() {
+        this.legacySessionsRevoked = true;
+        this.updatedAt = Instant.now();
+    }
     public long getLastAcceptedTimeStep() { return lastAcceptedTimeStep; }
 }
