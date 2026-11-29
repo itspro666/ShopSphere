@@ -11,6 +11,7 @@ import javax.crypto.SecretKey;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
+import java.util.Set;
 
 @Component
 public class JwtTokenService {
@@ -35,17 +36,34 @@ public class JwtTokenService {
         this.redis = redis;
     }
 
+    /**
+     * Issues a token without administrator MFA assurance. This is the only
+     * default path and is appropriate for customer sessions.
+     */
     public String issue(String userId, String email, boolean phoneVerified, List<String> roles) {
+        return issue(userId, email, phoneVerified, roles, false);
+    }
+
+    /**
+     * The MFA assertion is intentionally explicit. Callers must only pass true
+     * after a successful TOTP or one-time recovery-code verification.
+     */
+    public String issue(String userId, String email, boolean phoneVerified,
+                        List<String> roles, boolean adminMfaAuthenticated) {
         if (userId == null || userId.isBlank()) throw new IllegalArgumentException("JWT user ID is required");
         if (email == null || email.isBlank()) throw new IllegalArgumentException("JWT subject is required");
         if (roles == null || roles.isEmpty() || roles.stream().anyMatch(role -> role == null || role.isBlank())) {
             throw new IllegalArgumentException("At least one valid JWT role is required");
+        }
+        if (adminMfaAuthenticated && !roles.contains("ADMIN")) {
+            throw new IllegalArgumentException("MFA administrator assurance requires the ADMIN role");
         }
 
         Instant now = Instant.now();
         long tokenVersion = currentTokenVersion(userId);
         return Jwts.builder().issuer(issuer).subject(email).claim("uid", userId)
                 .claim("phoneVerified", phoneVerified).claim("roles", List.copyOf(roles))
+                .claim("adminMfa", adminMfaAuthenticated)
                 .claim("ver", tokenVersion)
                 .issuedAt(Date.from(now)).expiration(Date.from(now.plusSeconds(expirySeconds)))
                 .signWith(key).compact();
@@ -78,6 +96,7 @@ public class JwtTokenService {
         String email = claims.getSubject();
         Object versionClaim = claims.get("ver");
         Object phoneVerifiedClaim = claims.get("phoneVerified");
+        Object adminMfaClaim = claims.get("adminMfa");
         Object roleClaim = claims.get("roles");
 
         if (userId == null || userId.isBlank() || email == null || email.isBlank()) {
@@ -89,6 +108,10 @@ public class JwtTokenService {
         if (!(phoneVerifiedClaim instanceof Boolean phoneVerified)) {
             throw new IllegalArgumentException("Access token has an invalid phone-verification claim");
         }
+        // Missing claims in pre-MFA tokens are deliberately interpreted as false.
+        if (adminMfaClaim != null && !(adminMfaClaim instanceof Boolean)) {
+            throw new IllegalArgumentException("Access token has an invalid administrator MFA claim");
+        }
         if (!(roleClaim instanceof List<?> roleList) || roleList.isEmpty()
                 || roleList.stream().anyMatch(role -> !(role instanceof String value) || value.isBlank())) {
             throw new IllegalArgumentException("Access token has invalid role claims");
@@ -99,9 +122,13 @@ public class JwtTokenService {
             throw new IllegalArgumentException("Access token has been revoked");
         }
 
-        java.util.Set<String> roles = new java.util.HashSet<>();
+        Set<String> roles = new java.util.HashSet<>();
         for (Object role : roleList) roles.add((String) role);
-        return new JwtPrincipal(userId, email, phoneVerified, roles);
+        boolean adminMfaAuthenticated = Boolean.TRUE.equals(adminMfaClaim);
+        if (adminMfaAuthenticated && !roles.contains("ADMIN")) {
+            throw new IllegalArgumentException("Access token has inconsistent administrator MFA assurance");
+        }
+        return new JwtPrincipal(userId, email, phoneVerified, roles, adminMfaAuthenticated);
     }
 
     private long currentTokenVersion(String userId) {
