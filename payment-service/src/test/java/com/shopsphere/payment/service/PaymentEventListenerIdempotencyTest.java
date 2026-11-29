@@ -112,4 +112,60 @@ class PaymentEventListenerIdempotencyTest {
         verify(refunds, never()).savePayment(any(PaymentRecord.class));
         verifyNoInteractions(outbox, provider, notifications);
     }
+
+    @Test
+    void refundRequestWithMismatchedAggregateIsRejectedBeforeEventClaimOrRefund() {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        RefundExecutionService refunds = mock(RefundExecutionService.class);
+        OutboxService outbox = mock(OutboxService.class);
+        PaymentProvider provider = mock(PaymentProvider.class);
+        NotificationOutboxService notifications = mock(NotificationOutboxService.class);
+
+        PaymentEventListener listener = new PaymentEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, refunds, outbox, provider, notifications);
+
+        assertThrows(IllegalArgumentException.class, () -> listener.onOrderEvent("""
+                {
+                  "eventId": "44444444-4444-4444-8444-444444444444",
+                  "type": "RefundRequested",
+                  "aggregateId": "order-real",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": {
+                    "orderId": "order-other",
+                    "reason": "Late payment after cancellation"
+                  }
+                }
+                """));
+
+        verifyNoInteractions(processed, refunds, outbox, provider, notifications);
+    }
+
+    @Test
+    void refundRequestUsesOnlyTheValidatedAggregateOrderId() throws Exception {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        RefundExecutionService refunds = mock(RefundExecutionService.class);
+        OutboxService outbox = mock(OutboxService.class);
+        PaymentProvider provider = mock(PaymentProvider.class);
+        NotificationOutboxService notifications = mock(NotificationOutboxService.class);
+        when(processed.claim("55555555-5555-4555-8555-555555555555")).thenReturn(1);
+
+        PaymentEventListener listener = new PaymentEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, refunds, outbox, provider, notifications);
+
+        listener.onOrderEvent("""
+                {
+                  "eventId": "55555555-5555-4555-8555-555555555555",
+                  "type": "RefundRequested",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": {
+                    "orderId": "order-1",
+                    "reason": "Late payment after cancellation"
+                  }
+                }
+                """);
+
+        verify(refunds).executeLatePaymentRefund("order-1");
+    }
+
 }
