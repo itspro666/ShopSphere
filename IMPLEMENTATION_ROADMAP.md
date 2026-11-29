@@ -159,6 +159,11 @@ This baseline was derived from the initial repository review. Agents must re-che
 - Added tests for provider reconciliation transitions, stale-state protection, unknown provider status, and explicit retry guard conditions. Tests have **not** been run.
 - Implementation branch: `feature/phase-1-security-payment-reliability`. Record the resulting PR/commit and actual verification results here after review.
 
+
+### OAuth callback identity normalization (2026-11-29)
+- The OAuth success handler now rejects absent, blank, or non-String email attributes and normalizes valid email identifiers with `Locale.ROOT`, avoiding host-default-locale-dependent account lookup.
+- Source-only commit: `717dd06170ed9fe6a3f7fe09d8f1e4f3029d222d`. No test/build/provider verification was run; all OAuth callback acceptance checks remain pending.
+
 ---
 
 ## Phase 2 — Complete Customer Checkout and Purchase Experience
