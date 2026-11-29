@@ -7,6 +7,7 @@ CREATE TABLE admin_mfa_credentials (
     pending_expires_at TIMESTAMP(6) NULL,
     enabled BOOLEAN NOT NULL DEFAULT FALSE,
     last_accepted_time_step BIGINT NOT NULL DEFAULT -1,
+    row_version BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6)
         ON UPDATE CURRENT_TIMESTAMP(6),
