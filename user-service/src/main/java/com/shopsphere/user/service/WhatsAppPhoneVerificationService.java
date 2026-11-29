@@ -74,6 +74,12 @@ public class WhatsAppPhoneVerificationService {
                     "Please wait 60 seconds before starting another WhatsApp verification");
         }
 
+        // Keep the challenge table bounded without running a separate cleanup worker.
+        jdbcTemplate.update("""
+                DELETE FROM whatsapp_phone_verification_challenges
+                WHERE expires_at < CURRENT_TIMESTAMP(6) - INTERVAL 1 DAY
+                """);
+
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
         String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
