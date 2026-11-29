@@ -561,3 +561,9 @@ These apply to every phase:
 - Fixed a source-level inventory correctness gap: duplicate product IDs within one order are now aggregated before stock validation and reservation, with checked integer addition and deterministic locking of each distinct product once.
 - Empty/malformed item arrays, blank product IDs, and non-positive quantities now emit `InventoryRejected` rather than creating an empty reservation.
 - Commit: `3c507f775bb49389b6a5f4e86c749348a7b9e6e8`. No tests/builds or runtime checks were run; Phase 1 remains IN PROGRESS.
+
+
+### Razorpay verification transaction-boundary hardening (2026-11-29)
+- Customer verification now performs provider network I/O outside a database transaction and payment row lock, then uses a short locked finalization transaction with owner, payment identity, provider order, amount, currency, and state rechecks.
+- A concurrent webhook that already captured the same provider payment is handled idempotently; conflicting capture/state changes fail closed. Provider response null checks and exact minor-unit conversion were added.
+- Commit: `56bc6566e19856a4289695b0b005fced9f9e7e65`. No tests/builds/provider integration checks were run; concurrency coverage and local verification remain required. Phase 1 remains IN PROGRESS.
