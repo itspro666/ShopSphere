@@ -186,14 +186,16 @@ public class PaymentService {
         PaymentRecord payment = repo.findLockedByProviderOrderId(providerOrderId)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown provider order"));
 
+        long expectedAmount = payment.getAmount().movePointRight(2)
+                .setScale(0, RoundingMode.UNNECESSARY).longValueExact();
+        String expectedProviderStatus = "payment.captured".equals(event) ? "captured" : "failed";
+        if (entity.path("amount").asLong(-1) != expectedAmount
+                || !payment.getCurrency().equals(entity.path("currency").asText())
+                || !expectedProviderStatus.equalsIgnoreCase(entity.path("status").asText())) {
+            throw new IllegalArgumentException("Webhook payment amount, currency or status does not match the order");
+        }
+
         if ("payment.captured".equals(event)) {
-            long expectedAmount = payment.getAmount().movePointRight(2)
-                    .setScale(0, RoundingMode.HALF_UP).longValueExact();
-            if (entity.path("amount").asLong(-1) != expectedAmount
-                    || !payment.getCurrency().equals(entity.path("currency").asText())
-                    || !"captured".equalsIgnoreCase(entity.path("status").asText())) {
-                throw new IllegalArgumentException("Webhook payment amount, currency or status does not match the order");
-            }
             if ("CAPTURED".equals(payment.getStatus())) {
                 if (!providerPaymentId.equals(payment.getProviderPaymentId())) {
                     throw new IllegalArgumentException("Order was already captured with a different payment reference");
