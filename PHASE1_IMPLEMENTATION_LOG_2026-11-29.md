@@ -42,3 +42,10 @@ Files:
 - Replaced the non-atomic check/save with the existing MySQL `INSERT IGNORE` event-claim repository method. The claim is performed in the same transaction as payment/refund state changes; duplicate claims return zero and skip processing, while handler failures roll back the claim with the transaction.
 - Updated refund-webhook tests to stub and assert the atomic claim path, including a duplicate-delivery case that must skip payment lookup and state mutation.
 - This is a source-level correction only. Tests/builds were not run; MySQL concurrent-delivery integration verification remains pending.
+
+## Authorization review follow-up
+
+- Reviewed the order, cart, payment, product, and user API controllers alongside their service-layer identity and role checks.
+- Confirmed cart operations derive the Redis key from the authenticated principal; order reads, history, cancellation, and idempotency lookups are scoped to the authenticated user; payment verification and mock completion derive the user from the authenticated principal; payment and notification-outbox administration methods enforce `ROLE_ADMIN` at the service layer.
+- Closed one defense-in-depth gap in the legacy product-create path: `CatalogService.create` now independently requires `ROLE_ADMIN`, in addition to the controller-level restriction. Product admin catalog operations already had service-level role checks.
+- Source review only. Tests/builds and runtime verification remain intentionally deferred until the implementation pass is complete.
