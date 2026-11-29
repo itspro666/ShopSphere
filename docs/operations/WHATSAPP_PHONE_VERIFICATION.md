@@ -15,7 +15,7 @@ No OTP or confirmation message is sent by ShopSphere. The user initiates the con
 
 ## API
 
-- `POST /api/auth/phone/whatsapp/request` — authenticated; JSON body: `{"phone":"+919876543210"}`. Returns `verified`, `phone`, `whatsappUrl`, `expiresInSeconds`, and a user-facing message.
+- `POST /api/auth/phone/whatsapp/request` — authenticated; JSON body: `{"phone":"+919876543210"}`. Returns `verified`, `phone`, `whatsappUrl`, `expiresInSeconds`, and a user-facing message. The response is marked `Cache-Control: no-store` because the URL contains the short-lived verification challenge.
 - `GET /api/auth/phone/whatsapp/status` — authenticated; returns the current phone, verification state, and a refreshed ShopSphere JWT when verification is complete.
 - `GET /api/webhooks/whatsapp` — public Meta webhook subscription challenge.
 - `POST /api/webhooks/whatsapp` — public endpoint, but accepts events only with a valid Meta HMAC signature and the configured phone-number ID.
