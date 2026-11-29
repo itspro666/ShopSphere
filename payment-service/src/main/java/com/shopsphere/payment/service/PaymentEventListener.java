@@ -11,6 +11,7 @@ import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.Map;
 
 @Component
@@ -76,13 +77,33 @@ public class PaymentEventListener {
 
     private void create(EventEnvelope event) {
         String orderId = event.aggregateId();
-        if (refunds.paymentExists(orderId)) return;
         JsonNode payload = event.payload();
-        String method = payload.path("paymentMethod").asText();
-        PaymentRecord payment = new PaymentRecord(orderId, payload.path("userId").asText(),
-                payload.path("userEmail").asText(), method,
-                new java.math.BigDecimal(payload.path("amount").asText()),
-                payload.path("currency").asText("INR"));
+        String payloadOrderId = payload.path("orderId").asText("");
+        String userId = payload.path("userId").asText("");
+        String userEmail = payload.path("userEmail").asText("");
+        String method = payload.path("paymentMethod").asText("");
+        String currency = payload.path("currency").asText("");
+        String amountText = payload.path("amount").asText("");
+
+        if (!orderId.equals(payloadOrderId) || userId.isBlank() || userId.length() > 36
+                || userEmail.isBlank() || userEmail.length() > 190
+                || !("COD".equals(method) || "RAZORPAY".equals(method))
+                || !"INR".equals(currency)) {
+            throw new IllegalArgumentException("PaymentRequested event contains invalid order, customer, method, or currency details");
+        }
+
+        BigDecimal amount;
+        try {
+            amount = new BigDecimal(amountText);
+        } catch (NumberFormatException exception) {
+            throw new IllegalArgumentException("PaymentRequested event contains an invalid amount", exception);
+        }
+        if (amount.signum() <= 0 || amount.precision() > 12 || amount.scale() > 2) {
+            throw new IllegalArgumentException("PaymentRequested amount is outside the supported range");
+        }
+
+        if (refunds.paymentExists(orderId)) return;
+        PaymentRecord payment = new PaymentRecord(orderId, userId, userEmail, method, amount, currency);
         refunds.savePayment(payment);
 
         if ("COD".equals(method)) {
@@ -97,5 +118,4 @@ public class PaymentEventListener {
         outbox.publishLater(KafkaTopics.PAYMENT_EVENTS, "PaymentCheckoutRequested", orderId,
                 Map.of("orderId", orderId));
     }
-
 }
