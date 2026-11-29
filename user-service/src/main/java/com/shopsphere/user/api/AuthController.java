@@ -38,7 +38,7 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request) {
+    public LoginResult login(@Valid @RequestBody LoginRequest request) {
         return service.login(request);
     }
 
@@ -87,7 +87,7 @@ public class AuthController {
     }
 
     @PostMapping("/oauth/exchange")
-    public AuthResponse exchange(@Valid @RequestBody OAuthExchangeRequest request) {
+    public LoginResult exchange(@Valid @RequestBody OAuthExchangeRequest request) {
         return oauthExchange.exchange(request.code());
     }
 
