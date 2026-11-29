@@ -143,3 +143,18 @@ Files:
 - Added `docs/security/ADMIN_MFA_DESIGN.md` as the security contract before implementation. It requires that ADMIN authority is granted centrally only after TOTP/recovery completion, including for Google/Facebook OAuth identities; un-enrolled admins receive restricted enrollment access only.
 - The design specifies RFC 6238 TOTP with replay prevention, AES-256-GCM encryption under a dedicated secret-manager key, hashed single-use recovery codes, short-lived single-use challenge tickets, attempt throttling, audit events, and a controlled recovery process.
 - No source code or database migration was changed in this increment. Admin MFA is not active or implemented. Customer login remains unchanged. No tests/builds/migrations were run.
+
+
+## Administrator MFA source implementation (2026-11-29)
+
+Authored the first end-to-end MFA source path for ADMIN identities:
+
+- User Service V8 adds encrypted-credential state, pending enrollment, accepted TOTP step, legacy-session-revocation state, recovery-code hashes, and MFA audit storage. Migration V8 has not been applied.
+- Added AES-256-GCM secret protection with dedicated `ADMIN_MFA_ENCRYPTION_KEY`, Base64 32-byte key validation, fresh 12-byte nonce, and user/purpose AAD. Production User Service startup fails closed for a missing or malformed key.
+- Added RFC 6238 TOTP (HMAC-SHA1, 30 seconds, six digits, ±1 window), persisted time-step replay prevention, five-minute one-time Redis tickets, five failed attempts, and one-time BCrypt-hashed recovery codes.
+- Password and OAuth admin logins now return restricted enrollment/challenge tickets rather than administrator access tokens. The common JWT verifier/filter removes effective ADMIN privileges without an explicit `adminMfa=true` assertion; legacy tokens without the claim no longer authorize admin APIs.
+- First enrollment invalidates existing administrator token versions once, before issuing the enrollment ticket. Customer login continues to issue its existing customer access token.
+- Added frontend handling for password and OAuth challenge outcomes, manual authenticator setup, TOTP/recovery challenge, and one-time recovery-code display.
+- Added `docs/operations/ADMIN_MFA_ROLLOUT.md` with key setup, migration, cross-service rollout, and later acceptance sequence.
+
+Source only. No tests, builds, migrations, Docker checks, provider calls, or runtime verification were performed. The new MFA path is not yet operationally activated. Remaining UI items include QR rendering, save acknowledgement, recovery-code regeneration screen and recovery-use warning. Authenticator replacement, dual-control operator recovery, and versioned key rotation support remain open. The source still needs local compile/review, automated security/concurrency coverage, V8 migration review/application, and coordinated rollout to every service using the shared JWT module. Phase 1 remains IN PROGRESS.
