@@ -78,3 +78,11 @@ Files:
 - Follow-up source review of inventory expiry/payment races found the intended coordination remains in place: Product Service marks reservations `EXPIRY_PENDING` and asks Order Service to decide; Order Service serializes payment success versus expiry under the order row lock; Product Service only confirms/releases a reservation after the corresponding order event.
 - Refund retry/resume source review confirmed provider calls occur outside the payment DB transaction and are guarded by persisted attempt keys/receipts; explicit retry requires provider-confirmed FAILED, while uncertain resume reuses the existing key. This is source review only; no provider integration or concurrency tests were run.
 - The known Razorpay `PaymentService.verify` provider fetch still occurs while holding the payment row lock. It remains a focused optimization/reliability item, but no transaction rewrite was made without adding a dedicated snapshot/finalization boundary and race coverage.
+
+
+## Inventory quantity aggregation hardening (2026-11-29)
+- Follow-up review found that duplicate product IDs in a single `OrderPlaced` payload were validated independently against the same initial stock. The consumer could therefore approve each line even when their combined quantity exceeded available inventory, then fail during the later stock deductions.
+- Product Service now validates a non-empty array of inventory lines, rejects blank product IDs and non-positive quantities, aggregates quantities by product ID with overflow protection, and locks/checks each distinct product once in deterministic product-ID order. The aggregate quantity is the amount reserved and recorded in the reservation.
+- Invalid or empty item collections produce an `InventoryRejected` event instead of creating an empty reservation.
+- Source-only commit: `3c507f775bb49389b6a5f4e86c749348a7b9e6e8`.
+- No tests, builds, migrations, Docker checks, or runtime verification were run. Phase 1 remains IN PROGRESS.
