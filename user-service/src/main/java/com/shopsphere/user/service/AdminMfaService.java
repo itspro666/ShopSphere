@@ -123,6 +123,8 @@ public class AdminMfaService {
     @Transactional
     public AdminMfaEnrollmentStart startEnrollment(String rawTicket) {
         Ticket ticket = requireTicket(rawTicket, "ENROLL");
+        // A ticket issued before an account-level cooldown must not bypass that cooldown.
+        ensureAccountNotThrottled(ticket.user().getId());
         UserAccount user = ticket.user();
         AdminMfaCredential credential = credentials.findByUserIdForUpdate(user.getId())
                 .orElseGet(() -> new AdminMfaCredential(user.getId()));
