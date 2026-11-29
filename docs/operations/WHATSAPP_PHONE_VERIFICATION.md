@@ -1,0 +1,46 @@
+# ShopSphere WhatsApp Phone Verification
+
+## Design
+
+ShopSphere uses a customer-initiated WhatsApp message rather than sending an OTP template.
+
+1. An authenticated customer submits an international-format phone number (E.164, including the leading `+`) to `POST /api/auth/phone/whatsapp/request`.
+2. The User Service creates a cryptographically random, single-use challenge with a five-minute Redis TTL and returns a `wa.me` URL.
+3. The customer opens WhatsApp and sends the pre-filled `VERIFY <challenge>` message to the ShopSphere WhatsApp Business number.
+4. Meta delivers the incoming message to `POST /api/webhooks/whatsapp`.
+5. The webhook validates Meta's `X-Hub-Signature-256` HMAC using the app secret and checks the configured WhatsApp phone-number ID.
+6. ShopSphere atomically consumes the challenge, matches the WhatsApp sender to the exact phone number on the authenticated account, and marks that number verified.
+
+No OTP or confirmation message is sent by ShopSphere. The user initiates the conversation, so this flow avoids an outbound authentication-template charge. Meta/WhatsApp account setup, business eligibility, hosting, and any provider/hosting charges are separate. Do not describe the whole integration as unconditionally free.
+
+## API
+
+- `POST /api/auth/phone/whatsapp/request` — authenticated; JSON body: `{"phone":"+919876543210"}`. Returns `verified`, `phone`, `whatsappUrl`, `expiresInSeconds`, and a user-facing message.
+- `GET /api/auth/phone/whatsapp/status` — authenticated; returns the current phone and verification state. The frontend can poll this endpoint after the customer sends the message.
+- `GET /api/webhooks/whatsapp` — public Meta webhook subscription challenge.
+- `POST /api/webhooks/whatsapp` — public endpoint, but accepts events only with a valid Meta HMAC signature and the configured phone-number ID.
+
+The webhook does not trust a message's text alone. It requires a high-entropy, short-lived, single-use challenge and exact sender-number match. Challenges are consumed atomically in Redis. A per-account cooldown limits challenge creation. A unique database index prevents one phone number from belonging to multiple accounts.
+
+## Required environment variables
+
+- `WHATSAPP_BUSINESS_PHONE` — ShopSphere WhatsApp Business number in international digits, without `+` (example: `919876543210`); used only to create the `wa.me` link.
+- `WHATSAPP_PHONE_NUMBER_ID` — Meta Cloud API phone-number ID; webhook events for other numbers are ignored.
+- `WHATSAPP_WEBHOOK_VERIFY_TOKEN` — a long random secret entered in Meta's webhook configuration.
+- `WHATSAPP_APP_SECRET` — Meta app secret used to validate webhook HMAC signatures. Keep it secret; never put it in frontend code.
+
+Configure the Meta app's WhatsApp webhook callback URL as:
+
+`https://<your-public-api-domain>/api/webhooks/whatsapp`
+
+Subscribe the app to the `messages` webhook field. The public callback must reach the API gateway and be routed to User Service. The Meta app must be connected to the intended WhatsApp Business Account and phone number.
+
+## Operational and security notes
+
+- This proves that the user controls the WhatsApp account receiving messages from the entered number. It is not independent proof of legal SIM ownership or the identity of the SIM subscriber.
+- The customer must tap Send in WhatsApp; merely opening the chat does not verify anything.
+- The challenge expires after five minutes and cannot be reused. A 60-second per-account cooldown applies when starting a challenge.
+- The incoming webhook must be reachable over HTTPS. Configure Cloudflare/Tunnel and the gateway route before registering the callback in Meta.
+- A database migration adds a unique constraint on `users.phone`; review any pre-existing duplicate non-null phone values before applying migrations.
+- No Meta credentials are committed. Configure secrets through the deployment secret store or local `.env`.
+- The frontend still needs to call the request endpoint, open the returned URL, and poll the status endpoint. This backend/API source change does not claim the UI or real Meta callback has been tested.
