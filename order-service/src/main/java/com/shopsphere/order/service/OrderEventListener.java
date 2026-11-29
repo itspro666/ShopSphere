@@ -51,6 +51,7 @@ public class OrderEventListener {
         CustomerOrder order = orders.findLockedById(event.aggregateId())
                 .orElseThrow(() -> new IllegalStateException(
                         "Order aggregate not found for event " + event.eventId()));
+        validatePaymentMethodForEvent(event, order);
 
         switch (event.type()) {
             case "InventoryReserved" -> {
@@ -158,6 +159,19 @@ public class OrderEventListener {
             if (paymentId.isBlank() || paymentId.length() > 36) {
                 throw new IllegalArgumentException("PaymentSucceeded event requires a valid payment ID");
             }
+        }
+    }
+
+    private void validatePaymentMethodForEvent(EventEnvelope event, CustomerOrder order) {
+        if ("PaymentAuthorized".equals(event.type())
+                && !"COD".equals(order.getPaymentMethod())) {
+            throw new IllegalArgumentException("PaymentAuthorized is valid only for COD orders");
+        }
+        if (("PaymentInitiated".equals(event.type())
+                || "PaymentSucceeded".equals(event.type())
+                || "PaymentFailed".equals(event.type()))
+                && !"RAZORPAY".equals(order.getPaymentMethod())) {
+            throw new IllegalArgumentException("Online payment events are valid only for Razorpay orders");
         }
     }
 
