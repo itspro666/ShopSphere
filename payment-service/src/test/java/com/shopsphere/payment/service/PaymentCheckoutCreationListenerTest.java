@@ -14,10 +14,12 @@ import org.springframework.data.redis.core.ValueOperations;
 import java.time.Duration;
 
 import java.time.Instant;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 
 class PaymentCheckoutCreationListenerTest {
     private ObjectMapper mapper;
@@ -76,22 +78,29 @@ class PaymentCheckoutCreationListenerTest {
 
 
     @Test
-    void competingCheckoutDeliveryAcknowledgesWithoutCallingProviderOrClaimingEvent() throws Exception {
+    void waitsForAnExistingCheckoutLeaseBeforeContinuing() throws Exception {
         @SuppressWarnings("unchecked")
         ValueOperations<String, String> values = mock(ValueOperations.class);
         org.mockito.Mockito.when(redis.opsForValue()).thenReturn(values);
         org.mockito.Mockito.when(values.setIfAbsent(
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.any(Duration.class))).thenReturn(false);
+                org.mockito.ArgumentMatchers.any(Duration.class))).thenReturn(false, true);
+        org.mockito.Mockito.when(payments.findByOrderId("order-123")).thenReturn(Optional.empty());
 
         ObjectNode payload = mapper.createObjectNode().put("orderId", "order-123");
         EventEnvelope event = new EventEnvelope(
                 "event-123", "PaymentCheckoutRequested", "order-123", Instant.now(), payload);
 
-        listener.createCheckout(mapper.writeValueAsString(event));
+        assertThrows(IllegalStateException.class,
+                () -> listener.createCheckout(mapper.writeValueAsString(event)));
 
-        verifyNoInteractions(provider, payments, processed, outbox);
+        verify(values, org.mockito.Mockito.times(2)).setIfAbsent(
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.anyString(),
+                org.mockito.ArgumentMatchers.any(Duration.class));
+        verify(payments).findByOrderId("order-123");
+        verifyNoInteractions(provider, processed, outbox);
     }
 
 }
