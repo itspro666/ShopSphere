@@ -16,7 +16,7 @@ public class PaymentController {
     private final String mode;
 
     public PaymentController(PaymentService service,
-                             @Value("${app.payment.provider:mock}") String mode) {
+                             @Value("${app.payment.provider}") String mode) {
         this.service = service;
         this.mode = mode;
     }
