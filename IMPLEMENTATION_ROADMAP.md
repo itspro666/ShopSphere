@@ -575,3 +575,8 @@ These apply to every phase:
 - Source review traced order-row locking across payment success, customer cancellation, and reservation expiry. A late captured payment against a cancelled order emits a durable `RefundRequested` event; Payment Service persists a deterministic attempt key before provider I/O and treats repeated requests for an existing refund attempt as idempotent. If payment success wins the order lock before expiry, the order is confirmed and the expiry handler asks Product Service to finalize the reservation.
 - Hardened Razorpay payment/refund response parsing against empty/non-object JSON bodies and incomplete payment fields. Service-level refund checks continue to validate payment identity, amount, currency, receipt, and attempt identity.
 - Commit: `f081f9d89f28d37e6852995a5fbca3a0956cc994`. No tests/builds/provider integration checks were run. Cross-service concurrent event ordering remains an acceptance item; Phase 1 stays IN PROGRESS.
+
+
+### OAuth provider email trust-boundary review (2026-11-29)
+- Changed Facebook OAuth handling so a returned email field is no longer treated as an explicit verified-email assertion. Existing linked Facebook provider subjects continue to work; first-time Facebook identities fail closed until a dedicated verified-email/account-linking flow exists. Google OIDC continues to rely on the provider's explicit `email_verified` claim.
+- This intentionally trades first-time Facebook sign-in availability for protection against unsafe account linking. Tests and real provider callback verification remain pending. Source commit: `b1d4badd25938518350d4c8b30128ee5d31aaa32`.
