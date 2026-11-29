@@ -6,7 +6,7 @@ import { ArrowRight, Copy, LoaderCircle, ShieldCheck } from 'lucide-react'
 import AuthShell from '../components/AuthShell'
 import { authService } from '../services/authService'
 import { useAuth } from '../AuthContext'
-import type { AdminMfaEnrollmentStart } from '../types/auth'
+import type { AdminMfaEnrollmentStart, AuthResponse } from '../types/auth'
 
 type MfaMode = 'ENROLLMENT' | 'CHALLENGE'
 interface MfaRouteState {
@@ -29,6 +29,7 @@ export default function AdminMfaPage() {
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState('')
     const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null)
+    const [pendingEnrollmentAuth, setPendingEnrollmentAuth] = useState<AuthResponse | null>(null)
     const [recoveryCodeWarning, setRecoveryCodeWarning] = useState(false)
     const [recoveryCodesAcknowledged, setRecoveryCodesAcknowledged] = useState(false)
     const [copied, setCopied] = useState(false)
@@ -84,14 +85,18 @@ export default function AdminMfaPage() {
             const completion = mode === 'ENROLLMENT'
                 ? await authService.confirmAdminMfaEnrollment({ ticket, code: normalized })
                 : await authService.completeAdminMfaChallenge({ ticket, code: normalized })
-            login(completion.auth)
             setCode('')
             if (mode === 'ENROLLMENT') {
+                // Hold the bearer token in component memory until the one-time recovery codes are acknowledged.
+                setPendingEnrollmentAuth(completion.auth)
                 setRecoveryCodes(completion.recoveryCodes)
-            } else if (completion.recoveryCodeUsed) {
-                setRecoveryCodeWarning(true)
             } else {
-                navigate('/admin', { replace: true })
+                login(completion.auth)
+                if (completion.recoveryCodeUsed) {
+                    setRecoveryCodeWarning(true)
+                } else {
+                    navigate('/admin', { replace: true })
+                }
             }
         } catch (problem) {
             setError(messageFromError(problem))
@@ -151,7 +156,12 @@ export default function AdminMfaPage() {
                     I have saved these recovery codes somewhere secure.
                 </label>
                 <button type="button" className="ss-primary-button" disabled={!recoveryCodesAcknowledged}
-                    onClick={() => navigate('/admin', { replace: true })}>
+                    onClick={() => {
+                        if (!pendingEnrollmentAuth) return
+                        login(pendingEnrollmentAuth)
+                        setPendingEnrollmentAuth(null)
+                        navigate('/admin', { replace: true })
+                    }}>
                     Continue to administrator dashboard <ArrowRight size={18} />
                 </button>
             </AuthShell>
