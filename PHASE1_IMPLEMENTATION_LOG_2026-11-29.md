@@ -174,3 +174,8 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Follow-up review found that an enrollment ticket issued before an account-level failed-code cooldown could still retrieve the pending authenticator setup secret during the cooldown. Completion was already blocked by the per-ticket/account checks, but the setup endpoint should honor the same account lockout policy.
 - Added the account cooldown check to enrollment setup after authoritative ticket validation. Previously issued enrollment tickets can no longer bypass the account cooldown to retrieve setup material.
 - Source-only commit: `2e1adade1fdf81211120f87e84f7098221a64f49`. No tests, builds, Redis checks, migrations, or runtime checks were run. Phase 1 remains IN PROGRESS.
+
+## Administrator MFA frontend route-state validation (2026-11-29)
+- Tightened the MFA page's navigation-state validation to accept only the two supported modes, ENROLLMENT and CHALLENGE. Invalid or missing state now returns to sign-in instead of accidentally attempting the enrollment endpoint with an unsupported mode.
+- This is frontend input/state hygiene; backend ticket-purpose validation remains authoritative.
+- Source-only commit: `cacf7b7b683fb07c13ea0718f598c3c49cd7fe1c`. No tests, builds, or browser checks were run.
