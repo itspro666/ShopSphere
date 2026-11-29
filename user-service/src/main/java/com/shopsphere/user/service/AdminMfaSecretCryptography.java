@@ -20,8 +20,14 @@ public class AdminMfaSecretCryptography {
     private final SecureRandom random = new SecureRandom();
 
     public AdminMfaSecretCryptography(
-            @Value("${app.admin-mfa.encryption-key:}") String configuredKey) {
+            @Value("${app.admin-mfa.encryption-key:}") String configuredKey,
+            @Value("${app.environment:development}") String environment) {
         this.configuredKey = configuredKey == null ? "" : configuredKey.trim();
+        if ("production".equalsIgnoreCase(environment) || "prod".equalsIgnoreCase(environment)) {
+            // Production must not start in a state where an administrator can be locked out
+            // by a missing or malformed at-rest encryption key.
+            requireKey();
+        }
     }
 
     public EncryptedSecret encrypt(String userId, String purpose, String plaintext) {
