@@ -281,3 +281,11 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added source-level regression coverage for rejection before event claim and successful enqueue to the validated recipient. Tests were not executed.
 - Commits: `73a0f6f12a46d0e0eda05892de98d7325fe4baf9`, `6d856c2f3f84ca07a8f5c2307a26c5789212f51d`.
 - No tests, builds, migrations, provider calls, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
+
+
+## Order saga incoming-event validation (2026-11-29)
+- Review found Order Service trusted the envelope aggregate ID while applying incoming inventory/payment events without requiring the payload `orderId` to match. PaymentInitiated also accepted missing provider checkout references, and PaymentSucceeded accepted a missing local payment reference.
+- Order Service now validates exact aggregate/payload order identity for supported inventory/payment saga events before claiming the processed-event ID. PaymentInitiated requires provider order ID, key ID, INR currency, and a positive supported amount; PaymentSucceeded requires a bounded payment ID.
+- Added source-level regression tests for mismatched inventory aggregate, incomplete PaymentInitiated, and missing PaymentSucceeded payment reference. Tests were not executed.
+- Commits: `cb222c510c1a2100918e0fd7573e3881f68e7ea8`, `a664d2e151041c937be87aba7bb9602570bfb97b`.
+- No tests, builds, migrations, provider calls, database checks, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
