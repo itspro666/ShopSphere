@@ -11,5 +11,8 @@ public final class AuthDtos {
  public record PhoneVerifyRequest(@NotBlank @Pattern(regexp="\\d{6}") String otp){}
  public record ChangePasswordRequest(@NotBlank String currentPassword,@NotBlank @Size(min=8,max=128) @Pattern(regexp="^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9\\s])\\S+$") String newPassword){}
  public record OAuthExchangeRequest(@NotBlank @Size(max=128) String code){}
+ public record WhatsAppPhoneRequest(@NotBlank @Pattern(regexp="^\\+[1-9]\\d{7,14}$",message="Phone must include its international country code") String phone){}
+ public record WhatsAppVerificationStart(boolean verified,String phone,String whatsappUrl,long expiresInSeconds,String message){}
+ public record WhatsAppPhoneStatus(String phone,boolean phoneVerified){}
  public record AuthResponse(String accessToken,String tokenType,long expiresIn,String userId,String email,boolean phoneVerified,String role){}
 }
