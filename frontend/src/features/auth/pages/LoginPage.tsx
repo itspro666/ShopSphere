@@ -29,13 +29,26 @@ export default function LoginPage() {
     setError('')
     setLoading(true)
     try {
-      const response = await authService.login({ email: email.trim(), password })
-      login(response)
-
-      // Respect a protected route the user originally requested. Otherwise,
-      // send administrators to the admin area and customers to the storefront.
-      const destination = requestedDestination ?? (response.role === 'ADMIN' ? '/admin' : '/')
-      navigate(destination, { replace: true })
+      const result = await authService.login({ email: email.trim(), password })
+      if (result.status === 'AUTHENTICATED' && result.auth) {
+        login(result.auth)
+        // Respect a protected route the user originally requested.
+        const destination = requestedDestination ?? (result.auth.role === 'ADMIN' ? '/admin' : '/')
+        navigate(destination, { replace: true })
+        return
+      }
+      if (result.mfaTicket && (result.status === 'ADMIN_MFA_REQUIRED'
+          || result.status === 'ADMIN_MFA_ENROLLMENT_REQUIRED')) {
+        navigate('/admin-mfa', {
+          replace: true,
+          state: {
+            ticket: result.mfaTicket,
+            mode: result.status === 'ADMIN_MFA_ENROLLMENT_REQUIRED' ? 'ENROLLMENT' : 'CHALLENGE',
+          },
+        })
+        return
+      }
+      throw new Error('The sign-in response was incomplete.')
     } catch (err) {
       if (axios.isAxiosError(err)) {
         const data = err.response?.data as ApiError | undefined
