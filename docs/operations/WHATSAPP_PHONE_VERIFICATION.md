@@ -43,4 +43,4 @@ Subscribe the app to the `messages` webhook field. The public callback must reac
 - The incoming webhook must be reachable over HTTPS. Configure Cloudflare/Tunnel and the gateway route before registering the callback in Meta.
 - A database migration adds a unique constraint on `users.phone`; review any pre-existing duplicate non-null phone values before applying migrations.
 - No Meta credentials are committed. Configure secrets through the deployment secret store or local `.env`.
-- The frontend still needs to call the request endpoint, open the returned URL, and poll the status endpoint. This backend/API source change does not claim the UI or real Meta callback has been tested.
+- The Account & Security frontend now calls the request endpoint, opens the returned WhatsApp URL, polls status every 10 seconds, and replaces the browser session JWT when the backend reports verification. UI and real Meta callback behavior remain untested.
