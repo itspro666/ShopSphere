@@ -163,3 +163,9 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Source review found that the authenticated WhatsApp request endpoint returned a short-lived `wa.me` URL containing the raw verification challenge without an explicit cache policy.
 - Updated the endpoint to return `Cache-Control: no-store`, matching the existing no-store policy on WhatsApp status/JWT refresh and other authentication/MFA responses. Updated the WhatsApp operations guide to document the policy.
 - Source-only commits: `6ac12516055e6d1478e5ae6670e3abdab947fda6` (controller) and `49dafab37b81199a90064d99b8083d17d8902c81` (operations guide). No tests, builds, migrations, provider callbacks, or runtime checks were run.
+
+## Administrator MFA ticket concurrency hardening (2026-11-29)
+- Source review identified a stale-read race: two concurrent requests could both read a valid Redis MFA ticket before one waited on the account's pessimistic row lock. Although credential/recovery state was also locked, the second request needed an authoritative ticket check after serialization.
+- Updated ticket validation to acquire the account row lock and then re-read the ticket from Redis, requiring the exact original ticket payload to remain present before continuing. A request that waited behind a successful MFA operation now observes the consumed ticket and fails closed.
+- This uses the existing per-account database lock and does not introduce a separate distributed lock or lease lifecycle.
+- Source-only commit: `32dd61de65769d6d5e861ce161b8f5aa5e023a29`. No tests, builds, migrations, Redis checks, or runtime concurrency checks were run. Phase 1 remains IN PROGRESS.
