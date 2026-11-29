@@ -70,7 +70,7 @@ class PaymentServiceRefundWebhookTest {
 
         assertEquals("PENDING", fixture.payment().getRefundStatus());
         assertNull(fixture.payment().getRefundProviderId());
-        verify(fixture.processedEvents(), never()).save(any(ProcessedEvent.class));
+        verify(fixture.processedEvents(), never()).claim(anyString());
     }
 
     @Test
