@@ -48,8 +48,9 @@ public class PaymentService {
                           RefundExecutionService refundExecution,
                           PaymentReconciliationService paymentReconciliation,
                           PlatformTransactionManager transactionManager,
-                          @Value("${app.payment.provider:mock}") String mode,
-                          @Value("${app.payment.mock-enabled:false}") boolean mockEnabled) {
+                          @Value("${app.payment.provider}") String mode,
+                          @Value("${app.payment.mock-enabled:false}") boolean mockEnabled,
+                          @Value("${app.environment}") String environment) {
         this.repo = repo;
         this.provider = provider;
         this.outbox = outbox;
@@ -62,6 +63,10 @@ public class PaymentService {
         this.paymentTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.mode = mode;
         this.mockEnabled = mockEnabled;
+        if (!"development".equalsIgnoreCase(environment)
+                && ("mock".equalsIgnoreCase(mode) || mockEnabled)) {
+            throw new IllegalStateException("Mock payments are permitted only in the development environment");
+        }
     }
 
     public Map<String, Object> verify(VerifyRequest request) {
