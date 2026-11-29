@@ -59,6 +59,16 @@ class PaymentServicePaymentWebhookTest {
         verify(fixture.outbox(), never()).publishLater(anyString(), anyString(), anyString(), anyMap());
     }
 
+    @Test
+    void productionEnvironmentRejectsMockProviderConfiguration() {
+        assertThrows(IllegalStateException.class, () -> new PaymentService(
+                mock(PaymentRepository.class), mock(PaymentProvider.class), mock(OutboxService.class),
+                new ObjectMapper(), mock(ProcessedEventRepository.class),
+                mock(RefundReconciliationAuditRepository.class), mock(RefundExecutionService.class),
+                mock(PaymentReconciliationService.class), mock(PlatformTransactionManager.class),
+                "mock", true, "production"));
+    }
+
     private Fixture fixture() {
         PaymentRecord payment = new PaymentRecord(ORDER_ID, "user-123", "customer@example.com",
                 "RAZORPAY", new BigDecimal("125.50"), "INR");
@@ -78,7 +88,7 @@ class PaymentServicePaymentWebhookTest {
         PaymentService service = new PaymentService(payments, provider, outbox,
                 new ObjectMapper(), processedEvents, mock(RefundReconciliationAuditRepository.class),
                 mock(RefundExecutionService.class), mock(PaymentReconciliationService.class),
-                mock(PlatformTransactionManager.class), "razorpay", false);
+                mock(PlatformTransactionManager.class), "razorpay", false, "development");
         return new Fixture(payment, service, outbox);
     }
 
