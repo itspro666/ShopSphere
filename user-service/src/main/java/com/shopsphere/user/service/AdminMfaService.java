@@ -130,7 +130,7 @@ public class AdminMfaService {
     @Transactional
     public AdminMfaCompletion confirmEnrollment(String rawTicket, String code) {
         Ticket ticket = requireTicket(rawTicket, "ENROLL");
-        countAttempt(ticket);
+        countAttempt(ticket, rawTicket);
         AdminMfaCredential credential = credentials.findByUserIdForUpdate(ticket.user().getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.GONE,
                         "Administrator enrollment has expired"));
@@ -160,7 +160,7 @@ public class AdminMfaService {
     @Transactional
     public AdminMfaCompletion completeChallenge(String rawTicket, String codeOrRecoveryCode) {
         Ticket ticket = requireTicket(rawTicket, "CHALLENGE");
-        countAttempt(ticket);
+        countAttempt(ticket, rawTicket);
         AdminMfaCredential credential = credentials.findByUserIdForUpdate(ticket.user().getId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                         "Administrator authenticator is not enrolled"));
