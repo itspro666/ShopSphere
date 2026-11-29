@@ -121,8 +121,12 @@ public class WhatsAppPhoneVerificationService {
         UserAccount user = users.findById(principal.userId()).orElseThrow();
         AuthResponse refreshedAuth = null;
         if (user.isPhoneVerified()) {
+            var principal = CurrentUser.require();
+            if ("ADMIN".equals(user.getRole()) && !principal.adminMfaAuthenticated()) {
+                throw new IllegalStateException("Administrator sessions require completed MFA");
+            }
             String accessToken = tokens.issue(user.getId(), user.getEmail(),
-                    true, List.of(user.getRole()));
+                    true, List.of(user.getRole()), principal.adminMfaAuthenticated());
             refreshedAuth = new AuthResponse(accessToken, "Bearer", tokens.getExpirySeconds(),
                     user.getId(), user.getEmail(), true, user.getRole());
         }
