@@ -13,6 +13,6 @@ public final class AuthDtos {
  public record OAuthExchangeRequest(@NotBlank @Size(max=128) String code){}
  public record WhatsAppPhoneRequest(@NotBlank @Pattern(regexp="^\\+[1-9]\\d{7,14}$",message="Phone must include its international country code") String phone){}
  public record WhatsAppVerificationStart(boolean verified,String phone,String whatsappUrl,long expiresInSeconds,String message){}
- public record WhatsAppPhoneStatus(String phone,boolean phoneVerified){}
+ public record WhatsAppPhoneStatus(String phone,boolean phoneVerified,AuthResponse auth){}
  public record AuthResponse(String accessToken,String tokenType,long expiresIn,String userId,String email,boolean phoneVerified,String role){}
 }
