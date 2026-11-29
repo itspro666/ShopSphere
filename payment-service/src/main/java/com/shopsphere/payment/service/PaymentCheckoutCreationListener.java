@@ -89,7 +89,11 @@ public class PaymentCheckoutCreationListener {
             throw new IllegalStateException("Checkout coordination is unavailable", failure);
         }
         if (!Boolean.TRUE.equals(acquired)) {
-            throw new IllegalStateException("Checkout creation is already in progress; retry the event");
+            // Another delivery currently owns this order. Do not claim this event:
+            // the owning Kafka record remains uncommitted until its handler finishes.
+            // If that worker fails or crashes, Kafka will redeliver its record after
+            // the lease expires; if it succeeds, it commits the processed-event claim.
+            return;
         }
 
         Throwable operationFailure = null;
