@@ -62,7 +62,8 @@ public class SecurityConfig {
                                 "/api/auth/login",
                                 "/api/auth/password/forgot/**",
                                 "/api/auth/oauth/providers",
-                                "/api/auth/oauth/exchange"
+                                "/api/auth/oauth/exchange",
+                                "/api/webhooks/whatsapp"
                         ).permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2
