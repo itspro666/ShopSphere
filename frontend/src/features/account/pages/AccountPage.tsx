@@ -204,7 +204,7 @@ function AccountPage() {
   }
 
   function validatePhone(): string | null {
-    const national = phone.replace(/\\D/g, '')
+    const national = phone.replace(/\D/g, '')
     if (national.length < selectedCountry.minDigits || national.length > selectedCountry.maxDigits) {
       return `Enter a valid ${selectedCountry.name} phone number (${selectedCountry.minDigits}${selectedCountry.minDigits === selectedCountry.maxDigits ? '' : `–${selectedCountry.maxDigits}`} digits).`
     }
@@ -362,7 +362,7 @@ function AccountPage() {
 
             {!otpRequested && (
               <div className="flex flex-wrap gap-3">
-                <button type="button" onClick={handleRequestWhatsApp} disabled={busy || phone.length < selectedCountry.minDigits} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">
+                <button type="button" onClick={handleRequestWhatsApp} disabled={busy || whatsAppPending || phone.length < selectedCountry.minDigits} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">
                   {requestWhatsApp.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <MessageCircle size={17} />}
                   Verify with WhatsApp
                 </button>
@@ -382,7 +382,7 @@ function AccountPage() {
                 <button type="button" onClick={() => { setWhatsAppPending(false); setWhatsAppUrl(null) }} className="ml-3 text-xs font-semibold text-emerald-900 underline underline-offset-4">Cancel</button>
               </div>
             )}
-            {otpRequested ? (
+            {otpRequested && (
               <div className="space-y-4 rounded-xl border border-line bg-stone-50 p-4">
                 <div><h3 className="text-sm font-bold text-ink">Enter your verification code</h3><p className="mt-1 text-xs leading-5 text-muted">A 6-digit code was requested for {internationalPhone}. It expires in 5 minutes. In local console mode, check the user-service logs.</p></div>
                 <form onSubmit={handleVerifyOtp} className="space-y-3">
