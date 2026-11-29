@@ -201,3 +201,11 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Test source commit: `a1d03ed4f839bcf262be0ec8a45291e07ae61c10`. The test was not executed, per the user's instruction; compilation and runtime behavior remain unverified.
 
 - Updated `docs/operations/ADMIN_MFA_ROLLOUT.md` to explicitly state that enrollment setup also honors the account-level failed-code cooldown; this documents the source guard added in commit `2e1adade1fdf81211120f87e84f7098221a64f49`. Documentation-only follow-up; no verification was run.
+
+
+## Kafka consumer missing-aggregate and envelope validation hardening (2026-11-29)
+- Source review found that Order Service claimed an incoming inventory/payment event and then silently committed that claim when the referenced order aggregate was missing. That could permanently discard an event that arrived before its aggregate became visible or during a transient consistency issue.
+- Changed the order consumer to throw when the order aggregate is absent. Because the processed-event claim and handler share the same transaction, the claim now rolls back with the failure and the configured Kafka error handler can retry before dead-letter recovery.
+- Added explicit event envelope validation in Order Service and Payment Service for event ID, aggregate ID, type, and object payload before claiming. Invalid envelopes now fail rather than being marked processed.
+- This is source-only hardening. No tests, builds, Kafka broker checks, database checks, or workflow runs were performed. Retry/DLT behavior and aggregate-ordering assumptions remain pending local verification; Phase 1 remains IN PROGRESS.
+- Source commits: `f9595cca890020a3a6babdfe6fa257d74f2252d9` (Order Service) and `9de682cd85fe52a8c8822b5c459bf290a431f374` (Payment Service).
