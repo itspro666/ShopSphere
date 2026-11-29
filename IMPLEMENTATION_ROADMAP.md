@@ -665,3 +665,7 @@ These apply to every phase:
 
 ### Payment checkout-to-order amount binding (2026-11-29)
 - PaymentInitiated must now match the persisted order's total amount, currency, and RAZORPAY method before the order advances to AWAITING_PAYMENT. Added regression-test source; not executed. Phase 1 remains IN PROGRESS.
+
+
+### Order payment-method transition enforcement (2026-11-29)
+- PaymentAuthorized is now accepted only for COD orders; PaymentInitiated, PaymentSucceeded, and PaymentFailed only for Razorpay orders. Added regression-test source for cross-method event rejection; not executed. Phase 1 remains IN PROGRESS.
