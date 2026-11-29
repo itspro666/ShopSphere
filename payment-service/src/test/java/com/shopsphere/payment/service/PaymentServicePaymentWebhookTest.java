@@ -1,0 +1,105 @@
+package com.shopsphere.payment.service;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopsphere.common.events.KafkaTopics;
+import com.shopsphere.common.outbox.OutboxService;
+import com.shopsphere.common.outbox.ProcessedEventRepository;
+import com.shopsphere.payment.domain.PaymentRecord;
+import com.shopsphere.payment.repo.PaymentRepository;
+import com.shopsphere.payment.repo.RefundReconciliationAuditRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
+
+import java.math.BigDecimal;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class PaymentServicePaymentWebhookTest {
+
+    private static final String ORDER_ID = "order-123";
+    private static final String PROVIDER_ORDER_ID = "provider-order-123";
+    private static final String PROVIDER_PAYMENT_ID = "pay-123";
+
+    @Test
+    void failedPaymentWebhookRequiresMatchingAmountCurrencyAndStatus() throws Exception {
+        Fixture fixture = fixture();
+
+        fixture.service().webhook(payload("failed", 12550, "INR"),
+                "valid-signature", "event-failed-1");
+
+        assertEquals("FAILED", fixture.payment().getStatus());
+        verify(fixture.outbox()).publishLater(eq(KafkaTopics.PAYMENT_EVENTS), eq("PaymentFailed"),
+                eq(ORDER_ID), anyMap());
+    }
+
+    @Test
+    void failedPaymentWebhookRejectsMismatchedAmount() {
+        assertRejected(payload("failed", 12549, "INR"), "event-failed-2");
+    }
+
+    @Test
+    void failedPaymentWebhookRejectsMismatchedCurrency() {
+        assertRejected(payload("failed", 12550, "USD"), "event-failed-3");
+    }
+
+    @Test
+    void failedPaymentWebhookRejectsUnexpectedProviderStatus() {
+        assertRejected(payload("captured", 12550, "INR"), "event-failed-4");
+    }
+
+    private void assertRejected(String body, String eventId) {
+        Fixture fixture = fixture();
+        assertThrows(IllegalArgumentException.class,
+                () -> fixture.service().webhook(body, "valid-signature", eventId));
+        assertEquals("PENDING", fixture.payment().getStatus());
+        verify(fixture.outbox(), never()).publishLater(anyString(), anyString(), anyString(), anyMap());
+    }
+
+    private Fixture fixture() {
+        PaymentRecord payment = new PaymentRecord(ORDER_ID, "user-123", "customer@example.com",
+                "RAZORPAY", new BigDecimal("125.50"), "INR");
+        payment.providerOrder(PROVIDER_ORDER_ID);
+
+        PaymentRepository payments = mock(PaymentRepository.class);
+        when(payments.findLockedByProviderOrderId(PROVIDER_ORDER_ID))
+                .thenReturn(Optional.of(payment));
+
+        PaymentProvider provider = mock(PaymentProvider.class);
+        when(provider.verifyWebhookSignature(anyString(), anyString())).thenReturn(true);
+
+        ProcessedEventRepository processedEvents = mock(ProcessedEventRepository.class);
+        when(processedEvents.claim(anyString())).thenReturn(1);
+        OutboxService outbox = mock(OutboxService.class);
+
+        PaymentService service = new PaymentService(payments, provider, outbox,
+                new ObjectMapper(), processedEvents, mock(RefundReconciliationAuditRepository.class),
+                mock(RefundExecutionService.class), mock(PaymentReconciliationService.class),
+                mock(PlatformTransactionManager.class), "razorpay", false);
+        return new Fixture(payment, service, outbox);
+    }
+
+    private String payload(String status, long amount, String currency) {
+        return """
+                {
+                  "event": "payment.failed",
+                  "payload": {
+                    "payment": {
+                      "entity": {
+                        "id": "%s",
+                        "order_id": "%s",
+                        "amount": %d,
+                        "currency": "%s",
+                        "status": "%s"
+                      }
+                    }
+                  }
+                }
+                """.formatted(PROVIDER_PAYMENT_ID, PROVIDER_ORDER_ID, amount, currency, status);
+    }
+
+    private record Fixture(PaymentRecord payment, PaymentService service, OutboxService outbox) { }
+}
