@@ -198,8 +198,10 @@ public class OrderEventListener {
             order.cancel(reason);
             publishCancellation(order, reason);
         } else if ("CONFIRMED".equals(status)) {
-            // Payment won the race. Tell Product Service to finalize the reservation.
-            publishConfirmation(order);
+            // Payment won the race. Its transaction already emitted the canonical
+            // OrderConfirmed event; publishing another one here could duplicate
+            // downstream notification and other confirmation side effects.
+            // Product Service will finalize the reservation from that original event.
         } else if ("CANCELLED".equals(status)) {
             // Ensure Product Service receives the release command even if an earlier
             // cancellation event was delayed or failed independently.
