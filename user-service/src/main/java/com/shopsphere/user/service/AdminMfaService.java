@@ -105,12 +105,23 @@ public class AdminMfaService {
                     "Administrator authenticator is already enrolled");
         }
 
-        String secret = totp.generateSecret();
-        var encrypted = cryptography.encrypt(user.getId(), "pending", secret);
-        credential.setPendingSecret(encrypted.ciphertext(), encrypted.nonce(),
-                Instant.now().plus(PENDING_ENROLLMENT_TTL));
-        credentials.save(credential);
-        auditEvents.save(new AdminMfaAuditEvent(user.getId(), "ENROLLMENT_STARTED", "SIGN_IN"));
+        Instant now = Instant.now();
+        boolean reusePending = credential.getPendingExpiresAt() != null
+                && credential.getPendingExpiresAt().isAfter(now)
+                && credential.getPendingSecretCiphertext() != null
+                && credential.getPendingSecretNonce() != null;
+        String secret;
+        if (reusePending) {
+            secret = cryptography.decrypt(user.getId(), "pending",
+                    credential.getPendingSecretCiphertext(), credential.getPendingSecretNonce());
+        } else {
+            secret = totp.generateSecret();
+            var encrypted = cryptography.encrypt(user.getId(), "pending", secret);
+            credential.setPendingSecret(encrypted.ciphertext(), encrypted.nonce(),
+                    now.plus(PENDING_ENROLLMENT_TTL));
+            credentials.save(credential);
+            auditEvents.save(new AdminMfaAuditEvent(user.getId(), "ENROLLMENT_STARTED", "SIGN_IN"));
+        }
 
         return new AdminMfaEnrollmentStart(secret,
                 totp.provisioningUri(user.getEmail(), secret), PENDING_ENROLLMENT_TTL.toSeconds());
