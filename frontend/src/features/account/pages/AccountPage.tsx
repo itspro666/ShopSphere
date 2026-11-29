@@ -219,12 +219,14 @@ function AccountPage() {
   function handleRequestOtp() {
     setError('')
     setMessage('')
-    const national = phone.replace(/\D/g, '')
-    if (national.length < selectedCountry.minDigits || national.length > selectedCountry.maxDigits) {
-      setError(`Enter a valid ${selectedCountry.name} phone number (${selectedCountry.minDigits}${selectedCountry.minDigits === selectedCountry.maxDigits ? '' : `–${selectedCountry.maxDigits}`} digits).`)
+    setWhatsAppPending(false)
+    setWhatsAppUrl(null)
+    const validationError = validatePhone()
+    if (validationError) {
+      setError(validationError)
       return
     }
-    requestOtp.mutate(`${selectedCountry.dialCode}${national}`)
+    requestOtp.mutate(internationalPhone)
   }
 
   function handleVerifyOtp(event: FormEvent<HTMLFormElement>) {
@@ -346,7 +348,7 @@ function AccountPage() {
                   onChange={(event) => setPhone(event.target.value.replace(/\D/g, '').slice(0, selectedCountry.maxDigits))}
                   className="mt-2 min-h-[52px] w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none transition focus:border-burgundy focus:ring-2 focus:ring-burgundy/10"
                   required
-                  disabled={busy || otpRequested}
+                  disabled={busy || otpRequested || whatsAppPending}
                 />
                 <span className="mt-2 block text-xs font-normal leading-5 text-muted">Enter your phone number without the country code.</span>
               </label>
