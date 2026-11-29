@@ -632,3 +632,8 @@ These apply to every phase:
 - Payment Service's dedicated checkout consumer now rejects malformed object payloads and aggregate/payload order-ID mismatches before any payment lookup or provider request.
 - Regression-test source covers both rejection cases; it has not been executed. Provider calls remain outside DB transactions. Receipt-based recovery and overlapping duplicate-delivery behavior still require provider integration/concurrency verification.
 - No tests, builds, provider calls, database checks, or workflows were run. Phase 1 remains IN PROGRESS.
+
+### Payment provider fail-closed startup policy (2026-11-29)
+- Payment Service no longer silently defaults to the mock provider. `PAYMENT_PROVIDER` and `APP_ENV` are required; mock mode is available only when explicitly selected in the development environment, and mock completion must also be explicitly enabled.
+- Payment Service's database password no longer falls back to a committed development value. Compose passes APP_ENV to the service.
+- Added a source-level regression case for rejecting production mock mode; no tests were executed. Deployment configuration and startup behavior remain to be verified locally. Phase 1 remains IN PROGRESS.
