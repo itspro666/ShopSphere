@@ -86,6 +86,7 @@ export interface AdminMfaEnrollmentStart {
 export interface AdminMfaCompletion {
     auth: AuthResponse
     recoveryCodes: string[]
+    recoveryCodeUsed: boolean
 }
 
 export interface AdminMfaRecoveryCodes {
