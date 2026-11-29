@@ -7,6 +7,7 @@ import com.shopsphere.payment.domain.PaymentRecord;
 import com.shopsphere.payment.repo.PaymentRepository;
 import com.shopsphere.payment.repo.RefundReconciliationAuditRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
 import java.util.Optional;
@@ -114,7 +115,7 @@ class PaymentServiceRefundWebhookTest {
 
         PaymentService service = new PaymentService(payments, provider, mock(OutboxService.class),
                 new ObjectMapper(), processedEvents, refundAudit, refundExecution,
-                paymentReconciliation, "razorpay", false);
+                paymentReconciliation, mock(PlatformTransactionManager.class), "razorpay", false);
 
         return new Fixture(payment, service, processedEvents, payments);
     }
