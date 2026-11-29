@@ -229,3 +229,9 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Payment Service now validates that the event aggregate ID matches payload orderId, customer ID/email are present and bounded, payment method is COD or RAZORPAY, currency is INR, and amount is positive and within the payments DECIMAL(12,2) range before creating a payment record or checkout command.
 - Added source-level regression tests for aggregate mismatch, unsupported currency, and excessive amount. Tests were not executed.
 - Source commits: `53453e00d56b34b339002ffdd28e9869a6c9768f` (listener validation) and `8a63e30aa67b7b9c66727c0ef025e5823233d0c8` (test source). No tests, builds, migrations, provider calls, or workflows were run. Phase 1 remains IN PROGRESS.
+
+## Payment checkout event identity validation (2026-11-29)
+- Hardened the dedicated PaymentCheckoutRequested consumer to require a non-null object payload, bounded event and aggregate identifiers, and an exact match between the Kafka aggregate ID and payload orderId before loading payment state or calling the provider.
+- Added unexecuted regression-test source for aggregate/payload mismatch and non-object payload rejection. These cases assert that payment/provider/outbox dependencies are not touched.
+- The provider call remains outside the database transaction; the existing receipt-based retry recovery and post-call locked state check are unchanged. Concurrent duplicate delivery may still issue overlapping provider calls before event claim; correctness continues to rely on the provider receipt lookup/uniqueness behavior and requires integration verification.
+- Source commit: `68c524462146ac84d6db2f8eecd4676556903dac`; test source commit: `f0d315e00f21fd299e5a864e5f81814a0d5e9a17`. No tests, builds, provider calls, database checks, or workflows were run. Phase 1 remains IN PROGRESS.
