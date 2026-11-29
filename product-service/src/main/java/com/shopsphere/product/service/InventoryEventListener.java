@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 @Component
 public class InventoryEventListener {
@@ -65,24 +66,42 @@ public class InventoryEventListener {
         String orderId = event.aggregateId();
         if (reservations.findByOrderId(orderId).isPresent()) return;
 
-        JsonNode items = event.payload().path("items");
-        List<JsonNode> orderedItems = new ArrayList<>();
-        items.forEach(orderedItems::add);
-        orderedItems.sort(Comparator.comparing(item -> item.path("productId").asText()));
+        JsonNode items = event.payload() == null ? null : event.payload().path("items");
+        Map<String, Integer> requestedQuantities = new TreeMap<>();
+        String failure = null;
+        if (items == null || !items.isArray() || items.isEmpty()) {
+            failure = "Order contains no valid inventory items";
+        } else {
+            for (JsonNode item : items) {
+                String productId = item.path("productId").asText("").trim();
+                int quantity = item.path("quantity").asInt(0);
+                if (productId.isBlank() || quantity < 1) {
+                    failure = "Order contains an invalid product or quantity";
+                    break;
+                }
+                try {
+                    requestedQuantities.merge(productId, quantity, Math::addExact);
+                } catch (ArithmeticException overflow) {
+                    failure = "Requested quantity is too large for product: " + productId;
+                    break;
+                }
+            }
+        }
 
         List<Product> lockedProducts = new ArrayList<>();
         List<Integer> quantities = new ArrayList<>();
-        String failure = null;
-        for (JsonNode item : orderedItems) {
-            String productId = item.path("productId").asText();
-            int quantity = item.path("quantity").asInt();
-            Product product = products.findLockedById(productId).orElse(null);
-            if (product == null || !product.isActive() || quantity < 1 || product.getAvailableStock() < quantity) {
-                failure = "Product unavailable or insufficient stock: " + productId;
-                break;
+        if (failure == null) {
+            for (Map.Entry<String, Integer> requested : requestedQuantities.entrySet()) {
+                String productId = requested.getKey();
+                int quantity = requested.getValue();
+                Product product = products.findLockedById(productId).orElse(null);
+                if (product == null || !product.isActive() || product.getAvailableStock() < quantity) {
+                    failure = "Product unavailable or insufficient stock: " + productId;
+                    break;
+                }
+                lockedProducts.add(product);
+                quantities.add(quantity);
             }
-            lockedProducts.add(product);
-            quantities.add(quantity);
         }
 
         if (failure != null) {
