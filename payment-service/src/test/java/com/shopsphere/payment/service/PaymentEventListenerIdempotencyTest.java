@@ -168,4 +168,56 @@ class PaymentEventListenerIdempotencyTest {
         verify(refunds).executeLatePaymentRefund("order-1");
     }
 
+
+    @Test
+    void orderNotificationWithoutCustomerEmailIsRejectedBeforeClaim() {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        RefundExecutionService refunds = mock(RefundExecutionService.class);
+        OutboxService outbox = mock(OutboxService.class);
+        PaymentProvider provider = mock(PaymentProvider.class);
+        NotificationOutboxService notifications = mock(NotificationOutboxService.class);
+        PaymentEventListener listener = new PaymentEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, refunds, outbox, provider, notifications);
+
+        assertThrows(IllegalArgumentException.class, () -> listener.onOrderEvent("""
+                {
+                  "eventId": "66666666-6666-4666-8666-666666666666",
+                  "type": "OrderConfirmed",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": { "orderId": "order-1", "userEmail": "" }
+                }
+                """));
+
+        verifyNoInteractions(processed, refunds, outbox, provider, notifications);
+    }
+
+    @Test
+    void validOrderNotificationIsQueuedForValidatedAggregate() throws Exception {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        RefundExecutionService refunds = mock(RefundExecutionService.class);
+        OutboxService outbox = mock(OutboxService.class);
+        PaymentProvider provider = mock(PaymentProvider.class);
+        NotificationOutboxService notifications = mock(NotificationOutboxService.class);
+        when(processed.claim("77777777-7777-4777-8777-777777777777")).thenReturn(1);
+        PaymentEventListener listener = new PaymentEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, refunds, outbox, provider, notifications);
+
+        listener.onOrderEvent("""
+                {
+                  "eventId": "77777777-7777-4777-8777-777777777777",
+                  "type": "OrderConfirmed",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": {
+                    "orderId": "order-1",
+                    "userEmail": "customer@example.com"
+                  }
+                }
+                """);
+
+        verify(notifications).enqueue(eq("customer@example.com"),
+                eq("Order order-1 confirmed"), contains("confirmed"));
+    }
+
 }
