@@ -41,10 +41,15 @@ public class OrderEventListener {
     }
 
     private void handle(EventEnvelope event) {
+        validateEnvelope(event);
         if (!claim(event)) return;
 
-        CustomerOrder order = orders.findLockedById(event.aggregateId()).orElse(null);
-        if (order == null) return;
+        // Do not commit the processed-event claim when its aggregate is absent.
+        // Throwing rolls the claim back with this transaction so Kafka retry/DLT
+        // handling can preserve the event for investigation instead of losing it.
+        CustomerOrder order = orders.findLockedById(event.aggregateId())
+                .orElseThrow(() -> new IllegalStateException(
+                        "Order aggregate not found for event " + event.eventId()));
 
         switch (event.type()) {
             case "InventoryReserved" -> {
@@ -103,11 +108,17 @@ public class OrderEventListener {
         }
     }
 
-    private boolean claim(EventEnvelope event) {
-        if (event == null || event.eventId() == null
-                || event.eventId().isBlank() || event.eventId().length() > 36) {
-            throw new IllegalArgumentException("Event is missing a valid event ID");
+    private void validateEnvelope(EventEnvelope event) {
+        if (event == null || event.eventId() == null || event.eventId().isBlank()
+                || event.eventId().length() > 36 || event.aggregateId() == null
+                || event.aggregateId().isBlank() || event.aggregateId().length() > 100
+                || event.type() == null || event.type().isBlank() || event.type().length() > 80
+                || event.payload() == null || !event.payload().isObject()) {
+            throw new IllegalArgumentException("Event envelope is missing a valid ID, type, aggregate, or object payload");
         }
+    }
+
+    private boolean claim(EventEnvelope event) {
         return processed.claim(event.eventId()) == 1;
     }
 
