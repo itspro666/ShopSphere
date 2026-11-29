@@ -119,16 +119,7 @@ export default function AdminMfaPage() {
                     <ShieldCheck size={20} />
                     <span>Your sign-in is complete. The recovery code you entered cannot be used again.</span>
                 </div>
-                <label className="ss-check">
-                    <input
-                        type="checkbox"
-                        checked={recoveryCodesAcknowledged}
-                        onChange={event => setRecoveryCodesAcknowledged(event.target.checked)}
-                    />
-                    I have saved these recovery codes somewhere secure.
-                </label>
-                <button type="button" className="ss-primary-button" disabled={!recoveryCodesAcknowledged}
-                    onClick={() => navigate('/admin', { replace: true })}>
+                <button type="button" className="ss-primary-button" onClick={() => navigate('/admin', { replace: true })}>
                     Continue to administrator dashboard <ArrowRight size={18} />
                 </button>
             </AuthShell>
@@ -151,7 +142,16 @@ export default function AdminMfaPage() {
                 <button type="button" className="ss-primary-button" onClick={copyRecoveryCodes}>
                     <Copy size={17} /> {copied ? 'Copied recovery codes' : 'Copy all recovery codes'}
                 </button>
-                <button type="button" className="ss-primary-button" onClick={() => navigate('/admin', { replace: true })}>
+                <label className="ss-check">
+                    <input
+                        type="checkbox"
+                        checked={recoveryCodesAcknowledged}
+                        onChange={event => setRecoveryCodesAcknowledged(event.target.checked)}
+                    />
+                    I have saved these recovery codes somewhere secure.
+                </label>
+                <button type="button" className="ss-primary-button" disabled={!recoveryCodesAcknowledged}
+                    onClick={() => navigate('/admin', { replace: true })}>
                     Continue to administrator dashboard <ArrowRight size={18} />
                 </button>
             </AuthShell>
