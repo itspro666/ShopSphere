@@ -47,8 +47,11 @@ public class PaymentCheckoutCreationListener {
             groupId = "payment-checkout-creation-v1")
     public void createCheckout(String raw) throws Exception {
         EventEnvelope event = mapper.readValue(raw, EventEnvelope.class);
+        if (event == null) {
+            throw new IllegalArgumentException("Checkout event must not be null");
+        }
         if (!"PaymentCheckoutRequested".equals(event.type())) return;
-        if (event == null || event.eventId() == null || event.eventId().isBlank()
+        if (event.eventId() == null || event.eventId().isBlank()
                 || event.eventId().length() > 36 || event.aggregateId() == null
                 || event.aggregateId().isBlank() || event.aggregateId().length() > 36
                 || event.payload() == null || !event.payload().isObject()) {
