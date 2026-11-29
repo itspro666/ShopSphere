@@ -241,3 +241,11 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added explicit `APP_ENV=development` to the local-only `.env.example`. The example credentials remain development-only and must be replaced before deployment. This checks presence, not password strength or production secret-manager policy.
 - No Compose rendering, container startup, database checks, builds, or workflows were run. Production environment review remains pending; Phase 1 remains IN PROGRESS.
 - Source commits: `720dee18131ff31d901e58dad61075d6c25ed9b6` (Compose), `9a2aa78a979858b6266a24c8353094e4650042b9` (.env.example), `476f3f934c148a3aaa5840bff888c841468292f0` (network security documentation).
+
+## Payment provider fail-closed startup policy (2026-11-29)
+- Removed the implicit mock-provider fallback: `PAYMENT_PROVIDER` is now required by Payment Service configuration and constructor injection, and the mock provider bean is created only when `app.payment.provider=mock` is explicitly selected.
+- Payment Service now requires explicit `APP_ENV` configuration. Startup rejects mock-provider mode or mock-payment enablement outside `development`; mock completion remains disabled unless explicitly enabled as well.
+- Docker Compose passes the required `APP_ENV` to Payment Service. Payment Service database password no longer falls back to a committed development value.
+- Updated webhook test fixtures for the environment-aware constructor and added regression-test source proving production configuration rejects mock mode. Tests were not executed.
+- Source commits: `6522dbb396398d66e12a6d0571527444653dcb9b` (configuration), `8f771777e8ebc566ae8f5227c18c5cc8a9e76e55` (mock bean condition), `53717c6a89a9de8b7f287933a54e0f6a7b255dc7` (startup guard), `d912ecf4cae32fc4e80042c01e9a2097cf059b4d` (controller property), `d5efc65c9dfd244b4cd2881659b39dbdc47055b3` (Compose), `852a56df943944954b9ccabc5616abf268e2ef4e` and `69fefe4f928619efd69619baa1f2955bd52c25f7` (test source).
+- No tests, builds, migrations, Docker checks, provider calls, or workflows were run. Production mode wiring and mock-mode rejection require local verification; Phase 1 remains IN PROGRESS.
