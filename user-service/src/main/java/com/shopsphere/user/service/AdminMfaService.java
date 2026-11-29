@@ -170,7 +170,7 @@ public class AdminMfaService {
         List<String> plainRecoveryCodes = replaceRecoveryCodes(ticket.user().getId());
         auditEvents.save(new AdminMfaAuditEvent(ticket.user().getId(), "ENROLLMENT_COMPLETED", "SIGN_IN"));
         consumeTicket(rawTicket, ticket);
-        return new AdminMfaCompletion(issueAdminAuth(ticket.user()), plainRecoveryCodes);
+        return new AdminMfaCompletion(issueAdminAuth(ticket.user()), plainRecoveryCodes, false);
     }
 
     @Transactional
@@ -185,6 +185,7 @@ public class AdminMfaService {
                     "Administrator authenticator is not enrolled");
         }
 
+        boolean recoveryCodeUsed = false;
         if (codeOrRecoveryCode != null && codeOrRecoveryCode.matches("[0-9]{6}")) {
             String activeSecret = cryptography.decrypt(ticket.user().getId(), "active",
                     credential.getSecretCiphertext(), credential.getSecretNonce());
@@ -209,13 +210,14 @@ public class AdminMfaService {
                             "Invalid or already-used recovery code"));
             matched.consume(Instant.now());
             recoveryCodes.save(matched);
+            recoveryCodeUsed = true;
             auditEvents.save(new AdminMfaAuditEvent(ticket.user().getId(),
                     "RECOVERY_CODE_LOGIN_SUCCESS", "SIGN_IN"));
         }
 
         credentials.save(credential);
         consumeTicket(rawTicket, ticket);
-        return new AdminMfaCompletion(issueAdminAuth(ticket.user()), List.of());
+        return new AdminMfaCompletion(issueAdminAuth(ticket.user()), List.of(), recoveryCodeUsed);
     }
 
     @Transactional
