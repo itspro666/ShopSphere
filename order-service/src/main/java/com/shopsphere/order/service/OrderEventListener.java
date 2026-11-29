@@ -71,6 +71,7 @@ public class OrderEventListener {
             }
             case "InventoryReservationExpired" -> handleReservationExpiry(order);
             case "PaymentInitiated" -> {
+                validatePaymentInitiatedAgainstOrder(event, order);
                 if ("PAYMENT_PENDING".equals(order.getStatus())) {
                     order.awaitingPayment(event.payload().path("providerOrderId").asText(),
                             event.payload().path("keyId").asText());
@@ -157,6 +158,18 @@ public class OrderEventListener {
             if (paymentId.isBlank() || paymentId.length() > 36) {
                 throw new IllegalArgumentException("PaymentSucceeded event requires a valid payment ID");
             }
+        }
+    }
+
+    private void validatePaymentInitiatedAgainstOrder(EventEnvelope event, CustomerOrder order) {
+        java.math.BigDecimal eventAmount = new java.math.BigDecimal(
+                event.payload().path("amount").asText());
+        String eventCurrency = event.payload().path("currency").asText();
+        if (eventAmount.compareTo(order.getTotalAmount()) != 0
+                || !order.getCurrency().equals(eventCurrency)
+                || !"RAZORPAY".equals(order.getPaymentMethod())) {
+            throw new IllegalArgumentException(
+                    "PaymentInitiated amount, currency, or method does not match the order");
         }
     }
 
