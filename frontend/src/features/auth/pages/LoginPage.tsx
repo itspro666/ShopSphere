@@ -13,7 +13,7 @@ interface ApiError { message?: string }
 export default function LoginPage() {
   const navigate = useNavigate()
   const location = useLocation()
-  const { login } = useAuth()
+  const { login, logout } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [visible, setVisible] = useState(false)
@@ -39,6 +39,8 @@ export default function LoginPage() {
       }
       if (result.mfaTicket && (result.status === 'ADMIN_MFA_REQUIRED'
           || result.status === 'ADMIN_MFA_ENROLLMENT_REQUIRED')) {
+        // Remove any previous account's bearer token before sending the ticket-only MFA calls.
+        logout()
         navigate('/admin-mfa', {
           replace: true,
           state: {
