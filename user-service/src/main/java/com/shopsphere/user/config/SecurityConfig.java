@@ -63,6 +63,7 @@ public class SecurityConfig {
                                 "/api/auth/password/forgot/**",
                                 "/api/auth/oauth/providers",
                                 "/api/auth/oauth/exchange",
+                                "/api/auth/admin-mfa/**",
                                 "/api/webhooks/whatsapp"
                         ).permitAll()
                         .anyRequest().authenticated())
