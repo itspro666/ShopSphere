@@ -330,6 +330,7 @@ services:
     mem_limit: 768m
 
     environment:
+      APP_ENV: ${APP_ENV:?Configure APP_ENV explicitly}
       SERVER_PORT: 8084
 
       DB_URL: jdbc:mysql://mysql:3306/shopsphere_paymentdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
