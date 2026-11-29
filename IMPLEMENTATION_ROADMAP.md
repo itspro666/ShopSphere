@@ -541,3 +541,10 @@ These apply to every phase:
 - No obvious high-impact defect justified a rushed source change. This is source review only; negative authorization cases, OAuth callback behavior, trusted-proxy deployment, and image-fetch integration still require local verification.
 - Razorpay checkout signature verification is local HMAC; provider payment retrieval is network I/O with a configured 10-second read timeout and currently holds the payment row lock. No rushed transaction rewrite was made; a safe split requires a locked finalization recheck.
 - No tests, builds, migrations, Compose/Nginx checks, or manual workflows were run. Phase 1 remains IN PROGRESS.
+
+
+### Product inventory event deduplication race fix (2026-11-29)
+- Product Service now atomically claims incoming order-event IDs using the shared MySQL `INSERT IGNORE` repository operation before inventory effects, in the same transaction. This closes the prior check-then-save race where concurrent duplicate `OrderPlaced` deliveries could both pass the existence check.
+- Added basic event ID and aggregate ID validation before claim. Handler failure rolls back the claim with reservation/stock changes; duplicate deliveries skip processing.
+- Implementation commit: `cac2bb89446a2ea5bb31cce11cb2d9ab68b9be06`. Details are in `PHASE1_IMPLEMENTATION_LOG_2026-11-29.md`.
+- No tests/builds or MySQL concurrency integration checks were run. Keep the relevant Phase 1 verification criteria unchecked and Phase 1 IN PROGRESS.
