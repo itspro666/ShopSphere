@@ -94,3 +94,5 @@ Files:
 - Provider responses are null-checked and amount conversion now requires exact minor-unit precision.
 - Source-only commit: `56bc6566e19856a4289695b0b005fced9f9e7e65`.
 - No tests, builds, migrations, provider calls, or runtime checks were run. Add focused concurrent verify/webhook coverage and verify on the user's Windows environment before accepting the change. Phase 1 remains IN PROGRESS.
+
+- Updated the existing PaymentService webhook test fixture for the new transaction-manager constructor dependency (`8c4b5bedd300aa3106b968e0d19c14cbe30821cc`). The test was not run.
