@@ -136,3 +136,10 @@ Files:
 - Documented the exact ADMIN operational endpoints and safe decision boundaries: reconcile only provider-matching captured payments; reconcile refunds by provider identity/amount/currency/receipt; resume uncertain attempts with the persisted key; retry only after provider-confirmed terminal failure; and treat notification/Kafka replay as potentially duplicate delivery.
 - Added an incident checklist and clear unverified/deployment prerequisites. No source behavior or API contract was changed by this documentation increment.
 - No tests, builds, migrations, provider calls, Docker checks, or runtime verification were run. Phase 1 remains IN PROGRESS.
+
+
+## Admin MFA security design (2026-11-29)
+- Reviewed the current User Service login and OAuth success/exchange paths, shared JWT issuance/verification/filter, and the existing ADMIN role enforcement model.
+- Added `docs/security/ADMIN_MFA_DESIGN.md` as the security contract before implementation. It requires that ADMIN authority is granted centrally only after TOTP/recovery completion, including for Google/Facebook OAuth identities; un-enrolled admins receive restricted enrollment access only.
+- The design specifies RFC 6238 TOTP with replay prevention, AES-256-GCM encryption under a dedicated secret-manager key, hashed single-use recovery codes, short-lived single-use challenge tickets, attempt throttling, audit events, and a controlled recovery process.
+- No source code or database migration was changed in this increment. Admin MFA is not active or implemented. Customer login remains unchanged. No tests/builds/migrations were run.
