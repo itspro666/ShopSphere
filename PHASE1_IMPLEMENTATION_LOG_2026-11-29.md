@@ -195,3 +195,7 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Unified the captured/failed webhook payload checks: both event types must match the persisted payment amount in exact minor units, the stored currency, and the expected provider status. Amount conversion now rejects any unexpected fractional minor unit rather than silently rounding.
 - This is a source-only validation hardening. No webhook fixture tests, builds, provider callbacks, or runtime checks were run; payment webhook acceptance remains pending local verification.
 - Source commit: `15aaa2e01c431aef05078664403a3a4bcc8d0882`.
+
+## Failed-payment webhook regression coverage added (2026-11-29)
+- Added `PaymentServicePaymentWebhookTest` covering a valid failed-payment webhook and rejection of mismatched amount, mismatched currency, and unexpected provider status. The negative cases assert that the local payment remains PENDING and no PaymentFailed outbox event is emitted.
+- Test source commit: `a1d03ed4f839bcf262be0ec8a45291e07ae61c10`. The test was not executed, per the user's instruction; compilation and runtime behavior remain unverified.
