@@ -28,8 +28,7 @@ import java.util.UUID;
 @Component
 public class PaymentCheckoutCreationListener {
     private static final Duration CHECKOUT_LOCK_TTL = Duration.ofSeconds(60);
-    private static final Duration CHECKOUT_LOCK_WAIT = Duration.ofSeconds(65);
-    private static final String CHECKOUT_LOCK_PREFIX = "shopsphere:payment-checkout:create:";
+        private static final String CHECKOUT_LOCK_PREFIX = "shopsphere:payment-checkout:create:";
     private static final DefaultRedisScript<Long> RELEASE_LOCK = new DefaultRedisScript<>(
             "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end",
             Long.class);
@@ -58,24 +57,16 @@ public class PaymentCheckoutCreationListener {
     }
 
     private void acquireCheckoutLease(String lockKey, String lockToken) {
-        long deadline = System.nanoTime() + CHECKOUT_LOCK_WAIT.toNanos();
-        while (true) {
-            final Boolean acquired;
-            try {
-                acquired = redis.opsForValue().setIfAbsent(lockKey, lockToken, CHECKOUT_LOCK_TTL);
-            } catch (RuntimeException failure) {
-                throw new IllegalStateException("Checkout coordination is unavailable", failure);
-            }
-            if (Boolean.TRUE.equals(acquired)) return;
-            if (System.nanoTime() >= deadline) {
-                throw new IllegalStateException("Timed out waiting for the in-progress checkout lease");
-            }
-            try {
-                Thread.sleep(100L);
-            } catch (InterruptedException interrupted) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException("Interrupted while waiting for checkout coordination", interrupted);
-            }
+        final Boolean acquired;
+        try {
+            acquired = redis.opsForValue().setIfAbsent(lockKey, lockToken, CHECKOUT_LOCK_TTL);
+        } catch (RuntimeException failure) {
+            throw new IllegalStateException("Checkout coordination is unavailable", failure);
+        }
+        if (!Boolean.TRUE.equals(acquired)) {
+            // Fail quickly; Kafka redelivery provides the retry without blocking a
+            // consumer thread or risking max.poll.interval.ms during lease waits.
+            throw new IllegalStateException("Checkout creation is already in progress; retry the event");
         }
     }
 
