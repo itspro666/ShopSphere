@@ -131,6 +131,19 @@ class AuthAbuseProtectionInterceptorTest {
         verifyNoInteractions(redis);
     }
 
+    @Test
+    void rejectsHostnameLikeHexValueWithoutAttemptingRedisLookup() throws Exception {
+        StringRedisTemplate redis = mock(StringRedisTemplate.class);
+        AuthAbuseProtectionInterceptor interceptor = interceptor(redis, true);
+        MockHttpServletRequest request = request("/api/auth/login");
+        request.addHeader("CF-Connecting-IP", "deadbeef");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        assertFalse(interceptor.preHandle(request, response, new Object()));
+        assertEquals(400, response.getStatus());
+        verifyNoInteractions(redis);
+    }
+
     private AuthAbuseProtectionInterceptor interceptor(StringRedisTemplate redis, boolean trustProxy) {
         return new AuthAbuseProtectionInterceptor(redis, trustProxy);
     }
