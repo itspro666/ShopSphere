@@ -2,7 +2,7 @@
 
 ## Purpose and operating rules
 
-Use this runbook only for an authorized operator investigating a payment, refund, or notification that appears stuck. The endpoints described below are ADMIN-only. They are operational controls, not normal customer checkout actions.
+Read [PAYMENT_LIFECYCLE.md](PAYMENT_LIFECYCLE.md) first for the current checkout/payment/refund state map. Use this runbook only for an authorized operator investigating a payment, refund, or notification that appears stuck. The endpoints described below are ADMIN-only. They are operational controls, not normal customer checkout actions.
 
 - First inspect the order and payment in the provider dashboard and ShopSphere records. Compare order ID, provider order/payment/refund IDs, amount, and currency.
 - Never mark a payment captured or a refund processed manually in the database.
