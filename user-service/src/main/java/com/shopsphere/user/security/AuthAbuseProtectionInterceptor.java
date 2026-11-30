@@ -2,12 +2,15 @@ package com.shopsphere.user.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataAccessException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+import java.net.InetAddress;
+import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -15,8 +18,10 @@ import java.util.HexFormat;
 import java.util.List;
 
 /**
- * Redis-backed, per-source throttling for public credential and OTP endpoints.
- * Uses the socket peer address; forwarded headers are deliberately not trusted here.
+ * Redis-backed throttling for public credential and OTP endpoints.
+ *
+ * The Cloudflare client address is accepted only when the deployment explicitly enables
+ * the trusted-ingress contract. Otherwise the socket peer address is used.
  */
 @Component
 public class AuthAbuseProtectionInterceptor implements HandlerInterceptor {
@@ -27,9 +32,14 @@ public class AuthAbuseProtectionInterceptor implements HandlerInterceptor {
 
     private static final String PREFIX = "shopsphere:security:auth-rate:";
     private final StringRedisTemplate redis;
+    private final boolean trustCloudflareConnectingIp;
 
-    public AuthAbuseProtectionInterceptor(StringRedisTemplate redis) {
+    public AuthAbuseProtectionInterceptor(
+            StringRedisTemplate redis,
+            @Value("${app.security.auth-rate-limit-trust-cf-connecting-ip:false}")
+            boolean trustCloudflareConnectingIp) {
         this.redis = redis;
+        this.trustCloudflareConnectingIp = trustCloudflareConnectingIp;
     }
 
     @Override
@@ -53,9 +63,16 @@ public class AuthAbuseProtectionInterceptor implements HandlerInterceptor {
             return true;
         }
 
-        // Do not trust X-Forwarded-For unless a trusted-proxy contract is explicitly configured.
-        String source = request.getRemoteAddr();
-        String key = PREFIX + endpoint + ":" + sha256(source == null ? "unknown" : source);
+        final String source;
+        try {
+            source = sourceAddress(request);
+        } catch (IllegalArgumentException invalidTrustedAddress) {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "Invalid trusted client address");
+            return false;
+        }
+
+        String key = PREFIX + endpoint + ":" + sha256(source);
         Long count;
         try {
             count = redis.execute(INCREMENT_WITH_TTL, List.of(key), Integer.toString(windowSeconds));
@@ -79,6 +96,29 @@ public class AuthAbuseProtectionInterceptor implements HandlerInterceptor {
             return false;
         }
         return true;
+    }
+
+    private String sourceAddress(HttpServletRequest request) {
+        String remoteAddress = request.getRemoteAddr();
+        if (!trustCloudflareConnectingIp) {
+            return remoteAddress == null || remoteAddress.isBlank() ? "unknown" : remoteAddress;
+        }
+
+        String forwardedAddress = request.getHeader("CF-Connecting-IP");
+        if (forwardedAddress == null || forwardedAddress.isBlank()) {
+            return remoteAddress == null || remoteAddress.isBlank() ? "unknown" : remoteAddress;
+        }
+
+        String candidate = forwardedAddress.trim();
+        // Restrict parsing to IP-literal characters so InetAddress never performs DNS lookup.
+        if (candidate.length() > 45 || !candidate.matches("[0-9A-Fa-f:.]+")) {
+            throw new IllegalArgumentException("Malformed CF-Connecting-IP");
+        }
+        try {
+            return InetAddress.getByName(candidate).getHostAddress();
+        } catch (UnknownHostException invalidAddress) {
+            throw new IllegalArgumentException("Malformed CF-Connecting-IP", invalidAddress);
+        }
     }
 
     private String sha256(String value) {
