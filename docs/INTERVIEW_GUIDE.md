@@ -37,7 +37,7 @@ For a real production deployment, each service would need independently managed 
 5. Other services use shared JWT verification components to authenticate protected requests.
 6. Password reset/change invalidates older sessions through a token-version mechanism.
 
-Interview concepts: authentication vs authorization, password hashing vs encryption, JWT claims and expiry, OTP hashing/expiry/attempt limits, and token revocation trade-offs.
+Interview concepts: authentication vs authorization, password hashing vs encryption, JWT claims and expiry, OTP hashing/expiry/attempt limits, and token revocation trade-offs. See [Session Lifecycle](security/SESSION_LIFECYCLE.md) for the token-version design, Redis durability contract, and operational acceptance checks.
 
 ### B. Order and inventory saga
 
