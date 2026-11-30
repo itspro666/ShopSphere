@@ -130,6 +130,7 @@ Frontend setup and scripts are documented in [frontend/README.md](frontend/READM
 - [Project interview guide](docs/INTERVIEW_GUIDE.md) — architecture walkthrough, key engineering decisions, sample explanation, and honest limitations.
 - [Resume-ready project entry](docs/RESUME_PROJECT_ENTRY.md) — concise experience/project wording for a Java Backend Developer resume.
 - [Payment lifecycle](docs/operations/PAYMENT_LIFECYCLE.md) — order, payment, webhook, and refund state flow.
+- [Session lifecycle](docs/security/SESSION_LIFECYCLE.md) — JWT expiry, Redis token-version revocation, and durability requirements.
 - [Implementation roadmap](IMPLEMENTATION_ROADMAP.md) — active phases, remaining work, and acceptance criteria.
 
 ## Current scope and limitations
