@@ -28,7 +28,7 @@ import java.util.UUID;
 @Component
 public class PaymentCheckoutCreationListener {
     private static final Duration CHECKOUT_LOCK_TTL = Duration.ofSeconds(60);
-        private static final String CHECKOUT_LOCK_PREFIX = "shopsphere:payment-checkout:create:";
+    private static final String CHECKOUT_LOCK_PREFIX = "shopsphere:payment-checkout:create:";
     private static final DefaultRedisScript<Long> RELEASE_LOCK = new DefaultRedisScript<>(
             "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end",
             Long.class);
