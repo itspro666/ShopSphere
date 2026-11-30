@@ -24,6 +24,11 @@ public record EventEnvelope(
         }
     }
 
+    /** Source-compatible constructor for internal callers that still build version-1 events. */
+    public EventEnvelope(String eventId, String type, String aggregateId, Instant occurredAt, JsonNode payload) {
+        this(eventId, type, aggregateId, occurredAt, payload, CURRENT_SCHEMA_VERSION);
+    }
+
     public void requireSupportedSchemaVersion() {
         if (schemaVersion != CURRENT_SCHEMA_VERSION) {
             throw new IllegalArgumentException("Unsupported event schema version: " + schemaVersion);
