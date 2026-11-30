@@ -110,15 +110,45 @@ public class AuthAbuseProtectionInterceptor implements HandlerInterceptor {
         }
 
         String candidate = forwardedAddress.trim();
-        // Restrict parsing to IP-literal characters so InetAddress never performs DNS lookup.
         if (candidate.length() > 45 || !candidate.matches("[0-9A-Fa-f:.]+")) {
             throw new IllegalArgumentException("Malformed CF-Connecting-IP");
         }
-        try {
-            return InetAddress.getByName(candidate).getHostAddress();
-        } catch (UnknownHostException invalidAddress) {
-            throw new IllegalArgumentException("Malformed CF-Connecting-IP", invalidAddress);
+
+        // A colon is required before invoking InetAddress: this guarantees the value is
+        // parsed as an IPv6 literal rather than treated as a DNS hostname.
+        if (candidate.indexOf(':') >= 0) {
+            try {
+                return InetAddress.getByName(candidate).getHostAddress();
+            } catch (UnknownHostException invalidAddress) {
+                throw new IllegalArgumentException("Malformed CF-Connecting-IP", invalidAddress);
+            }
         }
+
+        // Parse IPv4 ourselves; never permit InetAddress to resolve a bare hostname or
+        // a shortened numeric form such as "127.1".
+        String[] octets = candidate.split("\\\\.", -1);
+        if (octets.length != 4) {
+            throw new IllegalArgumentException("Malformed CF-Connecting-IP");
+        }
+        StringBuilder normalized = new StringBuilder();
+        for (int index = 0; index < octets.length; index++) {
+            String octet = octets[index];
+            if (octet.isEmpty() || octet.length() > 3 || !octet.matches("[0-9]+")) {
+                throw new IllegalArgumentException("Malformed CF-Connecting-IP");
+            }
+            int value;
+            try {
+                value = Integer.parseInt(octet);
+            } catch (NumberFormatException invalidOctet) {
+                throw new IllegalArgumentException("Malformed CF-Connecting-IP", invalidOctet);
+            }
+            if (value > 255) {
+                throw new IllegalArgumentException("Malformed CF-Connecting-IP");
+            }
+            if (index > 0) normalized.append('.');
+            normalized.append(value);
+        }
+        return normalized.toString();
     }
 
     private String sha256(String value) {
