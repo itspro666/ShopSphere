@@ -345,3 +345,8 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Updated the registration privacy test for dummy-hash initialization and added `AuthServiceLoginTimingTest` to assert unknown-account requests perform password verification.
 - This reduces a direct timing oracle but does not promise perfectly constant response time. No migration or API contract change.
 - No tests, builds, local verification, or GitHub Actions were run, in accordance with the project instruction. Phase 1 remains IN PROGRESS.
+
+## Payment administration gateway routing (2026-11-30)
+- Cross-service routing review found that Payment Service exposes ADMIN-only payment/refund reconciliation and notification-outbox endpoints under `/api/admin/**`, but the API gateway only proxied `/api/payments/**` and webhook paths to Payment Service. Those admin operations therefore returned the gateway's default 404 when accessed through the frontend/gateway.
+- Added an explicit `/api/admin/**` Nginx location that proxies to Payment Service and preserves the existing request metadata headers. The Payment Service security chain still requires `ROLE_ADMIN`; the route itself adds no authorization bypass.
+- No database migration or API contract change. Nginx config validation and end-to-end routing checks have not been run. No tests, builds, or GitHub Actions were run. Phase 1 remains IN PROGRESS.
