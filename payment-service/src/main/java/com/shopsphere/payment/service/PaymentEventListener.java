@@ -58,6 +58,7 @@ public class PaymentEventListener {
                 || event.payload() == null || !event.payload().isObject()) {
             throw new IllegalArgumentException("Event envelope is missing a valid ID, type, aggregate, or object payload");
         }
+        event.requireSupportedSchemaVersion();
     }
 
     private void validateAggregateReference(EventEnvelope event) {
