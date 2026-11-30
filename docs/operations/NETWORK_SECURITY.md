@@ -43,3 +43,12 @@ These checks have not been run as part of this implementation increment.
 
 
 The Nginx fallback is a coarse per-proxy-peer bucket when Cloudflare metadata is absent (for example, local development behind the frontend proxy); it is a fail-safe fallback, not a substitute for the production Cloudflare visitor-IP contract.
+
+
+## Redis session-version state durability
+
+Redis also stores per-user JWT session-version values used by the shared authentication filter. These values are security state, not disposable cache entries: loss or eviction of an acknowledged revocation could make an older access token valid again if its version matched the restored value.
+
+The active `docker-compose.yml` configures AOF persistence, `appendfsync always`, and `maxmemory-policy noeviction` for this reason. Synchronous fsync increases write latency and is a deliberate local Compose trade-off. Production must provide an equivalent durable, non-evicting store for session-version state. Do not flush or restore stale Redis data while continuing to trust the current JWT signing key. If the session-version dataset is lost or integrity is uncertain, rotate the shared JWT signing key across all validating services as a coordinated operation to invalidate outstanding tokens.
+
+See [Session Lifecycle](../security/SESSION_LIFECYCLE.md) for the token contract and acceptance checks. Redis restart, persistence, failure, and cross-service revocation checks remain unverified.
