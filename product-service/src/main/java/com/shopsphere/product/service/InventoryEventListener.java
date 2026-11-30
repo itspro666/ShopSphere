@@ -67,6 +67,7 @@ public class InventoryEventListener {
                 || event.payload() == null || !event.payload().isObject()) {
             throw new IllegalArgumentException("Order event envelope is missing a valid ID, type, aggregate, or object payload");
         }
+        event.requireSupportedSchemaVersion();
     }
 
     private void validateAggregateReference(EventEnvelope event) {
