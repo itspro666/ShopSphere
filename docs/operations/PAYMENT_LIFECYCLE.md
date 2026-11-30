@@ -89,13 +89,13 @@ COD does not create a Razorpay provider order and does not use the online verifi
 
 ## Event contract and delivery guarantees
 
-The shared envelope currently carries `eventId`, `type`, `aggregateId`, `occurredAt`, and `payload`. The consumers validate required envelope fields and compare payload `orderId` with the aggregate ID for order-scoped event types.
+The shared envelope carries `schemaVersion`, `eventId`, `type`, `aggregateId`, `occurredAt`, and `payload`. New outbox events are written as schema version 1. Consumers reject unsupported versions before claiming or applying an event. For backward compatibility, an older event with no `schemaVersion` is interpreted as version 1; future incompatible event shapes must use an explicit new version and a compatible consumer rollout. Consumers also validate required envelope fields and compare payload `orderId` with the aggregate ID for order-scoped event types.
 
 - Producers write state changes and outbox events in the same DB transaction.
 - Consumers claim event IDs in their DB transaction with the state change, so duplicate delivery is idempotent.
 - Outbox ordering is maintained per aggregate; a blocked/dead-lettered predecessor prevents later events for that aggregate from being published until operator replay.
 - Kafka retries and dead-letter handling are part of recovery; provider operations must remain idempotent across redelivery.
-- The current envelope does not yet contain an explicit schema-version field. Versioned event evolution remains an open Phase 1C item; consumers must not assume a version field exists.
+- Schema version 1 is now explicit for new events. Missing versions are defaulted to version 1 for messages already in Kafka/outbox storage; unsupported explicit versions fail closed. A migration strategy for introducing a future version 2 remains an operational rollout requirement.
 
 ## Operational recovery
 
