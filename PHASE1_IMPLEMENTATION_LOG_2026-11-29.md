@@ -368,3 +368,12 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added unexecuted regression-test source for valid captured webhooks, capture after an out-of-order failure, and a delayed failure after capture; these verify the intended monotonic payment transition behavior when the user later runs the suite.
 - Source inspection found a literal escaped newline in PaymentEventListener's amount-bound condition, which would prevent Java compilation. Replaced it with a real newline. No build was run, so compilation is not claimed as verified.
 - No migration or API contract change. Tests, builds, provider sandbox, webhook delivery, and end-to-end saga behavior remain unverified. Phase 1 remains IN PROGRESS.
+
+
+## Kafka event schema-version contract (2026-11-30)
+- Added `schemaVersion: 1` to newly serialized transactional outbox envelopes and extended the shared `EventEnvelope` record with a version field.
+- For backward compatibility, an absent version is normalized to version 1, preserving already-persisted outbox payloads and Kafka messages that are still in flight. A five-argument constructor remains available for existing source callers.
+- Order, Product inventory, Payment order-event, and Payment checkout consumers now reject unsupported explicit schema versions before claiming event IDs or applying side effects.
+- Added unexecuted test-source coverage for unsupported-version rejection and legacy messages with no version field.
+- Updated `docs/operations/PAYMENT_LIFECYCLE.md` with the version-1 contract and forward-version rollout rule.
+- No database migration or topic change. Mixed-version deployment, Jackson compatibility, Kafka replay, and end-to-end consumer behavior have not been verified. No tests/builds/CI were run; Phase 1 remains IN PROGRESS.
