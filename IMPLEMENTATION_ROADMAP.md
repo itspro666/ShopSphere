@@ -117,6 +117,8 @@ This baseline was derived from the initial repository review. Agents must re-che
 - [ ] Security/payment design and operational recovery notes are documented.
 
 **Evidence / Notes:**
+- Added source-level payment webhook regression cases for valid capture, capture arriving after a previously processed failure, and a delayed failure arriving after capture. These test sources are not executed by instruction. During this review, a literal escaped newline was found in the payment event listener's amount validation expression and corrected to a real source newline; no build was run, so compilation remains unverified.
+
 - Added `docs/operations/PAYMENT_LIFECYCLE.md` as the source-level end-to-end map for online Razorpay checkout, COD, payment/refund state machines, webhook behavior, inventory expiry, late-capture compensation, idempotency, event ordering, and operational recovery. It explicitly records the current lack of an event schema-version field and the verification boundaries. This satisfies the documentation artifact for the lifecycle mapping task only; code review, provider sandbox/integration verification, and all Phase 1 exit criteria remain open.
   
 - Started JWT session-version revocation using shared Redis state. Newly issued access tokens carry a token-version claim; all services using the shared JWT verifier reject tokens whose version is stale. Password reset and password change increment the user's version, invalidating previously issued access tokens. Redis errors fail closed.  
