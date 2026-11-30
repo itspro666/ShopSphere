@@ -1,6 +1,7 @@
 package com.shopsphere.payment.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopsphere.common.events.EventEnvelope;
 import com.shopsphere.common.outbox.OutboxService;
 import com.shopsphere.common.outbox.ProcessedEventRepository;
 import com.shopsphere.payment.domain.PaymentRecord;
@@ -12,6 +13,52 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.*;
 
 class PaymentEventListenerIdempotencyTest {
+
+    @Test
+    void unsupportedSchemaVersionIsRejectedBeforeClaimOrSideEffects() {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        RefundExecutionService refunds = mock(RefundExecutionService.class);
+        OutboxService outbox = mock(OutboxService.class);
+        PaymentProvider provider = mock(PaymentProvider.class);
+        NotificationOutboxService notifications = mock(NotificationOutboxService.class);
+        PaymentEventListener listener = new PaymentEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, refunds, outbox, provider, notifications);
+
+        assertThrows(IllegalArgumentException.class, () -> listener.onOrderEvent("""
+                {
+                  "schemaVersion": 2,
+                  "eventId": "88888888-8888-4888-8888-888888888888",
+                  "type": "PaymentRequested",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": {
+                    "orderId": "order-1",
+                    "userId": "user-1",
+                    "userEmail": "customer@example.com",
+                    "amount": "100.00",
+                    "currency": "INR",
+                    "paymentMethod": "RAZORPAY"
+                  }
+                }
+                """));
+
+        verifyNoInteractions(processed, refunds, outbox, provider, notifications);
+    }
+
+    @Test
+    void legacyEventWithoutSchemaVersionDefaultsToVersionOne() throws Exception {
+        EventEnvelope event = new ObjectMapper().findAndRegisterModules().readValue("""
+                {
+                  "eventId": "99999999-9999-4999-8999-999999999999",
+                  "type": "PaymentRequested",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": { "orderId": "order-1" }
+                }
+                """, EventEnvelope.class);
+
+        assertEquals(EventEnvelope.CURRENT_SCHEMA_VERSION, event.schemaVersion());
+    }
 
     @Test
     void duplicateEventClaimSkipsAllPaymentAndNotificationEffects() throws Exception {
