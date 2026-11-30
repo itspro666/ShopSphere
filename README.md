@@ -1,4 +1,4 @@
-# ShopSphere — Microservices Interview Project (V3)
+# ShopSphere — Microservices Project
 
 A backend-first, independently deployable Spring Boot microservices platform. This V3 is a substantial replacement for the earlier single-module starter. It is designed for an interview portfolio and local development on Java 21 / Windows 11.
 
