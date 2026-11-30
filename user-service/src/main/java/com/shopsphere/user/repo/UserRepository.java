@@ -14,6 +14,12 @@ public interface UserRepository extends JpaRepository<UserAccount, String> {
 
     boolean existsByEmail(String email);
 
+    boolean existsByPhoneAndIdNot(String phone, String id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select account from UserAccount account where account.id = :id")
+    Optional<UserAccount> findByIdForUpdate(@Param("id") String id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select account from UserAccount account where account.email = :email")
     Optional<UserAccount> findByEmailForUpdate(@Param("email") String email);

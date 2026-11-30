@@ -12,6 +12,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.slf4j.Logger;
@@ -74,6 +75,7 @@ public class AdminCatalogService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
     public ProductPage page(String query, int page, int size) {
         int safePage = Math.max(0, page);
         int safeSize = Math.max(1, Math.min(size, 100));
@@ -87,6 +89,7 @@ public class AdminCatalogService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
     public ProductSummary summary() {
         long total = products.count();
         long active = products.countByActiveTrue();
@@ -97,12 +100,14 @@ public class AdminCatalogService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
     public List<AdminProductView> lowStock() {
         return products.findTop8ByActiveTrueAndAvailableStockLessThanEqualOrderByAvailableStockAsc(5)
                 .stream().map(this::view).toList();
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public AdminProductView create(CreateAdminProductRequest request) {
         String sku = request.sku().trim();
         if (products.existsBySkuIgnoreCase(sku)) {
@@ -120,6 +125,7 @@ public class AdminCatalogService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public AdminProductView update(String id, UpdateAdminProductRequest request) {
         Product product = findLockedProduct(id);
         String sku = request.sku().trim();
@@ -138,6 +144,7 @@ public class AdminCatalogService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public AdminProductView changeStatus(String id, ProductStatusRequest request) {
         Product product = findLockedProduct(id);
         boolean active = Boolean.TRUE.equals(request.active());
@@ -157,6 +164,7 @@ public class AdminCatalogService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public ProductDeleteResult permanentlyDelete(String id, PermanentDeleteRequest request) {
         Product product = findLockedProduct(id);
         long openReservations = reservations.countOpenReservationItemsForProduct(id);
@@ -183,6 +191,7 @@ public class AdminCatalogService {
     }
 
     @Transactional(readOnly = true)
+    @PreAuthorize("hasRole('ADMIN')")
     public AdminProductAuditPage deletionAudit(int page, int size) {
         int safePage = Math.max(0, page);
         int safeSize = Math.max(1, Math.min(size, 100));
@@ -219,6 +228,7 @@ public class AdminCatalogService {
         }
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     public String csvTemplate() {
         return TEMPLATE;
     }
@@ -228,6 +238,7 @@ public class AdminCatalogService {
      * short database transaction. Remote calls are deliberately outside a DB
      * transaction. If validation or persistence fails, staged media is deleted.
      */
+    @PreAuthorize("hasRole('ADMIN')")
     public BulkImportResult importCsv(String rawCsv) {
         if (!importLock.tryAcquire()) {
             throw new AdminOperationConflictException("Another bulk product import is already being processed. Please retry after it finishes.");

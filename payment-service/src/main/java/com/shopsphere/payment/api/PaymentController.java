@@ -1,10 +1,84 @@
 package com.shopsphere.payment.api;
-import com.shopsphere.payment.api.PaymentDtos.*;import com.shopsphere.payment.service.PaymentService;import jakarta.validation.Valid;import org.springframework.beans.factory.annotation.Value;import org.springframework.http.MediaType;import org.springframework.web.bind.annotation.*;import java.util.Map;
-@RestController public class PaymentController {
- private final PaymentService service;private final String mode;
- public PaymentController(PaymentService service,@Value("${app.payment.provider:mock}") String mode){this.service=service;this.mode=mode;}
- @PostMapping("/api/payments/verify") public Map<String,Object> verify(@Valid @RequestBody VerifyRequest r){return service.verify(r);}
- @PostMapping("/api/payments/mock/complete") public Map<String,Object> mock(@Valid @RequestBody MockCompleteRequest r){return service.completeMock(r);}
- @PostMapping(value="/api/webhooks/razorpay",consumes=MediaType.APPLICATION_JSON_VALUE) public Map<String,String> webhook(@RequestBody String body,@RequestHeader("X-Razorpay-Signature") String signature)throws Exception{service.webhook(body,signature);return Map.of("status","accepted");}
- @GetMapping("/api/payments/mode") public Map<String,String> mode(){return Map.of("provider",mode,"warning","Mock mode is a development simulation, not a real charge.");}
+
+import com.shopsphere.payment.api.PaymentDtos.*;
+import com.shopsphere.payment.service.PaymentService;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.Map;
+import java.util.List;
+
+@RestController
+public class PaymentController {
+    private final PaymentService service;
+    private final String mode;
+
+    public PaymentController(PaymentService service,
+                             @Value("${app.payment.provider}") String mode) {
+        this.service = service;
+        this.mode = mode;
+    }
+
+    @PostMapping("/api/payments/verify")
+    public Map<String, Object> verify(@Valid @RequestBody VerifyRequest request) {
+        return service.verify(request);
+    }
+
+    @PostMapping("/api/payments/mock/complete")
+    public Map<String, Object> mock(@Valid @RequestBody MockCompleteRequest request) {
+        return service.completeMock(request);
+    }
+
+    @PostMapping(value = "/api/webhooks/razorpay", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public Map<String, String> webhook(
+            @RequestBody String body,
+            @RequestHeader("X-Razorpay-Signature") String signature,
+            @RequestHeader("x-razorpay-event-id") String eventId) throws Exception {
+        service.webhook(body, signature, eventId);
+        return Map.of("status", "accepted");
+    }
+
+    @GetMapping("/api/admin/payments/{orderId}/reconciliation-audit")
+    public List<PaymentReconciliationAuditEntry> paymentReconciliationAudit(@PathVariable String orderId) {
+        return service.paymentReconciliationAudit(orderId);
+    }
+
+    @PostMapping("/api/admin/payments/{orderId}/reconcile")
+    public com.shopsphere.payment.service.PaymentReconciliationService.PaymentReconciliationResult reconcilePayment(
+            @PathVariable String orderId) {
+        return service.reconcilePayment(orderId);
+    }
+
+    @GetMapping("/api/admin/payments/refunds")
+    public List<RefundCase> refundCases() {
+        return service.refundCases();
+    }
+
+    @GetMapping("/api/admin/payments/refunds/{orderId}/audit")
+    public List<RefundAuditEntry> refundAudit(@PathVariable String orderId) {
+        return service.refundAudit(orderId);
+    }
+
+    @PostMapping("/api/admin/payments/refunds/{orderId}/reconcile")
+    public RefundCase reconcileRefund(@PathVariable String orderId) {
+        return service.reconcileRefund(orderId);
+    }
+
+    @PostMapping("/api/admin/payments/refunds/{orderId}/retry")
+    public Map<String, String> retryRefund(@PathVariable String orderId) {
+        return service.retryRefund(orderId);
+    }
+
+    @PostMapping("/api/admin/payments/refunds/{orderId}/resume")
+    public Map<String, String> resumeRefund(@PathVariable String orderId) {
+        return service.resumeRefund(orderId);
+    }
+
+    @GetMapping("/api/payments/mode")
+    public Map<String, String> mode() {
+        return Map.of("provider", mode,
+                "warning", "Mock mode is a development simulation, not a real charge.");
+    }
 }

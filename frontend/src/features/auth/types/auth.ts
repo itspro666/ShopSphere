@@ -55,3 +55,40 @@ export interface OAuthProviderAvailability {
 export interface OAuthExchangeRequest {
     code: string
 }
+
+
+export type LoginResultStatus =
+    | 'AUTHENTICATED'
+    | 'ADMIN_MFA_REQUIRED'
+    | 'ADMIN_MFA_ENROLLMENT_REQUIRED'
+
+export interface LoginResult {
+    status: LoginResultStatus
+    auth: AuthResponse | null
+    mfaTicket: string | null
+    ticketExpiresInSeconds: number
+}
+
+export interface AdminMfaTicketRequest {
+    ticket: string
+}
+
+export interface AdminMfaCodeRequest extends AdminMfaTicketRequest {
+    code: string
+}
+
+export interface AdminMfaEnrollmentStart {
+    secret: string
+    otpauthUri: string
+    expiresInSeconds: number
+}
+
+export interface AdminMfaCompletion {
+    auth: AuthResponse
+    recoveryCodes: string[]
+    recoveryCodeUsed: boolean
+}
+
+export interface AdminMfaRecoveryCodes {
+    recoveryCodes: string[]
+}

@@ -7,6 +7,7 @@ import com.shopsphere.product.domain.Product;
 import com.shopsphere.product.repo.ProductRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -85,6 +86,7 @@ public class CatalogService {
     }
 
     @Transactional
+    @PreAuthorize("hasRole('ADMIN')")
     public ProductView create(CreateProduct request) {
         String sku = request.sku().trim();
         if (repo.existsBySkuIgnoreCase(sku)) {
