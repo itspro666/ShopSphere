@@ -20,6 +20,7 @@ public class AuthService {
     private final OtpService otp;
     private final JwtTokenService tokens;
     private final AdminMfaService adminMfa;
+    private final String dummyPasswordHash;
 
     public AuthService(UserRepository users, PendingRegistrationRepository pending,
                        PasswordEncoder encoder, OtpService otp, JwtTokenService tokens,
@@ -30,6 +31,9 @@ public class AuthService {
         this.otp = otp;
         this.tokens = tokens;
         this.adminMfa = adminMfa;
+        // Perform the same BCrypt work for unknown accounts as for known accounts.
+        // The random value is never used for authentication and its hash is process-local.
+        this.dummyPasswordHash = encoder.encode(UUID.randomUUID().toString());
     }
 
     @Transactional
@@ -64,8 +68,13 @@ public class AuthService {
 
     @Transactional
     public LoginResult login(LoginRequest request) {
-        UserAccount user = users.findByEmailForUpdate(norm(request.email()))
-                .orElseThrow(() -> new IllegalArgumentException("Invalid email or password"));
+        UserAccount user = users.findByEmailForUpdate(norm(request.email())).orElse(null);
+        if (user == null) {
+            // Avoid a fast path for unknown emails that would make account discovery
+            // possible through response-time differences.
+            encoder.matches(request.password(), dummyPasswordHash);
+            throw new IllegalArgumentException("Invalid email or password");
+        }
         if (!encoder.matches(request.password(), user.getPasswordHash())
                 || !user.isEnabled() || !user.isEmailVerified()) {
             throw new IllegalArgumentException("Invalid email or password");
