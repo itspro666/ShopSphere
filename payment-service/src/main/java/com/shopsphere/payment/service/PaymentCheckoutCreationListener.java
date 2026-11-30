@@ -77,6 +77,7 @@ public class PaymentCheckoutCreationListener {
         if (event == null) {
             throw new IllegalArgumentException("Checkout event must not be null");
         }
+        event.requireSupportedSchemaVersion();
         if (!"PaymentCheckoutRequested".equals(event.type())) return;
         if (event.eventId() == null || event.eventId().isBlank()
                 || event.eventId().length() > 36 || event.aggregateId() == null
