@@ -9,6 +9,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
+import static org.mockito.ArgumentMatchers.anyString;
 
 class AuthServiceRegistrationPrivacyTest {
 
@@ -29,6 +30,7 @@ class AuthServiceRegistrationPrivacyTest {
                         "Existing", "existing@example.com", "StrongPassword1!", null));
 
         assertEquals("If the address can be registered, a verification code will be sent.", response);
-        verifyNoInteractions(pending, encoder, otp);
+        verifyNoInteractions(pending, otp);
+        verify(encoder).encode(anyString());
     }
 }
