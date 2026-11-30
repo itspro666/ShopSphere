@@ -360,3 +360,11 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - No database migration or API contract change. This contract is valid only when Cloudflare overwrites the header, production traffic reaches the gateway exclusively through the trusted tunnel, and service ports are not publicly exposed. Compose/Nginx/runtime topology and rate-limit behavior remain unverified. No tests, builds, or GitHub Actions were run; Phase 1 remains IN PROGRESS.
 
 - Gateway rate-limit key hardening: Nginx now falls back to the socket peer address when CF-Connecting-IP is absent, preventing an empty-key request from bypassing Nginx request accounting. This fallback is intentionally coarse behind a local frontend proxy; production still requires Cloudflare visitor metadata. Nginx syntax/runtime validation was not run.
+
+
+## Payment lifecycle mapping and webhook source hardening (2026-11-30)
+- Added `docs/operations/PAYMENT_LIFECYCLE.md`, documenting the current order/payment/refund states, online Razorpay sequence, COD sequence, webhook handling, expiry/cancellation races, late-capture compensation, outbox/deduplication behavior, operational boundaries, and the current absence of an explicit event schema-version field.
+- Linked the lifecycle map from `docs/operations/PAYMENT_RECOVERY_RUNBOOK.md`.
+- Added unexecuted regression-test source for valid captured webhooks, capture after an out-of-order failure, and a delayed failure after capture; these verify the intended monotonic payment transition behavior when the user later runs the suite.
+- Source inspection found a literal escaped newline in PaymentEventListener's amount-bound condition, which would prevent Java compilation. Replaced it with a real newline. No build was run, so compilation is not claimed as verified.
+- No migration or API contract change. Tests, builds, provider sandbox, webhook delivery, and end-to-end saga behavior remain unverified. Phase 1 remains IN PROGRESS.
