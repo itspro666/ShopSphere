@@ -51,6 +51,14 @@ services:
       - redis-server
       - "--appendonly"
       - "yes"
+      # Session-version increments must be durably acknowledged before password
+      # reset/change transactions commit. The stronger fsync policy trades
+      # write latency for revocation durability in this local Compose profile.
+      - "--appendfsync"
+      - "always"
+      # Never evict security/session-version keys under memory pressure.
+      - "--maxmemory-policy"
+      - "noeviction"
 
     ports:
       - "127.0.0.1:6380:6379"
