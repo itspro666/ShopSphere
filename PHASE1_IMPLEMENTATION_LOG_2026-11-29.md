@@ -338,3 +338,10 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added regression-test source for the competing-delivery fast-fail path, asserting that the competing delivery does not call the provider or claim the event. Test not executed.
 - Source commit: `6cde1e6623cc2a107de79205fc2be74bea5398e1`; test source commit: `a6217b065066452a495fa2f23ac0d1415794341d`.
 - Redis outage behavior, multi-instance lease behavior, lease expiry during provider calls, Kafka retry/backoff policy, and Razorpay integration remain unverified. No tests, builds, migrations, provider calls, Docker checks, or workflows were run. Phase 1 remains IN PROGRESS.
+
+## Unknown-account login timing hardening (2026-11-30)
+- Review found that login for a nonexistent email returned before BCrypt verification, while a known email incurred password-hash verification. Although both paths returned the same error text, the timing difference could help enumerate accounts.
+- `AuthService` now creates a process-local dummy BCrypt hash at service initialization and verifies the submitted password against it when the email lookup returns no account. The response remains the same generic `Invalid email or password` error. No persistent dummy credential or secret is stored.
+- Updated the registration privacy test for dummy-hash initialization and added `AuthServiceLoginTimingTest` to assert unknown-account requests perform password verification.
+- This reduces a direct timing oracle but does not promise perfectly constant response time. No migration or API contract change.
+- No tests, builds, local verification, or GitHub Actions were run, in accordance with the project instruction. Phase 1 remains IN PROGRESS.
