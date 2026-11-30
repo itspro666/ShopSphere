@@ -54,6 +54,9 @@ spring:
       mail.smtp.starttls.required: true
 app:
   environment: "${APP_ENV:development}"
+  security:
+    # Trust CF-Connecting-IP only when the service is reachable exclusively through the Cloudflare-backed gateway.
+    auth-rate-limit-trust-cf-connecting-ip: "${AUTH_RATE_LIMIT_TRUST_CLOUDFLARE_IP:false}"
   admin-bootstrap:
     enabled: ${ADMIN_BOOTSTRAP_ENABLED:false}
     email: "${ADMIN_BOOTSTRAP_EMAIL:}"
