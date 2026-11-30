@@ -40,3 +40,6 @@ These checks have not been run as part of this implementation increment.
 - `.env.example` now declares `APP_ENV=development` for local setup. Its sample credentials remain development-only and must all be replaced before deployment.
 - This prevents an incomplete environment from silently selecting a development runtime/payment mode or fallback database credentials. It does not validate the strength or production suitability of values supplied by an operator; deployment secret review remains required.
 - No Compose rendering, container startup, or deployment validation was run.
+
+
+The Nginx fallback is a coarse per-proxy-peer bucket when Cloudflare metadata is absent (for example, local development behind the frontend proxy); it is a fail-safe fallback, not a substitute for the production Cloudflare visitor-IP contract.
