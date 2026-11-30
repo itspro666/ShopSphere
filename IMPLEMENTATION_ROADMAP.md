@@ -165,6 +165,8 @@ This baseline was derived from the initial repository review. Agents must re-che
 - The OAuth success handler now rejects absent, blank, or non-String email attributes and normalizes valid email identifiers with `Locale.ROOT`, avoiding host-default-locale-dependent account lookup.
 - Source-only commit: `717dd06170ed9fe6a3f7fe09d8f1e4f3029d222d`. No test/build/provider verification was run; all OAuth callback acceptance checks remain pending.
 
+- Authentication abuse-control proxy identity follow-up: the User Service now uses the Cloudflare visitor IP for its Redis login/OTP buckets only when the explicit AUTH_RATE_LIMIT_TRUST_CLOUDFLARE_IP setting is enabled. The Docker Compose topology enables it because the dedicated gateway_user network contains only the gateway and User Service; the gateway explicitly preserves CF-Connecting-IP. The application validates the value as an IP literal, rejects malformed non-empty trusted headers, and otherwise falls back to the socket peer. The setting defaults to false outside the documented topology. This closes the shared-gateway-IP bucket issue without trusting arbitrary forwarded headers globally. Tests were added but not executed. No migration or API contract change; deployment topology/header overwrite and Nginx behavior remain verification gates.
+
 ---
 
 ## Phase 2 — Complete Customer Checkout and Purchase Experience
