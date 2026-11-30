@@ -141,6 +141,8 @@ services:
 
     environment:
       APP_ENV: ${APP_ENV:?Configure APP_ENV explicitly}
+      # user-service is isolated behind gateway_user; gateway preserves the Cloudflare visitor IP.
+      AUTH_RATE_LIMIT_TRUST_CLOUDFLARE_IP: "true"
 
       SERVER_PORT: 8081
 
