@@ -377,3 +377,11 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added unexecuted test-source coverage for unsupported-version rejection and legacy messages with no version field.
 - Updated `docs/operations/PAYMENT_LIFECYCLE.md` with the version-1 contract and forward-version rollout rule.
 - No database migration or topic change. Mixed-version deployment, Jackson compatibility, Kafka replay, and end-to-end consumer behavior have not been verified. No tests/builds/CI were run; Phase 1 remains IN PROGRESS.
+
+## JWT session-version durability hardening (2026-12-01)
+
+- Review identified that Redis AOF's default `appendfsync everysec` can lose a recently acknowledged token-version increment after abrupt host failure. That could make an old token version match again after recovery.
+- Active `docker-compose.yml` now configures `appendfsync always` and explicitly sets `maxmemory-policy noeviction`; AOF persistence and the named Redis data volume remain enabled.
+- Added `docs/security/SESSION_LIFECYCLE.md` with the access-token policy, Redis version contract, fail-closed behavior, durability/restore requirements, acceptance checks, and interview explanation. Linked it from `docs/operations/NETWORK_SECURITY.md`, the root README, and the interview guide.
+- No Java behavior, API contract, or database migration changed. Synchronous fsync trades write latency for stronger acknowledged-write durability. Production must provide equivalent durable, non-evicting Redis semantics.
+- Compose rendering, Redis restart/AOF recovery, Redis outage, and multi-service revocation checks were not run. No tests, builds, provider calls, or GitHub Actions were run. Phase 1 remains IN PROGRESS.
