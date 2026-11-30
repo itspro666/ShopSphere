@@ -126,7 +126,7 @@ public class AuthAbuseProtectionInterceptor implements HandlerInterceptor {
 
         // Parse IPv4 ourselves; never permit InetAddress to resolve a bare hostname or
         // a shortened numeric form such as "127.1".
-        String[] octets = candidate.split("\\\\.", -1);
+        String[] octets = candidate.split("\\.", -1);
         if (octets.length != 4) {
             throw new IllegalArgumentException("Malformed CF-Connecting-IP");
         }
