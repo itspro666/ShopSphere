@@ -78,15 +78,14 @@ class PaymentCheckoutCreationListenerTest {
 
 
     @Test
-    void waitsForAnExistingCheckoutLeaseBeforeContinuing() throws Exception {
+    void competingCheckoutDeliveryRetriesWithoutCallingProviderOrClaimingEvent() throws Exception {
         @SuppressWarnings("unchecked")
         ValueOperations<String, String> values = mock(ValueOperations.class);
         org.mockito.Mockito.when(redis.opsForValue()).thenReturn(values);
         org.mockito.Mockito.when(values.setIfAbsent(
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.any(Duration.class))).thenReturn(false, true);
-        org.mockito.Mockito.when(payments.findByOrderId("order-123")).thenReturn(Optional.empty());
+                org.mockito.ArgumentMatchers.any(Duration.class))).thenReturn(false);
 
         ObjectNode payload = mapper.createObjectNode().put("orderId", "order-123");
         EventEnvelope event = new EventEnvelope(
@@ -95,12 +94,10 @@ class PaymentCheckoutCreationListenerTest {
         assertThrows(IllegalStateException.class,
                 () -> listener.createCheckout(mapper.writeValueAsString(event)));
 
-        verify(values, org.mockito.Mockito.times(2)).setIfAbsent(
+        verify(values).setIfAbsent(
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.any(Duration.class));
-        verify(payments).findByOrderId("order-123");
-        verifyNoInteractions(provider, processed, outbox);
+        verifyNoInteractions(provider, payments, processed, outbox);
     }
-
 }
