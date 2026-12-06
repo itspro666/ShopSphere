@@ -32,6 +32,10 @@ public class AdminMfaOperatorRecoveryRequest {
     }
     public void approve(String approver, Instant now) {
         if (!"PENDING".equals(status)) throw new IllegalStateException("Request is not pending");
+        if (approver == null || approver.isBlank()
+                || approver.equals(requesterUserId) || approver.equals(targetUserId)) {
+            throw new IllegalArgumentException("A distinct eligible operator must approve this request");
+        }
         approverUserId=approver; approvedAt=now; status="APPROVED";
     }
     public void cancel(Instant now) {
