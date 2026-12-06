@@ -76,4 +76,28 @@ class AdminMfaRouteSecurityTest {
         mvc.perform(post("/api/auth/admin-mfa/recovery-codes/regenerate"))
                 .andExpect(status().isForbidden());
     }
+    @Test
+    void operatorRecoveryRequestRequiresAuthentication() throws Exception {
+        mvc.perform(post("/api/auth/admin-mfa/operator-recovery/requests")
+                        .contentType("application/json")
+                        .content("{\"targetUserId\":\"admin-2\",\"caseReference\":\"INC-123\",\"reason\":\"Administrator lost authenticator and recovery codes.\",\"currentCode\":\"123456\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotCreateOperatorRecoveryRequest() throws Exception {
+        mvc.perform(post("/api/auth/admin-mfa/operator-recovery/requests")
+                        .contentType("application/json")
+                        .content("{\"targetUserId\":\"admin-2\",\"caseReference\":\"INC-123\",\"reason\":\"Administrator lost authenticator and recovery codes.\",\"currentCode\":\"123456\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void operatorRecoveryApprovalRequiresAuthentication() throws Exception {
+        mvc.perform(post("/api/auth/admin-mfa/operator-recovery/requests/request-1/approve")
+                        .contentType("application/json").content("{\"currentCode\":\"123456\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
 }
