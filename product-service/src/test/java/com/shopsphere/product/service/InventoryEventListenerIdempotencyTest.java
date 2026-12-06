@@ -75,9 +75,12 @@ class InventoryEventListenerIdempotencyTest {
                 """);
 
         verify(processed).claim(eventId);
+        // Existing-reservation idempotency is checked before payload validation;
+        // invalid lines must still be rejected before any catalogue lookup.
+        verify(reservations).findByOrderId("order-1");
         verify(outbox).publishLater(eq(com.shopsphere.common.events.KafkaTopics.INVENTORY_EVENTS),
                 eq("InventoryRejected"), eq("order-1"), any());
-        verifyNoInteractions(products, reservations, cacheInvalidator);
+        verifyNoInteractions(products, cacheInvalidator);
     }
 
     @Test
