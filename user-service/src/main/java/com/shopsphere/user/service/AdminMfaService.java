@@ -64,6 +64,7 @@ public class AdminMfaService {
     private final AdminTotpService totp;
     private final PasswordEncoder passwordEncoder;
     private final StringRedisTemplate redis;
+    private final AdminMfaReplayGuard replayGuard;
     private final JwtTokenService tokens;
 
     public AdminMfaService(AdminMfaCredentialRepository credentials,
@@ -75,6 +76,7 @@ public class AdminMfaService {
                            AdminTotpService totp,
                            PasswordEncoder passwordEncoder,
                            StringRedisTemplate redis,
+                           AdminMfaReplayGuard replayGuard,
                            JwtTokenService tokens) {
         this.credentials = credentials;
         this.recoveryCodes = recoveryCodes;
@@ -85,6 +87,7 @@ public class AdminMfaService {
         this.totp = totp;
         this.passwordEncoder = passwordEncoder;
         this.redis = redis;
+        this.replayGuard = replayGuard;
         this.tokens = tokens;
     }
 
@@ -524,28 +527,8 @@ public class AdminMfaService {
         return principal;
     }
 
-    /**
-     * Claims a verified TOTP time step in Redis before the surrounding database
-     * transaction can commit. The external atomic claim survives a later DB
-     * rollback, preventing the same authenticator code from being replayed after
-     * an unrelated persistence/session-revocation failure.
-     *
-     * A step can remain inside the accepted +/-1 window for at most 90 seconds;
-     * the three-minute TTL safely outlives that acceptance window.
-     */
     private void claimTotpStep(String userId, long acceptedStep) {
-        String key = "shopsphere:admin-mfa:totp-step:" + userId + ":" + acceptedStep;
-        try {
-            Boolean claimed = redis.opsForValue().setIfAbsent(key, "1", Duration.ofMinutes(3));
-            if (!Boolean.TRUE.equals(claimed)) {
-                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                        "Authenticator code has already been used; wait for a new code");
-            }
-        } catch (ResponseStatusException exception) {
-            throw exception;
-        } catch (RuntimeException failure) {
-            throw new IllegalStateException("Administrator MFA replay protection is unavailable", failure);
-        }
+        replayGuard.claim(userId, acceptedStep);
     }
 
     private void verifyOperatorTotp(UserAccount operator, String code) {
