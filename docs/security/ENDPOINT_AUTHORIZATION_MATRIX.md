@@ -1,0 +1,77 @@
+# ShopSphere Endpoint Authorization Matrix
+
+**Review date:** 2026-12-06  
+**Scope:** Source-level route and controller authorization review for the Phase 1 branch.  
+**Status:** Inventory reviewed; runtime authorization verification is still pending.
+
+This matrix records the intended access boundary visible in the current service security configurations and controller/service annotations. It is not a substitute for negative authorization tests or deployment verification.
+
+## User Service
+
+| Route | Access | Enforcement / notes |
+|---|---|---|
+| `POST /api/auth/register/request-otp`, `POST /api/auth/register/verify-otp` | Public | Registration flow; OTP validity and expiry enforced by service. |
+| `POST /api/auth/login` | Public | Credential verification, rate limiting, and restricted admin MFA ticket flow. |
+| `POST /api/auth/password/forgot/request-otp`, `POST /api/auth/password/forgot/reset` | Public | Reset challenge verification; request endpoint is rate-limited. |
+| `GET /api/auth/oauth/providers`, `POST /api/auth/oauth/exchange` | Public | Exchange code is short-lived and single-use. |
+| `/oauth2/**`, `/login/oauth2/**` | Public protocol endpoints | OAuth state/session handling and provider identity validation apply. |
+| `POST /api/auth/admin-mfa/enroll/start`, `/enroll/confirm`, `/challenge` | Public ticket endpoints | Require restricted, short-lived, single-use MFA tickets; they do not accept an ordinary customer session as proof. |
+| `POST /api/auth/admin-mfa/recovery-codes/regenerate` | ADMIN after MFA | HTTP matcher, controller annotation, and service check require an MFA-authenticated administrator. |
+| `GET /api/auth/health`, `/actuator/**`, API docs | Public | Operational endpoints; production exposure should be reviewed separately. |
+| `POST /api/webhooks/whatsapp`, `GET /api/webhooks/whatsapp` | Public provider callback | GET requires configured verify token; POST requires HMAC signature and configured phone-number ID. |
+| Password change, phone OTP, WhatsApp verification request/status, and `/api/users/**` | Authenticated | Default security rule; user identity comes from verified JWT principal. |
+
+## Product Service
+
+| Route | Access | Enforcement / notes |
+|---|---|---|
+| `GET /api/products`, `GET /api/products/categories`, `GET /api/products/{id}` | Public | Active catalogue only. The broad public GET matcher is preceded by explicit admin route matchers. |
+| `GET /media/{filename}` | Public | Reads normalized, server-hosted JPEG media through root-confined storage. |
+| `GET /api/ai/health` | Public | Health endpoint. |
+| `POST /api/ai/ask` | Authenticated | Default security rule. |
+| `POST /api/products` (legacy create) | ADMIN | Explicit HTTP matcher, controller annotation, and service annotation. |
+| `/api/products/admin` and `/api/products/admin/**` | ADMIN | Explicit HTTP matcher plus controller and service-level checks for administrative operations. |
+| `/actuator/**`, API docs | Public in current configuration | Production exposure should be reviewed separately. |
+
+## Order Service
+
+| Route | Access | Enforcement / notes |
+|---|---|---|
+| `/api/cart/**` | Authenticated | All cart operations derive the account ID from the verified JWT principal. |
+| `/api/orders/**` | Authenticated | Create, checkout, history, detail, and cancellation are scoped to the authenticated user in the service layer. |
+| `/actuator/**`, API docs | Public in current configuration | Production exposure should be reviewed separately. |
+
+No separate Order Service customer-facing admin controller was found in the reviewed source tree.
+
+## Payment Service
+
+| Route | Access | Enforcement / notes |
+|---|---|---|
+| `/api/payments/**` | Authenticated | Verification and mock completion load payment records by order ID and authenticated user ID. Mock completion is restricted to explicit development mock mode. |
+| `/api/webhooks/razorpay` | Public provider callback | Signature and provider event ID are required; event claim and payment/refund state changes share a transaction. |
+| `/api/admin/**` | ADMIN | Explicit HTTP role matcher; administrative services also apply method-level ADMIN checks. |
+| `/actuator/**`, API docs | Public in current configuration | Production exposure should be reviewed separately. |
+
+## Shared transactional-outbox administration
+
+The common module exposes `/api/admin/outbox/dead` and `POST /api/admin/outbox/{id}/replay`. The controller is class-level ADMIN-protected. Each service reads and mutates only its own database's outbox records.
+
+The gateway exposes service-qualified paths to select the owning database:
+
+- `/api/admin/outbox/order/**` → Order Service
+- `/api/admin/outbox/product/**` → Product Service
+- `/api/admin/outbox/user/**` → User Service
+- `/api/admin/outbox/payment/**` → Payment Service
+
+The gateway rewrites each service-qualified path to the common controller path. The legacy unqualified path continues to target Payment Service.
+
+## Verification still required
+
+- Execute anonymous, CUSTOMER, and ADMIN access tests for every route family.
+- Verify JWT role filtering and ADMIN MFA assurance across all four services.
+- Verify customer ownership isolation for cart, order, and payment operations.
+- Verify webhook signature rejection, duplicate event handling, and malformed payload rejection.
+- Verify service-qualified outbox gateway routing and ADMIN denial through the gateway.
+- Review actuator and API documentation exposure for the intended production deployment.
+
+No runtime tests, builds, Docker/Nginx checks, provider callbacks, or migrations were run for this source review. Keep Phase 1 IN PROGRESS until the required local verification evidence is recorded.
