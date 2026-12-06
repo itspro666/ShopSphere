@@ -68,7 +68,7 @@ public class OAuth2ClientConfig {
         if (!secureSessionCookie) {
             throw new IllegalStateException("Production OAuth requires SESSION_COOKIE_SECURE=true");
         }
-        URI callback = requireHttpsPublicUri(redirectBaseUrl, "OAuth callback base URL");
+        requireHttpsPublicUri(redirectBaseUrl, "OAuth callback base URL");
         URI success = requireHttpsPublicUri(frontendSuccessUrl, "OAuth success URL");
         URI failure = requireHttpsPublicUri(frontendFailureUrl, "OAuth failure URL");
         if (!sameOrigin(success, failure)) {
