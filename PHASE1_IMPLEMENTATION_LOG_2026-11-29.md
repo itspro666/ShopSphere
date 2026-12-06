@@ -385,3 +385,9 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added `docs/security/SESSION_LIFECYCLE.md` with the access-token policy, Redis version contract, fail-closed behavior, durability/restore requirements, acceptance checks, and interview explanation. Linked it from `docs/operations/NETWORK_SECURITY.md`, the root README, and the interview guide.
 - No Java behavior, API contract, or database migration changed. Synchronous fsync trades write latency for stronger acknowledged-write durability. Production must provide equivalent durable, non-evicting Redis semantics.
 - Compose rendering, Redis restart/AOF recovery, Redis outage, and multi-service revocation checks were not run. No tests, builds, provider calls, or GitHub Actions were run. Phase 1 remains IN PROGRESS.
+
+
+## 2026-12-06 — Product administration HTTP authorization
+- Added explicit ADMIN request matchers for the product admin route family and legacy product-create endpoint, ordered before the public catalogue GET matcher.
+- Added MockMvc test source for anonymous/customer admin-route denial and preservation of public catalogue browsing.
+- No tests/builds were executed. Phase 1 remains in progress pending full local verification.
