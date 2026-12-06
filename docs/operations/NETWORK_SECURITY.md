@@ -24,6 +24,17 @@ Application-level user-service abuse controls accept CF-Connecting-IP only when 
 
 The Compose file does not provision Cloudflare Tunnel itself. Deployment must separately configure the tunnel to target the gateway only and must restrict direct access to the gateway from untrusted networks.
 
+## Production OAuth transport contract
+
+User Service validates the OAuth transport configuration when APP_ENV is production or prod:
+
+- SESSION_COOKIE_SECURE must be true; OAuth state/authorization-request sessions must not use a browser cookie that can be sent over plain HTTP.
+- OAUTH2_REDIRECT_BASE_URL, OAUTH2_FRONTEND_SUCCESS_URL, and OAUTH2_FRONTEND_FAILURE_URL must be HTTPS URLs with non-local hosts and no embedded user-info.
+- The frontend success and failure URLs must share the same origin so the short-lived OAuth exchange code cannot be redirected to a different configured frontend origin.
+- Development may continue to use localhost HTTP URLs. The production check validates transport shape, not domain ownership; deployment must still confirm the exact callback URLs registered with Google/Facebook and the intended public frontend/API hostnames.
+
+The production OAuth validation is source-implemented with focused configuration test source. It has not been compiled or executed.
+
 ## Verification still required
 
 - Review the effective rendered Compose topology and confirm every service has only the intended network memberships.
