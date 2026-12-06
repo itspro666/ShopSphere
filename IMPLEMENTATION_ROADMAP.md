@@ -721,3 +721,9 @@ These apply to every phase:
 - Added `AdminMfaRouteSecurityTest` source coverage for anonymous and CUSTOMER-role denial. Tests have not been executed.
 - Found an operational routing mismatch in the shared Kafka outbox: the common `/api/admin/outbox/**` controller exists in each service, but the gateway's generic `/api/admin/**` route sent every request to Payment Service. Added service-qualified routes for Order, Product, User, and Payment outbox operations; Nginx rewrites each path to the common controller route on the selected service. Preserved the legacy unqualified route to Payment Service.
 - Updated the payment recovery runbook with the four service-specific dead-letter and replay paths. Nginx syntax and live gateway routing have not been verified. No tests/builds/migrations or GitHub Actions were run. Phase 1 remains IN PROGRESS.
+
+
+### Cross-service endpoint authorization inventory (2026-12-06)
+- Added `docs/security/ENDPOINT_AUTHORIZATION_MATRIX.md` covering public, authenticated, ADMIN, ticket-authenticated MFA, and signed-webhook route families across User, Product, Order, Payment, and shared outbox controllers.
+- Recorded source-level enforcement and the service-qualified outbox gateway paths. The matrix explicitly separates source review from runtime verification and lists the remaining negative-access and ownership tests.
+- Linked the matrix from the root README. No tests/builds/runtime checks were run. Phase 1 remains IN PROGRESS.
