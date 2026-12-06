@@ -73,7 +73,8 @@ public class SecurityConfig {
                         // Recovery-code regeneration is available only after full admin MFA.
                         .requestMatchers(
                                 "/api/auth/admin-mfa/recovery-codes/regenerate",
-                                "/api/auth/admin-mfa/replacement/start"
+                                "/api/auth/admin-mfa/replacement/start",
+                                "/api/auth/admin-mfa/operator-recovery/**"
                         ).hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2
