@@ -120,6 +120,100 @@ public class AdminMfaService {
         return ticket;
     }
 
+
+    @Transactional
+    public String beginAuthenticatorReplacement(String currentCode) {
+        JwtPrincipal principal = CurrentUser.require();
+        if (!principal.roles().contains("ADMIN") || !principal.adminMfaAuthenticated()) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "A completed administrator MFA session is required");
+        }
+        ensureAccountNotThrottled(principal.userId());
+        UserAccount user = users.findByIdForUpdate(principal.userId())
+                .filter(AdminMfaService::isEligibleAdmin)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN,
+                        "Administrator account is unavailable"));
+        AdminMfaCredential credential = credentials.findByUserIdForUpdate(user.getId())
+                .filter(AdminMfaCredential::isEnabled)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Administrator authenticator is not enrolled"));
+        String activeSecret = cryptography.decrypt(user.getId(), "active",
+                credential.getSecretCiphertext(), credential.getSecretNonce(),
+                credential.getSecretKeyVersion());
+        OptionalLong acceptedStep = totp.verify(activeSecret, currentCode, credential.getLastAcceptedTimeStep());
+        if (acceptedStep.isEmpty()) {
+            recordAccountFailure(user.getId());
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Current authenticator code is invalid; replacement was not started");
+        }
+        credential.acceptTimeStep(acceptedStep.getAsLong());
+        if (cryptography.needsRotation(credential.getSecretKeyVersion())) {
+            var rotated = cryptography.encrypt(user.getId(), "active", activeSecret);
+            credential.activate(rotated.ciphertext(), rotated.nonce(), rotated.keyVersion(),
+                    acceptedStep.getAsLong());
+        }
+        credentials.save(credential);
+        String replacementTicket = createTicket(user.getId(), "REPLACE");
+        auditEvents.save(new AdminMfaAuditEvent(user.getId(),
+                "AUTHENTICATOR_REPLACEMENT_STARTED", "ADMIN_SETTINGS"));
+        return replacementTicket;
+    }
+
+    @Transactional
+    public AdminMfaEnrollmentStart startAuthenticatorReplacement(String rawTicket) {
+        Ticket ticket = requireTicket(rawTicket, "REPLACE");
+        countAttempt(ticket, rawTicket);
+        AdminMfaCredential credential = credentials.findByUserIdForUpdate(ticket.user().getId())
+                .filter(AdminMfaCredential::isEnabled)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Administrator authenticator is not enrolled"));
+        String secret = totp.generateSecret();
+        var encrypted = cryptography.encrypt(ticket.user().getId(), "pending", secret);
+        Instant expiresAt = Instant.now().plus(PENDING_ENROLLMENT_TTL);
+        credential.setPendingSecret(encrypted.ciphertext(), encrypted.nonce(),
+                encrypted.keyVersion(), expiresAt);
+        credentials.save(credential);
+        String provisioningUri = totp.provisioningUri(ticket.user().getEmail(), secret);
+        auditEvents.save(new AdminMfaAuditEvent(ticket.user().getId(),
+                "AUTHENTICATOR_REPLACEMENT_SECRET_ISSUED", "ADMIN_SETTINGS"));
+        return new AdminMfaEnrollmentStart(secret, provisioningUri,
+                totp.provisioningQrSvg(provisioningUri), PENDING_ENROLLMENT_TTL.toSeconds());
+    }
+
+    @Transactional
+    public AdminMfaCompletion confirmAuthenticatorReplacement(String rawTicket, String code) {
+        Ticket ticket = requireTicket(rawTicket, "REPLACE");
+        countAttempt(ticket, rawTicket);
+        AdminMfaCredential credential = credentials.findByUserIdForUpdate(ticket.user().getId())
+                .filter(AdminMfaCredential::isEnabled)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Administrator authenticator is not enrolled"));
+        if (credential.getPendingExpiresAt() == null
+                || !credential.getPendingExpiresAt().isAfter(Instant.now())
+                || credential.getPendingSecretCiphertext() == null
+                || credential.getPendingSecretNonce() == null) {
+            throw new ResponseStatusException(HttpStatus.GONE,
+                    "Authenticator replacement expired; restart the replacement process");
+        }
+        String pendingSecret = cryptography.decrypt(ticket.user().getId(), "pending",
+                credential.getPendingSecretCiphertext(), credential.getPendingSecretNonce(),
+                credential.getPendingSecretKeyVersion());
+        OptionalLong acceptedStep = totp.verify(pendingSecret, code, credential.getLastAcceptedTimeStep());
+        if (acceptedStep.isEmpty()) {
+            recordFailedAttempt(ticket, rawTicket);
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Invalid code for the new authenticator");
+        }
+        var active = cryptography.encrypt(ticket.user().getId(), "active", pendingSecret);
+        credential.activate(active.ciphertext(), active.nonce(), active.keyVersion(), acceptedStep.getAsLong());
+        credentials.save(credential);
+        List<String> newRecoveryCodes = replaceRecoveryCodes(ticket.user().getId());
+        auditEvents.save(new AdminMfaAuditEvent(ticket.user().getId(),
+                "AUTHENTICATOR_REPLACED_RECOVERY_CODES_ROTATED", "ADMIN_SETTINGS"));
+        consumeTicket(rawTicket, ticket);
+        return new AdminMfaCompletion(issueAdminAuth(ticket.user()), newRecoveryCodes, false);
+    }
+
     @Transactional
     public AdminMfaEnrollmentStart startEnrollment(String rawTicket) {
         Ticket ticket = requireTicket(rawTicket, "ENROLL");
@@ -356,6 +450,37 @@ public class AdminMfaService {
             throw exception;
         } catch (RuntimeException failure) {
             throw new IllegalStateException("Administrator MFA attempt protection is unavailable", failure);
+        }
+    }
+
+
+    private String createTicket(String userId, String purpose) {
+        byte[] randomBytes = new byte[32];
+        RANDOM.nextBytes(randomBytes);
+        String ticket = Base64.getUrlEncoder().withoutPadding().encodeToString(randomBytes);
+        try {
+            redis.opsForValue().set(ticketKey(ticket), userId + "|" + purpose, TICKET_TTL);
+        } catch (RuntimeException failure) {
+            throw new IllegalStateException("Administrator MFA ticket service is unavailable", failure);
+        }
+        return ticket;
+    }
+
+    private void recordAccountFailure(String userId) {
+        try {
+            Long count = redis.execute(INCREMENT_WITH_EXPIRY,
+                    List.of(accountFailureKey(userId)), Long.toString(ACCOUNT_FAILURE_WINDOW.toSeconds()));
+            if (count == null || count < 1L) {
+                throw new IllegalStateException("Administrator MFA account throttle is unavailable");
+            }
+            if (count >= MAX_ACCOUNT_FAILURES) {
+                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                        "Too many administrator MFA failures; try again after the account cooldown");
+            }
+        } catch (ResponseStatusException exception) {
+            throw exception;
+        } catch (RuntimeException failure) {
+            throw new IllegalStateException("Administrator MFA account throttle is unavailable", failure);
         }
     }
 
