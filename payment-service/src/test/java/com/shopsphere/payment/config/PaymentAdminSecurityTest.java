@@ -1,0 +1,73 @@
+package com.shopsphere.payment.config;
+
+import com.shopsphere.common.security.JwtAuthenticationFilter;
+import com.shopsphere.common.security.JwtTokenService;
+import com.shopsphere.payment.service.PaymentService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.mockito.Mockito.*;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(
+        controllers = com.shopsphere.payment.api.PaymentController.class,
+        properties = "app.payment.provider=razorpay"
+)
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class})
+class PaymentAdminSecurityTest {
+    @Autowired private MockMvc mvc;
+    @MockBean private JwtTokenService tokens;
+    @MockBean private PaymentService payments;
+
+    @Test
+    void paymentReconciliationAuditRequiresAuthentication() throws Exception {
+        mvc.perform(get("/api/admin/payments/order-1/reconciliation-audit"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotReadPaymentReconciliationAudit() throws Exception {
+        mvc.perform(get("/api/admin/payments/order-1/reconciliation-audit"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void refundReconciliationRequiresAuthentication() throws Exception {
+        mvc.perform(post("/api/admin/payments/refunds/order-1/reconcile"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotRetryAdministrativeRefund() throws Exception {
+        mvc.perform(post("/api/admin/payments/refunds/order-1/retry"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void razorpayWebhookRemainsPublicAtHttpLayer() throws Exception {
+        mvc.perform(post("/api/webhooks/razorpay")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("X-Razorpay-Signature", "signature")
+                        .header("x-razorpay-event-id", "event-1")
+                        .content("{}"))
+                .andExpect(status().isOk());
+        verify(payments).webhook("{}", "signature", "event-1");
+    }
+
+    @Test
+    void paymentVerificationRequiresAuthentication() throws Exception {
+        mvc.perform(post("/api/payments/verify")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized());
+    }
+}
