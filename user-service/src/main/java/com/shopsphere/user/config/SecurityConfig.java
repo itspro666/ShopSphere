@@ -68,6 +68,8 @@ public class SecurityConfig {
                                 "/api/auth/admin-mfa/challenge",
                                 "/api/webhooks/whatsapp"
                         ).permitAll()
+                        // Recovery-code regeneration is available only after full admin MFA.
+                        .requestMatchers("/api/auth/admin-mfa/recovery-codes/regenerate").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2
                         .userInfoEndpoint(userInfo -> userInfo
