@@ -20,6 +20,8 @@ public class OAuth2ClientConfig {
             @Value("${app.oauth2.google.client-secret:}") String googleClientSecret,
             @Value("${app.oauth2.facebook.client-id:}") String facebookClientId,
             @Value("${app.oauth2.facebook.client-secret:}") String facebookClientSecret,
+            @Value("${app.oauth2.frontend-success-url}") String frontendSuccessUrl,
+            @Value("${app.oauth2.frontend-failure-url}") String frontendFailureUrl,
             @Value("${app.environment:development}") String environment,
             @Value("${server.servlet.session.cookie.secure:false}") boolean secureSessionCookie) {
 
