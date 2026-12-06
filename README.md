@@ -132,6 +132,7 @@ Frontend setup and scripts are documented in [frontend/README.md](frontend/READM
 - [Payment lifecycle](docs/operations/PAYMENT_LIFECYCLE.md) — order, payment, webhook, and refund state flow.
 - [Session lifecycle](docs/security/SESSION_LIFECYCLE.md) — JWT expiry, Redis token-version revocation, and durability requirements.
 - [Endpoint authorization matrix](docs/security/ENDPOINT_AUTHORIZATION_MATRIX.md) — source-reviewed public, authenticated, and ADMIN route boundaries across services.
+- [Administrator MFA key rotation](docs/security/ADMIN_MFA_KEY_ROTATION.md) — versioned AES-GCM keyring configuration, rotation, and key-retirement gates.
 - [Implementation roadmap](IMPLEMENTATION_ROADMAP.md) — active phases, remaining work, and acceptance criteria.
 
 ## Current scope and limitations
