@@ -86,6 +86,19 @@ public class AdminMfaCredential {
         this.updatedAt = Instant.now();
     }
 
+    public void disableForOperatorRecovery() {
+        this.secretCiphertext = null;
+        this.secretNonce = null;
+        this.secretKeyVersion = null;
+        this.pendingSecretCiphertext = null;
+        this.pendingSecretNonce = null;
+        this.pendingSecretKeyVersion = null;
+        this.pendingExpiresAt = null;
+        this.enabled = false;
+        this.lastAcceptedTimeStep = -1L;
+        this.updatedAt = Instant.now();
+    }
+
     public void acceptTimeStep(long step) {
         this.lastAcceptedTimeStep = step;
         this.updatedAt = Instant.now();
