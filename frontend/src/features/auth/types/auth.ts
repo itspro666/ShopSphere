@@ -80,6 +80,7 @@ export interface AdminMfaCodeRequest extends AdminMfaTicketRequest {
 export interface AdminMfaEnrollmentStart {
     secret: string
     otpauthUri: string
+    qrCodeSvg: string
     expiresInSeconds: number
 }
 
