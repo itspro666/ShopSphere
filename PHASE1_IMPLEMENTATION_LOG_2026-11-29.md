@@ -391,3 +391,10 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added explicit ADMIN request matchers for the product admin route family and legacy product-create endpoint, ordered before the public catalogue GET matcher.
 - Added MockMvc test source for anonymous/customer admin-route denial and preservation of public catalogue browsing.
 - No tests/builds were executed. Phase 1 remains in progress pending full local verification.
+
+
+## 2026-12-06 — Admin MFA route and shared outbox gateway routing
+- Added HTTP- and controller-level ADMIN checks to recovery-code regeneration; ticket-based enrollment/challenge endpoints remain public by design.
+- Added MockMvc source tests for anonymous and CUSTOMER access denial. Tests were not run.
+- Added service-qualified Nginx routes for shared Kafka outbox dead-letter inspection/replay across Order, Product, User, and Payment databases; preserved the legacy Payment route. Updated the recovery runbook with the new routes.
+- Nginx syntax and runtime routing remain unverified. No builds, tests, migrations, or workflows were run. Phase 1 remains IN PROGRESS.
