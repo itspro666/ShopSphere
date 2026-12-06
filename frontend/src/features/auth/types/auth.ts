@@ -73,6 +73,15 @@ export interface AdminMfaTicketRequest {
     ticket: string
 }
 
+export interface AdminMfaReplacementStartRequest {
+    currentCode: string
+}
+
+export interface AdminMfaReplacementTicket {
+    ticket: string
+    mode: 'REPLACEMENT'
+}
+
 export interface AdminMfaCodeRequest extends AdminMfaTicketRequest {
     code: string
 }
