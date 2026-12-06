@@ -5,6 +5,8 @@ import com.shopsphere.payment.service.PaymentService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
@@ -12,6 +14,7 @@ import java.util.List;
 
 @RestController
 public class PaymentController {
+    private static final int MAX_RAZORPAY_WEBHOOK_BODY_BYTES = 256 * 1024;
     private final PaymentService service;
     private final String mode;
 
@@ -36,6 +39,14 @@ public class PaymentController {
             @RequestBody String body,
             @RequestHeader("X-Razorpay-Signature") String signature,
             @RequestHeader("x-razorpay-event-id") String eventId) throws Exception {
+        if (body == null || body.isEmpty()
+                || body.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > MAX_RAZORPAY_WEBHOOK_BODY_BYTES) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                    "Razorpay webhook payload is empty or exceeds the 256 KiB limit");
+        }
+        if (signature == null || !signature.matches("[0-9a-f]{64}")) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid Razorpay webhook signature");
+        }
         service.webhook(body, signature, eventId);
         return Map.of("status", "accepted");
     }
