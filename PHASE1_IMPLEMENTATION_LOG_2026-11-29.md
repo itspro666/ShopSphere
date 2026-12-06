@@ -398,3 +398,8 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added MockMvc source tests for anonymous and CUSTOMER access denial. Tests were not run.
 - Added service-qualified Nginx routes for shared Kafka outbox dead-letter inspection/replay across Order, Product, User, and Payment databases; preserved the legacy Payment route. Updated the recovery runbook with the new routes.
 - Nginx syntax and runtime routing remain unverified. No builds, tests, migrations, or workflows were run. Phase 1 remains IN PROGRESS.
+
+
+## 2026-12-06 — Cross-service endpoint authorization inventory
+- Added `docs/security/ENDPOINT_AUTHORIZATION_MATRIX.md` covering the route families and their source-level security boundaries across all services, including the shared outbox routes.
+- Linked the matrix from the README. Runtime negative-access, ownership, webhook, and gateway tests remain pending. No tests/builds were executed.
