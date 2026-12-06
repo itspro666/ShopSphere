@@ -78,7 +78,10 @@ app:
     auth-token: "${TWILIO_AUTH_TOKEN:}"
     from: "${TWILIO_FROM:}"
   admin-mfa:
-    encryption-key: "${ADMIN_MFA_ENCRYPTION_KEY:}"
+    # Keep old keys in this versioned keyring until every stored credential has rotated.
+    # Format: comma-separated version:Base64-32-byte-key entries, e.g. "1:<key>,2:<key>".
+    encryption-keys: "${ADMIN_MFA_ENCRYPTION_KEYS:1:${ADMIN_MFA_ENCRYPTION_KEY:}}"
+    active-key-version: "${ADMIN_MFA_ACTIVE_KEY_VERSION:1}"
   otp:
     hmac-secret: "${OTP_HMAC_SECRET}"
   oauth2:
