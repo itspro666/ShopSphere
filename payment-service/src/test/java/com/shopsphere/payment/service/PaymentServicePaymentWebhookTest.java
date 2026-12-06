@@ -148,6 +148,28 @@ class PaymentServicePaymentWebhookTest {
         assertEquals("PENDING", fixture.payment().getStatus());
     }
 
+    @Test
+    void malformedProviderEventIdIsRejectedBeforeEventClaim() {
+        Fixture fixture = fixture();
+
+        assertThrows(IllegalArgumentException.class, () -> fixture.service().webhook(
+                capturedPayload(12550, "INR"), "valid-signature", "event id with spaces"));
+
+        verify(fixture.processedEvents(), never()).claim(anyString());
+        assertEquals("PENDING", fixture.payment().getStatus());
+    }
+
+    @Test
+    void oversizedProviderEventIdIsRejectedBeforeEventClaim() {
+        Fixture fixture = fixture();
+
+        assertThrows(IllegalArgumentException.class, () -> fixture.service().webhook(
+                capturedPayload(12550, "INR"), "valid-signature", "e".repeat(129)));
+
+        verify(fixture.processedEvents(), never()).claim(anyString());
+        assertEquals("PENDING", fixture.payment().getStatus());
+    }
+
     private Fixture fixture() {
         PaymentRecord payment = new PaymentRecord(ORDER_ID, "user-123", "customer@example.com",
                 "RAZORPAY", new BigDecimal("125.50"), "INR");
