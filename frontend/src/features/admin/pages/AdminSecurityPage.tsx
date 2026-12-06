@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Copy, KeyRound, LoaderCircle, ShieldCheck, RefreshCw } from 'lucide-react'
 import { authService } from '../../auth/services/authService'
 import { useAuth } from '../../auth/AuthContext'
-import type { AdminMfaCompletion, AdminMfaEnrollmentStart } from '../../auth/types/auth'
+import type { AdminMfaCompletion, AdminMfaEnrollmentStart, AdminMfaOperatorRecoveryView } from '../../auth/types/auth'
 
 export default function AdminSecurityPage() {
     const { login } = useAuth()
@@ -20,6 +20,64 @@ export default function AdminSecurityPage() {
     const [replacementCompletion, setReplacementCompletion] = useState<AdminMfaCompletion | null>(null)
     const [replacementAcknowledged, setReplacementAcknowledged] = useState(false)
     const [replacementCopied, setReplacementCopied] = useState(false)
+    const [operatorTargetId, setOperatorTargetId] = useState('')
+    const [operatorCase, setOperatorCase] = useState('')
+    const [operatorReason, setOperatorReason] = useState('')
+    const [operatorCurrentCode, setOperatorCurrentCode] = useState('')
+    const [operatorRequests, setOperatorRequests] = useState<AdminMfaOperatorRecoveryView[]>([])
+    const [approvalCodes, setApprovalCodes] = useState<Record<string, string>>({})
+    const [operatorBusy, setOperatorBusy] = useState(false)
+
+    async function refreshOperatorRequests() {
+        setOperatorBusy(true); setError('')
+        try { setOperatorRequests(await authService.listAdminOperatorRecoveryRequests()) }
+        catch { setError('Pending dual-control recovery requests could not be loaded.') }
+        finally { setOperatorBusy(false) }
+    }
+
+    async function submitOperatorRecoveryRequest() {
+        setError('')
+        if (!operatorTargetId.trim() || !operatorCase.trim() || operatorReason.trim().length < 20 || !/^\\d{6}$/.test(operatorCurrentCode)) {
+            setError('Enter target admin user ID, case reference, reason (at least 20 characters), and your fresh six-digit authenticator code.')
+            return
+        }
+        if (!window.confirm('Create a 24-hour dual-control request? A different MFA-authenticated administrator must approve it. MFA is not reset yet.')) return
+        setOperatorBusy(true)
+        try {
+            await authService.createAdminOperatorRecoveryRequest({
+                targetUserId: operatorTargetId.trim(), caseReference: operatorCase.trim(),
+                reason: operatorReason.trim(), currentCode: operatorCurrentCode,
+            })
+            setOperatorTargetId(''); setOperatorCase(''); setOperatorReason(''); setOperatorCurrentCode('')
+            setMessage('Request created. A different eligible administrator must approve with their own fresh authenticator code.')
+            setOperatorRequests(await authService.listAdminOperatorRecoveryRequests())
+        } catch { setError('Request failed. Check target eligibility, current TOTP, and existing pending requests.') }
+        finally { setOperatorBusy(false) }
+    }
+
+    async function approveOperatorRecovery(id: string) {
+        const code = approvalCodes[id] || ''
+        if (!/^\\d{6}$/.test(code)) { setError('Enter your fresh six-digit authenticator code.'); return }
+        if (!window.confirm('IRREVERSIBLE MFA RESET: revoke target sessions, delete recovery codes, disable the old factor, and require new MFA enrollment?')) return
+        setOperatorBusy(true); setError('')
+        try {
+            await authService.approveAdminOperatorRecoveryRequest(id, { currentCode: code })
+            setApprovalCodes(current => ({ ...current, [id]: '' }))
+            setMessage('Recovery approved. Target sessions and recovery codes were revoked; fresh MFA enrollment is required.')
+            setOperatorRequests(await authService.listAdminOperatorRecoveryRequests())
+        } catch { setError('Approval failed. The requester and target cannot approve; use a different eligible administrator and fresh TOTP.') }
+        finally { setOperatorBusy(false) }
+    }
+
+    async function cancelOperatorRecovery(id: string) {
+        setOperatorBusy(true); setError('')
+        try {
+            await authService.cancelAdminOperatorRecoveryRequest(id)
+            setOperatorRequests(await authService.listAdminOperatorRecoveryRequests())
+            setMessage('Recovery request cancelled.')
+        } catch { setError('Only the requester can cancel a pending recovery request.') }
+        finally { setOperatorBusy(false) }
+    }
 
     async function regenerate() {
         setError('')
@@ -127,6 +185,34 @@ export default function AdminSecurityPage() {
 
             {error && <div className="ss-alert ss-alert-error" role="alert">{error}</div>}
             {message && <div className="ss-alert ss-alert-success" role="status">{message}</div>}
+
+            <div className="admin-panel" style={{ marginTop: 18 }}>
+                <div className="admin-panel-body" style={{ padding: 28 }}>
+                    <strong>Operator-assisted MFA recovery — dual control</strong>
+                    <p className="admin-page-subtitle">For an administrator who has lost both their authenticator and all recovery codes. Two different eligible administrators must participate.</p>
+                    <div className="ss-security-note">
+                        <ShieldCheck size={20} />
+                        <span>Both operators need a completed MFA session and a fresh, non-replayed TOTP code. The requester and target cannot approve. Approval clears the target's old MFA factor, deletes all recovery codes, revokes all sessions, and forces enrollment at next sign-in. Requests expire after 24 hours.</span>
+                    </div>
+                    <div className="ss-form" style={{ marginTop: 16 }}>
+                        <label>Target administrator user ID<span className="ss-input-wrap"><input value={operatorTargetId} onChange={e => setOperatorTargetId(e.target.value)} maxLength={36} /></span></label>
+                        <label>Incident / support case reference<span className="ss-input-wrap"><input value={operatorCase} onChange={e => setOperatorCase(e.target.value)} maxLength={64} /></span></label>
+                        <label>Reason and evidence summary (20–500 characters)<span className="ss-input-wrap"><textarea value={operatorReason} onChange={e => setOperatorReason(e.target.value)} minLength={20} maxLength={500} rows={3} /></span></label>
+                        <label>Your fresh authenticator code<span className="ss-input-wrap"><input inputMode="numeric" maxLength={6} value={operatorCurrentCode} onChange={e => setOperatorCurrentCode(e.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="000000" /></span></label>
+                        <button type="button" className="ss-primary-button" disabled={operatorBusy || operatorCurrentCode.length !== 6} onClick={submitOperatorRecoveryRequest}>Create dual-control request</button>
+                        <button type="button" className="ss-primary-button" disabled={operatorBusy} onClick={refreshOperatorRequests}>Refresh pending requests</button>
+                    </div>
+                    {operatorRequests.map(request => <div key={request.id} className="ss-security-note" style={{ display: 'block', marginTop: 14 }}>
+                        <strong>{request.caseReference} · {request.status}</strong>
+                        <p>Target: {request.targetUserId}<br />Requester: {request.requesterUserId}<br />Expires: {new Date(request.expiresAt).toLocaleString()}</p>
+                        <p>{request.reason}</p>
+                        <label>Approver's fresh authenticator code<span className="ss-input-wrap"><input inputMode="numeric" maxLength={6} value={approvalCodes[request.id] || ''} onChange={e => setApprovalCodes(current => ({ ...current, [request.id]: e.target.value.replace(/\\D/g, '').slice(0, 6) }))} placeholder="000000" /></span></label>
+                        <button type="button" className="ss-primary-button" disabled={operatorBusy || (approvalCodes[request.id] || '').length !== 6} onClick={() => approveOperatorRecovery(request.id)}>Approve and reset target MFA</button>
+                        <button type="button" className="ss-primary-button" disabled={operatorBusy} onClick={() => cancelOperatorRecovery(request.id)}>Cancel request (requester only)</button>
+                    </div>)}
+                    <p className="ss-small-note">Verify identity through the organization's independent incident process. A case reference alone is not identity proof. The requester and target account are technically prohibited from approving.</p>
+                </div>
+            </div>
 
             <div className="admin-panel">
                 <div className="admin-panel-body" style={{ padding: 28 }}>
@@ -271,7 +357,7 @@ export default function AdminSecurityPage() {
                     <strong>Important recovery policy</strong>
                     <p className="admin-page-subtitle">
                         Do not share authenticator secrets or recovery codes. Email-only password recovery does not reset or disable administrator MFA.
-                        Authenticator replacement requires the current TOTP factor. Operator-assisted dual-control recovery is a separate controlled process.
+                        Authenticator replacement requires the current TOTP factor. Operator-assisted recovery requires two distinct MFA-authenticated administrators and fresh TOTP proof from both.
                     </p>
                 </div>
             </div>
