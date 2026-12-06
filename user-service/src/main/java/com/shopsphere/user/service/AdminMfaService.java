@@ -143,6 +143,12 @@ public class AdminMfaService {
             secret = cryptography.decrypt(user.getId(), "pending",
                     credential.getPendingSecretCiphertext(), credential.getPendingSecretNonce(),
                     credential.getPendingSecretKeyVersion());
+            if (cryptography.needsRotation(credential.getPendingSecretKeyVersion())) {
+                var rotatedPending = cryptography.encrypt(user.getId(), "pending", secret);
+                credential.setPendingSecret(rotatedPending.ciphertext(), rotatedPending.nonce(),
+                        rotatedPending.keyVersion(), credential.getPendingExpiresAt());
+                credentials.save(credential);
+            }
         } else {
             secret = totp.generateSecret();
             var encrypted = cryptography.encrypt(user.getId(), "pending", secret);
@@ -213,7 +219,15 @@ public class AdminMfaService {
                 recordFailedAttempt(ticket, rawTicket);
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid authenticator code");
             }
-            credential.acceptTimeStep(acceptedStep.getAsLong());
+            if (cryptography.needsRotation(credential.getSecretKeyVersion())) {
+                var rotatedActive = cryptography.encrypt(ticket.user().getId(), "active", activeSecret);
+                credential.activate(rotatedActive.ciphertext(), rotatedActive.nonce(),
+                        rotatedActive.keyVersion(), acceptedStep.getAsLong());
+                auditEvents.save(new AdminMfaAuditEvent(ticket.user().getId(),
+                        "MFA_ENCRYPTION_KEY_ROTATED", "SIGN_IN"));
+            } else {
+                credential.acceptTimeStep(acceptedStep.getAsLong());
+            }
             auditEvents.save(new AdminMfaAuditEvent(ticket.user().getId(), "TOTP_LOGIN_SUCCESS", "SIGN_IN"));
         } else {
             String normalizedCode = normalizeRecoveryCode(codeOrRecoveryCode);
