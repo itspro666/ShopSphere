@@ -48,6 +48,23 @@ class AdminMfaRouteSecurityTest {
     private AdminMfaService adminMfa;
 
     @Test
+    void authenticatorReplacementStartRequiresAuthentication() throws Exception {
+        mvc.perform(post("/api/auth/admin-mfa/replacement/start")
+                        .contentType("application/json")
+                        .content("{\"currentCode\":\"123456\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotStartAuthenticatorReplacement() throws Exception {
+        mvc.perform(post("/api/auth/admin-mfa/replacement/start")
+                        .contentType("application/json")
+                        .content("{\"currentCode\":\"123456\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void recoveryCodeRegenerationRequiresAuthentication() throws Exception {
         mvc.perform(post("/api/auth/admin-mfa/recovery-codes/regenerate"))
                 .andExpect(status().isUnauthorized());
