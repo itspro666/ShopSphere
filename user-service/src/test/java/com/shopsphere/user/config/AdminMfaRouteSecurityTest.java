@@ -1,6 +1,7 @@
 package com.shopsphere.user.config;
 
 import com.shopsphere.common.security.JwtAuthenticationFilter;
+import com.shopsphere.common.security.JwtTokenService;
 import com.shopsphere.user.service.AdminMfaService;
 import com.shopsphere.user.service.OAuth2LoginFailureHandler;
 import com.shopsphere.user.service.OAuth2LoginSuccessHandler;
@@ -19,14 +20,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = com.shopsphere.user.api.AdminMfaController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class})
 class AdminMfaRouteSecurityTest {
 
     @Autowired
     private MockMvc mvc;
 
     @MockBean
-    private JwtAuthenticationFilter jwt;
+    private JwtTokenService tokens;
 
     @MockBean
     private ShopSphereOAuth2UserService oauth2UserService;
