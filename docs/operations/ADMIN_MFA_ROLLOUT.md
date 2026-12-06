@@ -35,7 +35,7 @@ Back up the key in the organization's approved secret manager/secure backup syst
 1. Password and OAuth sign-in for CUSTOMER accounts retain the existing customer-token flow.
 2. Password and OAuth sign-in for ADMIN accounts return a five-minute restricted ticket, not an access token.
 3. On first admin login through the new code, existing admin token versions are revoked once and recorded in the credential row before the enrollment ticket is issued.
-4. The admin enters a time-based authenticator secret manually using an authenticator application. The current frontend displays a Base32 setup key and a collapsed `otpauth://` manual URI; it does not render a QR code yet. Setup, challenge, login, OAuth-exchange, completion, and recovery-code responses carry `Cache-Control: no-store`.
+4. The admin can scan a generated SVG QR code with an authenticator application or enter the Base32 setup key manually; a collapsed `otpauth://` URI remains available for manual setup. The enrollment response is marked `Cache-Control: no-store`. Setup, challenge, login, OAuth-exchange, completion, and recovery-code responses carry `Cache-Control: no-store`.
 5. The admin confirms enrollment with a six-digit code. The active secret is stored as AES-256-GCM ciphertext with a fresh 12-byte nonce, user/purpose-bound associated data, and a persisted key version. A successful TOTP challenge re-encrypts it with the configured active key when needed.
 6. Ten 128-bit recovery codes are displayed after enrollment. The database stores only BCrypt hashes. Each code can be used once.
 7. Subsequent admin logins require a current TOTP code or an unused recovery code. TOTP is six digits, 30-second period, HMAC-SHA1, with a ±1 step window and persisted replay prevention.
@@ -47,7 +47,7 @@ Back up the key in the organization's approved secret manager/secure backup syst
 - There is no self-service MFA disable/reset endpoint. Do not add an email-only reset shortcut.
 - Authenticator replacement and operator-assisted recovery/dual-control workflow are not implemented yet.
 - A backend endpoint and protected Admin → MFA & Recovery page support regeneration of recovery codes. The UI confirms that every existing code is invalidated and requires acknowledgement before leaving the new one-time set.
-- Initial enrollment uses manual secret entry (Base32 key and otpauth URI). QR rendering remains a frontend improvement. The recovery-code screen now has an explicit acknowledgement gate and does not persist the admin bearer token until acknowledgement.
+- Initial enrollment supports QR scanning and manual secret entry (Base32 key and otpauth URI). QR generation uses the ZXing core encoder and a numeric-only SVG renderer; no third-party QR service receives the secret. The recovery-code screen now has an explicit acknowledgement gate and does not persist the admin bearer token until acknowledgement.
 - Recovery-code sign-in is audited and produces a post-login warning that routes the administrator to recovery-code settings.
 - The source has not been compiled or tested. Unit/integration tests must cover RFC 6238 vectors, skew, replay, AES-GCM AAD/nonce/key failures, ticket expiry/consumption/rate limits, concurrent recovery-code use, password/OAuth bypass, and cross-service admin authorization.
 
