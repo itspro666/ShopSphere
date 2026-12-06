@@ -90,6 +90,41 @@ class PaymentServiceRefundWebhookTest {
         assertEquals("SUBMITTED", rejected.payment().getRefundStatus());
     }
 
+
+    @Test
+    void refundWebhookRejectsMismatchedAmountAndCurrency() {
+        Fixture amountMismatch = fixture(true);
+        assertThrows(IllegalArgumentException.class, () -> amountMismatch.service().webhook(
+                payloadWithDetails("refund.processed", "processed", null, 12549, "INR"),
+                "valid-signature", "event-amount-mismatch"));
+        assertEquals("SUBMITTED", amountMismatch.payment().getRefundStatus());
+
+        Fixture currencyMismatch = fixture(true);
+        assertThrows(IllegalArgumentException.class, () -> currencyMismatch.service().webhook(
+                payloadWithDetails("refund.processed", "processed", null, 12550, "USD"),
+                "valid-signature", "event-currency-mismatch"));
+        assertEquals("SUBMITTED", currencyMismatch.payment().getRefundStatus());
+    }
+
+    @Test
+    void refundWebhookRejectsEventWhenProviderStatusDoesNotMatchEventType() {
+        Fixture fixture = fixture(true);
+        assertThrows(IllegalArgumentException.class, () -> fixture.service().webhook(
+                payload("refund.failed", "processed", null),
+                "valid-signature", "event-failed-wrong-status"));
+        assertEquals("SUBMITTED", fixture.payment().getRefundStatus());
+    }
+
+    @Test
+    void delayedRefundFailedWebhookCannotDowngradeProcessedRefund() throws Exception {
+        Fixture fixture = fixture(true);
+        fixture.service().webhook(payload("refund.processed", "processed", null),
+                "valid-signature", "event-refund-processed");
+        fixture.service().webhook(payload("refund.failed", "failed", null),
+                "valid-signature", "event-refund-failed-late");
+        assertEquals("PROCESSED", fixture.payment().getRefundStatus());
+    }
+
     private Fixture fixture(boolean providerIdAlreadyRecorded) {
         PaymentRecord payment = new PaymentRecord(ORDER_ID, "user-123", "customer@example.com",
                 "RAZORPAY", new BigDecimal("125.50"), "INR");
@@ -121,6 +156,11 @@ class PaymentServiceRefundWebhookTest {
     }
 
     private String payload(String event, String status, String receipt) {
+        return payloadWithDetails(event, status, receipt, 12550, "INR");
+    }
+
+    private String payloadWithDetails(String event, String status, String receipt,
+                                      long amount, String currency) {
         String receiptJson = receipt == null ? "null" : "\"" + receipt + "\"";
         return """
                 {
@@ -130,15 +170,15 @@ class PaymentServiceRefundWebhookTest {
                       "entity": {
                         "id": "%s",
                         "payment_id": "%s",
-                        "amount": 12550,
-                        "currency": "INR",
+                        "amount": %d,
+                        "currency": "%s",
                         "status": "%s",
                         "receipt": %s
                       }
                     }
                   }
                 }
-                """.formatted(event, REFUND_ID, PROVIDER_PAYMENT_ID, status, receiptJson);
+                """.formatted(event, REFUND_ID, PROVIDER_PAYMENT_ID, amount, currency, status, receiptJson);
     }
 
     private record Fixture(PaymentRecord payment, PaymentService service,
