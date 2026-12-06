@@ -403,3 +403,10 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 ## 2026-12-06 — Cross-service endpoint authorization inventory
 - Added `docs/security/ENDPOINT_AUTHORIZATION_MATRIX.md` covering the route families and their source-level security boundaries across all services, including the shared outbox routes.
 - Linked the matrix from the README. Runtime negative-access, ownership, webhook, and gateway tests remain pending. No tests/builds were executed.
+
+
+## 2026-12-07 — Versioned administrator MFA encryption-key rotation
+- Added forward-only Flyway V9 columns for active and pending MFA secret key versions; backfilled existing ciphertext as version 1. V8 remains unchanged.
+- Added a versioned AES-256-GCM keyring with an active key version and retained historical keys. Existing `ADMIN_MFA_ENCRYPTION_KEY` configuration maps to version 1 for backward compatibility.
+- Pending enrollment secrets rotate on resumed enrollment; active secrets rotate after successful TOTP verification. Dormant accounts and recovery-code-only logins may continue to require old keys; no bulk re-encryption job is included.
+- Added `docs/security/ADMIN_MFA_KEY_ROTATION.md` and source-level cryptography tests. No tests/builds/migrations/deployments were executed. Production rotation and old-key retirement remain unverified; Phase 1 remains IN PROGRESS.
