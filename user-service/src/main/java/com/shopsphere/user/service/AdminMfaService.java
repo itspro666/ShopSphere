@@ -141,11 +141,12 @@ public class AdminMfaService {
         String secret;
         if (reusePending) {
             secret = cryptography.decrypt(user.getId(), "pending",
-                    credential.getPendingSecretCiphertext(), credential.getPendingSecretNonce());
+                    credential.getPendingSecretCiphertext(), credential.getPendingSecretNonce(),
+                    credential.getPendingSecretKeyVersion());
         } else {
             secret = totp.generateSecret();
             var encrypted = cryptography.encrypt(user.getId(), "pending", secret);
-            credential.setPendingSecret(encrypted.ciphertext(), encrypted.nonce(),
+            credential.setPendingSecret(encrypted.ciphertext(), encrypted.nonce(), encrypted.keyVersion(),
                     now.plus(PENDING_ENROLLMENT_TTL));
             credentials.save(credential);
             auditEvents.save(new AdminMfaAuditEvent(user.getId(), "ENROLLMENT_STARTED", "SIGN_IN"));
@@ -171,7 +172,8 @@ public class AdminMfaService {
         }
 
         String pendingSecret = cryptography.decrypt(ticket.user().getId(), "pending",
-                credential.getPendingSecretCiphertext(), credential.getPendingSecretNonce());
+                credential.getPendingSecretCiphertext(), credential.getPendingSecretNonce(),
+                credential.getPendingSecretKeyVersion());
         OptionalLong acceptedStep = totp.verify(pendingSecret, code, credential.getLastAcceptedTimeStep());
         if (acceptedStep.isEmpty()) {
             recordFailedAttempt(ticket, rawTicket);
@@ -179,7 +181,7 @@ public class AdminMfaService {
         }
 
         var activeSecret = cryptography.encrypt(ticket.user().getId(), "active", pendingSecret);
-        credential.activate(activeSecret.ciphertext(), activeSecret.nonce(), acceptedStep.getAsLong());
+        credential.activate(activeSecret.ciphertext(), activeSecret.nonce(), activeSecret.keyVersion(), acceptedStep.getAsLong());
         credentials.save(credential);
 
         List<String> plainRecoveryCodes = replaceRecoveryCodes(ticket.user().getId());
@@ -203,7 +205,8 @@ public class AdminMfaService {
         boolean recoveryCodeUsed = false;
         if (codeOrRecoveryCode != null && codeOrRecoveryCode.matches("[0-9]{6}")) {
             String activeSecret = cryptography.decrypt(ticket.user().getId(), "active",
-                    credential.getSecretCiphertext(), credential.getSecretNonce());
+                    credential.getSecretCiphertext(), credential.getSecretNonce(),
+                    credential.getSecretKeyVersion());
             OptionalLong acceptedStep = totp.verify(activeSecret, codeOrRecoveryCode,
                     credential.getLastAcceptedTimeStep());
             if (acceptedStep.isEmpty()) {
