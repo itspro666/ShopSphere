@@ -78,13 +78,11 @@ class AdminMfaSecretCryptographyTest {
     void failsClosedWhenEncryptionKeyIsMissingOrMalformed() {
         AdminMfaSecretCryptography missing =
                 new AdminMfaSecretCryptography("", "development");
-        AdminMfaSecretCryptography malformed =
-                new AdminMfaSecretCryptography("not-base64", "development");
+        assertThrows(IllegalStateException.class,
+                () -> new AdminMfaSecretCryptography("not-base64", "development"));
 
         assertThrows(IllegalStateException.class,
                 () -> missing.encrypt("admin-1", "active", "SECRET"));
-        assertThrows(IllegalStateException.class,
-                () -> malformed.encrypt("admin-1", "active", "SECRET"));
     }
 
     @Test
