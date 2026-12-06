@@ -714,3 +714,10 @@ These apply to every phase:
 - Added explicit `hasRole('ADMIN')` request matchers for `/api/products/admin` and its descendants before the public catalogue GET matcher. Also explicitly restricted the legacy `POST /api/products` create route at the HTTP security layer. Existing method- and service-level checks remain in place.
 - Added `ProductAdminSecurityTest` source coverage for anonymous admin-read denial, CUSTOMER-role denial, unauthenticated legacy-create denial, and continued public catalogue browsing.
 - Test source has not been executed. No build, migration, Docker validation, or workflow was run. Phase 1 remains IN PROGRESS; local verification and the remaining endpoint/security acceptance work are still required.
+
+
+### Admin MFA route and service-owned outbox gateway hardening (2026-12-06)
+- Restricted `POST /api/auth/admin-mfa/recovery-codes/regenerate` at both the user-service HTTP request matcher and controller method level to `ROLE_ADMIN`. The service's existing check for a completed MFA-authenticated administrator session remains authoritative; enrollment and challenge ticket endpoints remain intentionally public to support the restricted ticket flow.
+- Added `AdminMfaRouteSecurityTest` source coverage for anonymous and CUSTOMER-role denial. Tests have not been executed.
+- Found an operational routing mismatch in the shared Kafka outbox: the common `/api/admin/outbox/**` controller exists in each service, but the gateway's generic `/api/admin/**` route sent every request to Payment Service. Added service-qualified routes for Order, Product, User, and Payment outbox operations; Nginx rewrites each path to the common controller route on the selected service. Preserved the legacy unqualified route to Payment Service.
+- Updated the payment recovery runbook with the four service-specific dead-letter and replay paths. Nginx syntax and live gateway routing have not been verified. No tests/builds/migrations or GitHub Actions were run. Phase 1 remains IN PROGRESS.
