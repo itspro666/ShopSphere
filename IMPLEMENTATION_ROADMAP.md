@@ -734,3 +734,11 @@ These apply to every phase:
 - Replaced the single-key cryptography implementation with a versioned AES-256-GCM keyring. The original `ADMIN_MFA_ENCRYPTION_KEY` remains a version-1 compatibility fallback; new deployments can configure `ADMIN_MFA_ENCRYPTION_KEYS` and `ADMIN_MFA_ACTIVE_KEY_VERSION`.
 - New ciphertext uses the active version. Pending enrollment ciphertext rotates when resumed; active ciphertext rotates after a successful TOTP challenge. Historical keys must remain configured for dormant accounts and any ciphertext not yet re-encrypted.
 - Added a key-rotation runbook and source tests for old-key decryption/new-key encryption. Tests, compilation, V9 migration, mixed-instance deployment, and restore/rotation behavior have not been run. No key material was added to the repository. Phase 1 remains IN PROGRESS.
+
+
+### Admin MFA operator-assisted dual-control recovery (2026-12-07)
+- Added forward-only User Service V10 and a durable operator recovery request entity/repository.
+- Request creation requires a fully MFA-authenticated ADMIN, fresh non-replayed TOTP, another eligible target ADMIN, case reference, and reason. Requests expire after 24 hours; only one unexpired pending request is allowed per target.
+- A different fully MFA-authenticated ADMIN must approve with their own fresh TOTP. Requester and target cannot approve. Pessimistic locking makes approval one-time under concurrent submissions.
+- Approval clears active and pending MFA secrets/key metadata, deletes all recovery codes, revokes target sessions, and forces fresh MFA enrollment at next sign-in. Requester can cancel pending requests.
+- Added Admin → Security UI for creating, listing, approving, and cancelling requests plus operational documentation. V10, compilation, tests, concurrency, Redis outage, and runtime behavior remain unverified. Phase 1 remains IN PROGRESS.
