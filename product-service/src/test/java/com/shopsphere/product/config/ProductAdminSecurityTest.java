@@ -49,4 +49,10 @@ class ProductAdminSecurityTest {
         mvc.perform(post("/api/products"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    void publicCatalogueBrowsingRemainsUnauthenticated() throws Exception {
+        mvc.perform(get("/api/products"))
+                .andExpect(status().isOk());
+    }
 }
