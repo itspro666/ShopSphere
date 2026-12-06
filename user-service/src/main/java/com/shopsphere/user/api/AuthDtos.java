@@ -57,7 +57,7 @@ public final class AuthDtos {
     public record AdminMfaTicketRequest(@NotBlank @Size(max = 64) String ticket) { }
     public record AdminMfaCodeRequest(@NotBlank @Size(max = 64) String ticket,
                                       @NotBlank @Size(max = 64) String code) { }
-    public record AdminMfaEnrollmentStart(String secret, String otpauthUri, long expiresInSeconds) { }
+    public record AdminMfaEnrollmentStart(String secret, String otpauthUri, String qrCodeSvg, long expiresInSeconds) { }
     public record AdminMfaCompletion(AuthResponse auth, java.util.List<String> recoveryCodes,
                                      boolean recoveryCodeUsed) { }
     public record AdminMfaRecoveryCodes(java.util.List<String> recoveryCodes) { }
