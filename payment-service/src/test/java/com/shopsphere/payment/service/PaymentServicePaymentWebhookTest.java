@@ -110,6 +110,44 @@ class PaymentServicePaymentWebhookTest {
                 "mock", true, "production"));
     }
 
+
+    @Test
+    void duplicateProviderEventIsIgnoredBeforeAnyPaymentMutation() throws Exception {
+        Fixture fixture = fixture();
+        when(fixture.processedEvents().claim(anyString())).thenReturn(0);
+
+        fixture.service().webhook(capturedPayload(12550, "INR"),
+                "valid-signature", "event-duplicate-1");
+
+        assertEquals("PENDING", fixture.payment().getStatus());
+        verify(fixture.outbox(), never()).publishLater(anyString(), anyString(), anyString(), anyMap());
+        verify(fixture.processedEvents()).claim(anyString());
+        verify(fixture.payments(), never()).findLockedByProviderOrderId(anyString());
+    }
+
+    @Test
+    void invalidWebhookSignatureIsRejectedBeforeEventClaim() {
+        Fixture fixture = fixture();
+        when(fixture.provider().verifyWebhookSignature(anyString(), anyString())).thenReturn(false);
+
+        assertThrows(IllegalArgumentException.class, () -> fixture.service().webhook(
+                capturedPayload(12550, "INR"), "invalid-signature", "event-invalid-signature"));
+
+        verify(fixture.processedEvents(), never()).claim(anyString());
+        assertEquals("PENDING", fixture.payment().getStatus());
+    }
+
+    @Test
+    void missingProviderEventIdIsRejectedBeforeEventClaim() {
+        Fixture fixture = fixture();
+
+        assertThrows(IllegalArgumentException.class, () -> fixture.service().webhook(
+                capturedPayload(12550, "INR"), "valid-signature", " "));
+
+        verify(fixture.processedEvents(), never()).claim(anyString());
+        assertEquals("PENDING", fixture.payment().getStatus());
+    }
+
     private Fixture fixture() {
         PaymentRecord payment = new PaymentRecord(ORDER_ID, "user-123", "customer@example.com",
                 "RAZORPAY", new BigDecimal("125.50"), "INR");
@@ -130,7 +168,7 @@ class PaymentServicePaymentWebhookTest {
                 new ObjectMapper(), processedEvents, mock(RefundReconciliationAuditRepository.class),
                 mock(RefundExecutionService.class), mock(PaymentReconciliationService.class),
                 mock(PlatformTransactionManager.class), "razorpay", false, "development");
-        return new Fixture(payment, service, outbox);
+        return new Fixture(payment, service, outbox, processedEvents, payments, provider);
     }
 
     private String capturedPayload(long amount, String currency) {
@@ -171,5 +209,5 @@ class PaymentServicePaymentWebhookTest {
                 """.formatted(PROVIDER_PAYMENT_ID, PROVIDER_ORDER_ID, amount, currency, status);
     }
 
-    private record Fixture(PaymentRecord payment, PaymentService service, OutboxService outbox) { }
+    private record Fixture(PaymentRecord payment, PaymentService service, OutboxService outbox,\n                          ProcessedEventRepository processedEvents, PaymentRepository payments,\n                          PaymentProvider provider) { }
 }
