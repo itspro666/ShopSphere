@@ -416,3 +416,12 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added ZXing core QR encoding to User Service and generate an SVG QR from the short-lived TOTP provisioning URI. SVG path geometry is generated from the QR matrix; no external QR service receives the enrollment secret.
 - Extended the no-store enrollment response with the QR SVG and updated the frontend to display it while retaining the manual Base32 key and otpauth URI fallback.
 - Added source tests for valid TOTP QR SVG generation and rejection of non-TOTP provisioning URIs. Tests/build/dependency resolution have not been run. Phase 1 remains IN PROGRESS.
+
+ 
+## 2026-12-07 — Authenticator replacement lifecycle
+- Added a self-service replacement flow that is available only to an ADMIN with a completed MFA-authenticated JWT and a fresh, non-replayed TOTP from the currently enrolled factor. Recovery codes cannot authorize factor replacement.
+- The service issues a purpose-bound, five-minute REPLACE ticket after reauthentication. The replacement enrollment secret is encrypted as a pending secret and expires after ten minutes. Repeated setup requests reuse the same unexpired pending secret.
+- The old active authenticator remains valid until the new factor successfully verifies a TOTP code. Successful confirmation atomically activates the new secret, invalidates every previous recovery code, creates a new one-time recovery-code set, consumes the ticket, and returns a refreshed admin JWT.
+- Added ADMIN-only route authorization for ticket issuance, public-at-HTTP-layer ticket endpoints with ticket-purpose validation, and negative route-security test source for anonymous/CUSTOMER callers.
+- Updated the Admin Security UI with current-factor reauthentication, QR/manual setup, new-factor confirmation, and an acknowledgement gate before replacing the frontend admin session.
+- Added route authorization inventory and rollout documentation. No tests/builds/migrations/browser checks were run. Operator-assisted dual-control recovery remains open; Phase 1 remains IN PROGRESS.
