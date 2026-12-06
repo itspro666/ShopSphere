@@ -9,6 +9,7 @@ import com.shopsphere.user.service.AdminMfaService;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -36,6 +37,7 @@ public class AdminMfaController {
     }
 
     @PostMapping("/recovery-codes/regenerate")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<AdminMfaRecoveryCodes> regenerateRecoveryCodes() {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(adminMfa.regenerateRecoveryCodes());
     }
