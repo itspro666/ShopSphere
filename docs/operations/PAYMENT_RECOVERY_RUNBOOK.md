@@ -96,7 +96,7 @@ Shared outbox administration is ADMIN-only and operates on the service whose dat
 
 The gateway rewrites each service-qualified path to the common `/api/admin/outbox/**` controller route on the selected service. The older unqualified `/api/admin/outbox/dead` and `/api/admin/outbox/{id}/replay` paths continue to target Payment Service for compatibility.
 
-Inspect the service's dead-letter list before replaying. Replay is explicit and may republish an event; downstream consumers must remain idempotent. Do not replay an event merely because its downstream effect is not immediately visible. Confirm the original event, aggregate, and consumer state first.
+Inspect the service's dead-letter list before replaying. Replay is explicit and may republish an event; downstream consumers must remain idempotent. The relay preserves per-topic/per-aggregate ordering: an earlier unpublished event, including a DEAD event, blocks later events for the same topic and aggregate. This is intentional so later state transitions cannot overtake a failed predecessor. Replaying the earlier event makes the aggregate eligible to progress again after publication. Do not replay an event merely because its downstream effect is not immediately visible. Confirm the original event, aggregate, and consumer state first.
 
 ## Incident checklist
 
