@@ -15,6 +15,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -25,6 +26,9 @@ class AdminMfaRouteSecurityTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @MockBean
+    private StringRedisTemplate redis;
 
     @MockBean
     private JwtTokenService tokens;
