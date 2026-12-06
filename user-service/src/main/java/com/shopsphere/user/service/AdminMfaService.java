@@ -167,17 +167,36 @@ public class AdminMfaService {
                 .filter(AdminMfaCredential::isEnabled)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
                         "Administrator authenticator is not enrolled"));
-        String secret = totp.generateSecret();
-        var encrypted = cryptography.encrypt(ticket.user().getId(), "pending", secret);
-        Instant expiresAt = Instant.now().plus(PENDING_ENROLLMENT_TTL);
-        credential.setPendingSecret(encrypted.ciphertext(), encrypted.nonce(),
-                encrypted.keyVersion(), expiresAt);
-        credentials.save(credential);
+        Instant now = Instant.now();
+        boolean reusePending = credential.getPendingExpiresAt() != null
+                && credential.getPendingExpiresAt().isAfter(now)
+                && credential.getPendingSecretCiphertext() != null
+                && credential.getPendingSecretNonce() != null;
+        String secret;
+        if (reusePending) {
+            secret = cryptography.decrypt(ticket.user().getId(), "pending",
+                    credential.getPendingSecretCiphertext(), credential.getPendingSecretNonce(),
+                    credential.getPendingSecretKeyVersion());
+            if (cryptography.needsRotation(credential.getPendingSecretKeyVersion())) {
+                var rotated = cryptography.encrypt(ticket.user().getId(), "pending", secret);
+                credential.setPendingSecret(rotated.ciphertext(), rotated.nonce(),
+                        rotated.keyVersion(), credential.getPendingExpiresAt());
+                credentials.save(credential);
+            }
+        } else {
+            secret = totp.generateSecret();
+            var encrypted = cryptography.encrypt(ticket.user().getId(), "pending", secret);
+            Instant expiresAt = now.plus(PENDING_ENROLLMENT_TTL);
+            credential.setPendingSecret(encrypted.ciphertext(), encrypted.nonce(),
+                    encrypted.keyVersion(), expiresAt);
+            credentials.save(credential);
+            auditEvents.save(new AdminMfaAuditEvent(ticket.user().getId(),
+                    "AUTHENTICATOR_REPLACEMENT_SECRET_ISSUED", "ADMIN_SETTINGS"));
+        }
         String provisioningUri = totp.provisioningUri(ticket.user().getEmail(), secret);
-        auditEvents.save(new AdminMfaAuditEvent(ticket.user().getId(),
-                "AUTHENTICATOR_REPLACEMENT_SECRET_ISSUED", "ADMIN_SETTINGS"));
+        long expiresIn = Math.max(0L, Duration.between(Instant.now(), credential.getPendingExpiresAt()).toSeconds());
         return new AdminMfaEnrollmentStart(secret, provisioningUri,
-                totp.provisioningQrSvg(provisioningUri), PENDING_ENROLLMENT_TTL.toSeconds());
+                totp.provisioningQrSvg(provisioningUri), expiresIn);
     }
 
     @Transactional
