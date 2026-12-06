@@ -91,14 +91,18 @@ public class InventoryEventListener {
         JsonNode items = event.payload().path("items");
         Map<String, Integer> requestedQuantities = new TreeMap<>();
         String failure = null;
-        if (!items.isArray() || items.isEmpty()) {
-            failure = "Order contains no valid inventory items";
+        if (!items.isArray() || items.isEmpty() || items.size() > 20) {
+            failure = "Order must contain between 1 and 20 inventory lines";
         } else {
             for (JsonNode item : items) {
                 String productId = item.path("productId").asText("").trim();
                 int quantity = item.path("quantity").asInt(0);
-                if (productId.isBlank() || quantity < 1) {
-                    failure = "Order contains an invalid product or quantity";
+                // Match the producer's bounded order contract before issuing any
+                // catalogue lookup. Duplicate product lines are still aggregated
+                // below for compatibility with older order payloads.
+                if (productId.isBlank() || productId.length() > 36
+                        || quantity < 1 || quantity > 25) {
+                    failure = "Order contains an invalid product ID or quantity";
                     break;
                 }
                 try {
