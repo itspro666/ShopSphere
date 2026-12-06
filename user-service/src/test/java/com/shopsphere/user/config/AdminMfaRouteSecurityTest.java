@@ -15,13 +15,14 @@ import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.context.ContextConfiguration;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = com.shopsphere.user.api.AdminMfaController.class)
-@Import({SecurityConfig.class, JwtAuthenticationFilter.class})
+@ContextConfiguration(classes = {com.shopsphere.user.api.AdminMfaController.class, SecurityConfig.class, JwtAuthenticationFilter.class})
 class AdminMfaRouteSecurityTest {
 
     @Autowired
