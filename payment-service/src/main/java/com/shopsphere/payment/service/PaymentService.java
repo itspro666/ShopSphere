@@ -187,7 +187,7 @@ public class PaymentService {
     private String bodyEventId(String rawBody) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(rawBody.getBytes(StandardCharsets.UTF_8));
+                    .digest(("razorpay-webhook-body:" + rawBody).getBytes(StandardCharsets.UTF_8));
             // The processed-event key is a 36-character UUID column. Preserve 128
             // bits from SHA-256 and format them as a UUID for schema compatibility.
             byte[] key = java.util.Arrays.copyOf(digest, 16);
