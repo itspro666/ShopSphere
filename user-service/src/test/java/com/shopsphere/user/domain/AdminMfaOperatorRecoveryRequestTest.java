@@ -21,6 +21,19 @@ class AdminMfaOperatorRecoveryRequestTest {
     }
 
     @Test
+    void requesterAndTargetCannotApproveTheirOwnRecoveryRequest() {
+        Instant now = Instant.parse("2026-12-07T12:00:00Z");
+        AdminMfaOperatorRecoveryRequest request = new AdminMfaOperatorRecoveryRequest(
+                "request-self", "target-admin", "requester-admin", "INC-126",
+                "Administrator lost authenticator and recovery codes.", now, now.plusSeconds(86400));
+
+        assertThrows(IllegalArgumentException.class, () -> request.approve("requester-admin", now));
+        assertThrows(IllegalArgumentException.class, () -> request.approve("target-admin", now));
+        assertEquals("PENDING", request.getStatus());
+        assertNull(request.getApproverUserId());
+    }
+
+    @Test
     void pendingRequestCanBeCancelledOrExpiredOnlyOnce() {
         Instant now = Instant.parse("2026-12-07T12:00:00Z");
         AdminMfaOperatorRecoveryRequest cancelled = new AdminMfaOperatorRecoveryRequest(
