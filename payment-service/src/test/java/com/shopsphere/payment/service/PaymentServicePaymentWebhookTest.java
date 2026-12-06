@@ -149,6 +149,21 @@ class PaymentServicePaymentWebhookTest {
     }
 
     @Test
+    void sameSignedBodyIsIgnoredWhenProviderEventIdHeaderChanges() throws Exception {
+        Fixture fixture = fixture();
+        when(fixture.processedEvents().claim(anyString())).thenReturn(1, 1, 0);
+
+        String body = capturedPayload(12550, "INR");
+        fixture.service().webhook(body, "valid-signature", "event-body-replay-1");
+        fixture.service().webhook(body, "valid-signature", "event-body-replay-2");
+
+        assertEquals("CAPTURED", fixture.payment().getStatus());
+        verify(fixture.processedEvents(), times(3)).claim(anyString());
+        verify(fixture.outbox(), times(1)).publishLater(eq(KafkaTopics.PAYMENT_EVENTS),
+                eq("PaymentSucceeded"), eq(ORDER_ID), anyMap());
+    }
+
+    @Test
     void malformedProviderEventIdIsRejectedBeforeEventClaim() {
         Fixture fixture = fixture();
 
