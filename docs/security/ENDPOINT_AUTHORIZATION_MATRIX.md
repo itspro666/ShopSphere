@@ -17,6 +17,9 @@ This matrix records the intended access boundary visible in the current service 
 | `/oauth2/**`, `/login/oauth2/**` | Public protocol endpoints | OAuth state/session handling and provider identity validation apply. |
 | `POST /api/auth/admin-mfa/enroll/start`, `/enroll/confirm`, `/challenge` | Public ticket endpoints | Require restricted, short-lived, single-use MFA tickets; they do not accept an ordinary customer session as proof. |
 | `POST /api/auth/admin-mfa/recovery-codes/regenerate` | ADMIN after MFA | HTTP matcher, controller annotation, and service check require an MFA-authenticated administrator. |
+| `POST /api/auth/admin-mfa/replacement/start` | ADMIN after MFA + current TOTP | HTTP matcher and controller require ADMIN; service verifies the JWT's completed MFA claim and a fresh, non-replayed current TOTP code before issuing a REPLACE ticket. |
+| `POST /api/auth/admin-mfa/replacement/enroll/start` | Short-lived REPLACE ticket | Ticket is bound to an eligible admin, re-read after account lock, attempt-limited, and expires after five minutes. |
+| `POST /api/auth/admin-mfa/replacement/confirm` | Short-lived REPLACE ticket + new TOTP | Activates the new factor only after proof of possession; atomically replaces recovery-code hashes and returns a new one-time recovery-code set. |
 | `GET /api/auth/health`, `/actuator/**`, API docs | Public | Operational endpoints; production exposure should be reviewed separately. |
 | `POST /api/webhooks/whatsapp`, `GET /api/webhooks/whatsapp` | Public provider callback | GET requires configured verify token; POST requires HMAC signature and configured phone-number ID. |
 | Password change, phone OTP, WhatsApp verification request/status, and `/api/users/**` | Authenticated | Default security rule; user identity comes from verified JWT principal. |
