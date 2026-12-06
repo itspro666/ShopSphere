@@ -410,3 +410,9 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added a versioned AES-256-GCM keyring with an active key version and retained historical keys. Existing `ADMIN_MFA_ENCRYPTION_KEY` configuration maps to version 1 for backward compatibility.
 - Pending enrollment secrets rotate on resumed enrollment; active secrets rotate after successful TOTP verification. Dormant accounts and recovery-code-only logins may continue to require old keys; no bulk re-encryption job is included.
 - Added `docs/security/ADMIN_MFA_KEY_ROTATION.md` and source-level cryptography tests. No tests/builds/migrations/deployments were executed. Production rotation and old-key retirement remain unverified; Phase 1 remains IN PROGRESS.
+
+
+## 2026-12-07 — Administrator MFA QR enrollment
+- Added ZXing core QR encoding to User Service and generate an SVG QR from the short-lived TOTP provisioning URI. SVG path geometry is generated from the QR matrix; no external QR service receives the enrollment secret.
+- Extended the no-store enrollment response with the QR SVG and updated the frontend to display it while retaining the manual Base32 key and otpauth URI fallback.
+- Added source tests for valid TOTP QR SVG generation and rejection of non-TOTP provisioning URIs. Tests/build/dependency resolution have not been run. Phase 1 remains IN PROGRESS.
