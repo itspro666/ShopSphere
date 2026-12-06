@@ -1,6 +1,7 @@
 package com.shopsphere.user.service;
 
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Cipher;
@@ -22,18 +23,15 @@ public class AdminMfaSecretCryptography {
     private final int activeKeyVersion;
     private final SecureRandom random = new SecureRandom();
 
-    public AdminMfaSecretCryptography(
-            @Value("${app.admin-mfa.encryption-key:}") String legacyKey,
-            @Value("${app.environment:development}") String environment) {
-        this(legacyKey == null || legacyKey.isBlank() ? "" : "1:" + legacyKey.trim(),
-                "1", environment, true);
+    public AdminMfaSecretCryptography(String legacyKey, String environment) {
+        this(legacyKey == null || legacyKey.isBlank() ? "" : "1:" + legacyKey.trim(), "1", environment);
     }
 
+    @Autowired
     public AdminMfaSecretCryptography(
             @Value("${app.admin-mfa.encryption-keys:}") String configuredKeys,
             @Value("${app.admin-mfa.active-key-version:1}") String activeVersion,
-            @Value("${app.environment:development}") String environment,
-            boolean versionedConfiguration) {
+            @Value("${app.environment:development}") String environment) {
         this.keys = parseKeys(configuredKeys);
         try {
             this.activeKeyVersion = Integer.parseInt(activeVersion);
@@ -106,7 +104,7 @@ public class AdminMfaSecretCryptography {
                 if (version < 1 || key.length != 32 || parsed.putIfAbsent(version, key) != null) {
                     throw new IllegalStateException("MFA key versions must be unique positive integers with 32-byte keys");
                 }
-            } catch (NumberFormatException | IllegalArgumentException exception) {
+            } catch (IllegalArgumentException exception) {
                 throw new IllegalStateException("ADMIN_MFA_ENCRYPTION_KEYS contains an invalid version or Base64 key", exception);
             }
         }
