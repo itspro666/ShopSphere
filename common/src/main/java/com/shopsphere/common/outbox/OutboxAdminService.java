@@ -31,6 +31,11 @@ public class OutboxAdminService {
     public void replay(String id) {
         OutboxEvent event = repository.findLockedById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Outbox event not found"));
+        if (repository.existsUnpublishedPredecessor(event.getTopic(), event.getAggregateKey(),
+                event.getCreatedAt(), event.getId())) {
+            throw new IllegalStateException(
+                    "An earlier unpublished event for this aggregate must be resolved before replay");
+        }
         event.requeueDead();
     }
 
