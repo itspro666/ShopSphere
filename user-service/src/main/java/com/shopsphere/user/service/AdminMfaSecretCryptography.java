@@ -67,6 +67,10 @@ public class AdminMfaSecretCryptography {
         }
     }
 
+    public boolean needsRotation(int storedKeyVersion) {
+        return storedKeyVersion != activeKeyVersion;
+    }
+
     public String decrypt(String userId, String purpose, String ciphertext, String encodedNonce, int keyVersion) {
         if (ciphertext == null || encodedNonce == null) {
             throw new IllegalStateException("Administrator MFA secret is unavailable");
