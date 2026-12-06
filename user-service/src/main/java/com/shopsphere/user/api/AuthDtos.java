@@ -55,6 +55,7 @@ public final class AuthDtos {
     }
 
     public record AdminMfaTicketRequest(@NotBlank @Size(max = 64) String ticket) { }
+    public record AdminMfaReplacementStartRequest(@NotBlank @Pattern(regexp = "\\d{6}") String currentCode) { }
     public record AdminMfaCodeRequest(@NotBlank @Size(max = 64) String ticket,
                                       @NotBlank @Size(max = 64) String code) { }
     public record AdminMfaEnrollmentStart(String secret, String otpauthUri, String qrCodeSvg, long expiresInSeconds) { }
