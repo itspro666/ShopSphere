@@ -3,7 +3,6 @@ package com.shopsphere.user.service;
 import com.shopsphere.common.security.JwtTokenService;
 import com.shopsphere.user.repo.PendingRegistrationRepository;
 import com.shopsphere.user.repo.UserRepository;
-import com.shopsphere.user.domain.OtpService;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
