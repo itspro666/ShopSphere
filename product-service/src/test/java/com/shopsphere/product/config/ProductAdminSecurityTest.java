@@ -1,6 +1,7 @@
 package com.shopsphere.product.config;
 
 import com.shopsphere.common.security.JwtAuthenticationFilter;
+import com.shopsphere.common.security.JwtTokenService;
 import com.shopsphere.product.service.AdminCatalogService;
 import com.shopsphere.product.service.CatalogService;
 import org.junit.jupiter.api.Test;
@@ -16,14 +17,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @WebMvcTest(controllers = com.shopsphere.product.api.ProductController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, JwtAuthenticationFilter.class})
 class ProductAdminSecurityTest {
 
     @Autowired
     private MockMvc mvc;
 
     @MockBean
-    private JwtAuthenticationFilter jwt;
+    private JwtTokenService tokens;
 
     @MockBean
     private CatalogService catalog;
