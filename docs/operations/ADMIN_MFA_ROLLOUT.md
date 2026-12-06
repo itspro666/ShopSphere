@@ -2,7 +2,7 @@
 
 ## Current implementation state
 
-The source implementation is present on the Phase 1 branch. It is **not verified or activated**. User Service database migration V8 has not been applied, no encryption key has been configured, and no tests/builds/provider or runtime checks have been run.
+The source implementation is present on the Phase 1 branch. It is **not verified or activated**. User Service database migrations V8 and V9 have not been applied, no encryption key has been configured, and no tests/builds/provider or runtime checks have been run.
 
 Do not deploy or allow administrator logins on a production deployment until the migration, shared key, backup procedure, and local acceptance checks below have been completed.
 
@@ -16,19 +16,19 @@ Generate key material in a trusted environment, for example:
 openssl rand -base64 32
 ```
 
-Put the output in the deployment secret manager as `ADMIN_MFA_ENCRYPTION_KEY`. The same key must be securely available to every User Service instance that reads/writes administrator MFA credentials. Do not put the generated value in Git, an application file, a ticket, chat, or logs.
+For the initial version-1 deployment, put the output in the deployment secret manager as `ADMIN_MFA_ENCRYPTION_KEY`. For a versioned keyring, use `ADMIN_MFA_ENCRYPTION_KEYS` with comma-separated `version:Base64-key` entries and set `ADMIN_MFA_ACTIVE_KEY_VERSION`. Every User Service instance must receive every key version still referenced by persisted credentials. Do not put the generated value in Git, an application file, a ticket, chat, or logs.
 
-The repository's `.env.example` contains only an empty placeholder. Docker Compose passes the environment variable into User Service. In `APP_ENV=production` (or `prod`), User Service validates that the key is present, valid Base64, and decodes to exactly 32 bytes at startup. In development, the service may start without it, but enrollment and secret decryption fail closed when used.
+The repository's `.env.example` contains placeholders only. Docker Compose passes the keyring settings into User Service. In `APP_ENV=production` (or `prod`), User Service validates that the active key exists and is valid Base64 with exactly 32 bytes at startup. In development, the service may start without a key, but enrollment and secret decryption fail closed when used.
 
-Back up the key in the organization's approved secret manager/secure backup system. Losing it makes stored authenticator secrets undecryptable and requires a controlled operator recovery/re-enrollment procedure. The current schema does not include key-version metadata or dual-key rotation support: do not rotate this key while enrolled administrators exist until a versioned key-rotation procedure and code support have been implemented.
+Back up the key in the organization's approved secret manager/secure backup system. Losing it makes stored authenticator secrets undecryptable and requires a controlled operator recovery/re-enrollment procedure. Versioned rotation is implemented in source: V9 adds active/pending key-version columns and assigns existing ciphertext version 1. See `docs/security/ADMIN_MFA_KEY_ROTATION.md`. Keep every historical key until all corresponding active and pending ciphertext has been re-encrypted and backup-retention requirements are satisfied. There is no bulk re-encryption job; dormant accounts can continue to require an old key.
 
 ## Database migration
 
-- New forward-only migration: `user-service/src/main/resources/db/migration/V8__admin_mfa_foundation.sql`.
+- New forward-only migrations: `V8__admin_mfa_foundation.sql` creates the credential, recovery-code, and audit-event tables; `V9__admin_mfa_encryption_key_versions.sql` adds active/pending key-version metadata and backfills existing ciphertext as version 1.
 - It creates credential, recovery-code, and audit-event tables. It includes a one-time legacy-session-revocation marker, accepted TOTP time-step, and optimistic row version.
 - No migration was executed as part of this source change.
-- Apply V8 only during the planned local/deployment migration window after taking and verifying the normal database backup.
-- Do not edit V1–V7. Do not manually create or alter the new tables outside Flyway.
+- Apply V8 and V9 only during the planned local/deployment migration window after taking and verifying the normal database backup.
+- Do not edit V1–V8. Do not manually create or alter the new tables outside Flyway.
 
 ## Administrator sign-in behavior
 
@@ -36,7 +36,7 @@ Back up the key in the organization's approved secret manager/secure backup syst
 2. Password and OAuth sign-in for ADMIN accounts return a five-minute restricted ticket, not an access token.
 3. On first admin login through the new code, existing admin token versions are revoked once and recorded in the credential row before the enrollment ticket is issued.
 4. The admin enters a time-based authenticator secret manually using an authenticator application. The current frontend displays a Base32 setup key and a collapsed `otpauth://` manual URI; it does not render a QR code yet. Setup, challenge, login, OAuth-exchange, completion, and recovery-code responses carry `Cache-Control: no-store`.
-5. The admin confirms enrollment with a six-digit code. The active secret is stored as AES-256-GCM ciphertext with a fresh 12-byte nonce and user/purpose-bound associated data.
+5. The admin confirms enrollment with a six-digit code. The active secret is stored as AES-256-GCM ciphertext with a fresh 12-byte nonce, user/purpose-bound associated data, and a persisted key version. A successful TOTP challenge re-encrypts it with the configured active key when needed.
 6. Ten 128-bit recovery codes are displayed after enrollment. The database stores only BCrypt hashes. Each code can be used once.
 7. Subsequent admin logins require a current TOTP code or an unused recovery code. TOTP is six digits, 30-second period, HMAC-SHA1, with a ±1 step window and persisted replay prevention.
 8. Restricted tickets are random, five-minute Redis entries keyed by SHA-256(ticket), and are consumed after successful enrollment/challenge. Every ticket operation serializes on the account row and rechecks Redis after acquiring that lock, so a request that waited behind a successful operation cannot reuse a stale pre-lock read. Each ticket allows at most five verification submissions; ten failed codes against an account within 15 minutes trigger an account cooldown. Enrollment setup also checks the account cooldown, so a previously issued enrollment ticket cannot retrieve setup material during lockout. Increment and expiry are applied atomically with a Redis script so service interruption cannot leave a permanent counter. Redis failures fail closed.
@@ -54,13 +54,14 @@ Back up the key in the organization's approved secret manager/secure backup syst
 ## Safe verification sequence (run later, not part of this change)
 
 1. Configure a non-production test key in the local environment and take a database backup.
-2. Apply User Service V8 through Flyway using the project's normal startup/migration process.
+2. Apply User Service V8 and V9 through Flyway using the project's normal startup/migration process.
 3. Build the common module and all services so every service uses the new JWT principal/filter.
 4. Run TOTP, cryptography, recovery-code, challenge-ticket, and login/OAuth integration tests.
 5. Verify a legacy admin JWT receives no ADMIN authority across User, Product, Order, and Payment services.
 6. Enroll a test admin, save recovery codes, verify a TOTP sign-in, verify replay rejection, consume one recovery code, and prove it cannot be reused.
 7. Verify customer password/OAuth login, registration, phone verification, and customer authorization remain unchanged.
 8. Test key outage, Redis outage, ticket expiry, wrong user, disabled account, role downgrade, and concurrent challenge submissions.
-9. Only after review and acceptance should production secrets and migration be scheduled.
+9. Exercise a staged key rotation with both old and new versions configured, verify active/pending ciphertext re-encryption, and confirm old-key retirement counts before any old key is removed.
+10. Only after review and acceptance should production secrets and migration be scheduled.
 
 No tests, builds, migrations, Docker checks, OAuth provider calls, or runtime checks were run while authoring this document. Phase 1 remains IN PROGRESS.
