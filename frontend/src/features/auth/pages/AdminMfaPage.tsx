@@ -181,7 +181,16 @@ export default function AdminMfaPage() {
                 <div className="ss-form">
                     <div className="ss-security-note">
                         <ShieldCheck size={20} />
-                        <span>In your authenticator app, add a time-based account using this setup key.</span>
+                        <span>Scan this QR code with your authenticator app, or enter the setup key manually.</span>
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'center', padding: '12px' }}>
+                        <img
+                            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(setup.qrCodeSvg)}`}
+                            alt="ShopSphere administrator authenticator setup QR code"
+                            width={240}
+                            height={240}
+                            style={{ background: '#fff', padding: '10px', borderRadius: '8px' }}
+                        />
                     </div>
                     <label>Authenticator setup key
                         <span className="ss-input-wrap">
