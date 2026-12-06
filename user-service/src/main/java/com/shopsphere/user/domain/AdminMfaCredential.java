@@ -21,11 +21,17 @@ public class AdminMfaCredential {
     @Column(name = "secret_nonce", length = 32)
     private String secretNonce;
 
+    @Column(name = "secret_key_version")
+    private Integer secretKeyVersion;
+
     @Column(name = "pending_secret_ciphertext", length = 128)
     private String pendingSecretCiphertext;
 
     @Column(name = "pending_secret_nonce", length = 32)
     private String pendingSecretNonce;
+
+    @Column(name = "pending_secret_key_version")
+    private Integer pendingSecretKeyVersion;
 
     @Column(name = "pending_expires_at")
     private Instant pendingExpiresAt;
@@ -59,18 +65,21 @@ public class AdminMfaCredential {
         this.updatedAt = this.createdAt;
     }
 
-    public void setPendingSecret(String ciphertext, String nonce, Instant expiresAt) {
+    public void setPendingSecret(String ciphertext, String nonce, int keyVersion, Instant expiresAt) {
         this.pendingSecretCiphertext = ciphertext;
         this.pendingSecretNonce = nonce;
+        this.pendingSecretKeyVersion = keyVersion;
         this.pendingExpiresAt = expiresAt;
         this.updatedAt = Instant.now();
     }
 
-    public void activate(String ciphertext, String nonce, long acceptedStep) {
+    public void activate(String ciphertext, String nonce, int keyVersion, long acceptedStep) {
         this.secretCiphertext = ciphertext;
         this.secretNonce = nonce;
+        this.secretKeyVersion = keyVersion;
         this.pendingSecretCiphertext = null;
         this.pendingSecretNonce = null;
+        this.pendingSecretKeyVersion = null;
         this.pendingExpiresAt = null;
         this.lastAcceptedTimeStep = acceptedStep;
         this.enabled = true;
@@ -85,8 +94,10 @@ public class AdminMfaCredential {
     public String getUserId() { return userId; }
     public String getSecretCiphertext() { return secretCiphertext; }
     public String getSecretNonce() { return secretNonce; }
+    public Integer getSecretKeyVersion() { return secretKeyVersion == null ? 1 : secretKeyVersion; }
     public String getPendingSecretCiphertext() { return pendingSecretCiphertext; }
     public String getPendingSecretNonce() { return pendingSecretNonce; }
+    public Integer getPendingSecretKeyVersion() { return pendingSecretKeyVersion == null ? 1 : pendingSecretKeyVersion; }
     public Instant getPendingExpiresAt() { return pendingExpiresAt; }
     public boolean isEnabled() { return enabled; }
     public boolean isLegacySessionsRevoked() { return legacySessionsRevoked; }
