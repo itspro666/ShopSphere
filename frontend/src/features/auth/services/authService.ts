@@ -16,6 +16,9 @@ import type {
     AdminMfaRecoveryCodes,
     AdminMfaReplacementStartRequest,
     AdminMfaReplacementTicket,
+    AdminMfaOperatorRecoveryCreateRequest,
+    AdminMfaOperatorRecoveryApprovalRequest,
+    AdminMfaOperatorRecoveryView,
     ApiMessage,
     OAuthProviderAvailability,
     OAuthExchangeRequest,
@@ -123,6 +126,22 @@ export const authService = {
         return response.data
     },
 
+    async createAdminOperatorRecoveryRequest(request: AdminMfaOperatorRecoveryCreateRequest): Promise<AdminMfaOperatorRecoveryView> {
+        const response = await api.post<AdminMfaOperatorRecoveryView>('/api/auth/admin-mfa/operator-recovery/requests', request)
+        return response.data
+    },
+    async listAdminOperatorRecoveryRequests(): Promise<AdminMfaOperatorRecoveryView[]> {
+        const response = await api.get<AdminMfaOperatorRecoveryView[]>('/api/auth/admin-mfa/operator-recovery/requests')
+        return response.data
+    },
+    async approveAdminOperatorRecoveryRequest(id: string, request: AdminMfaOperatorRecoveryApprovalRequest): Promise<AdminMfaOperatorRecoveryView> {
+        const response = await api.post<AdminMfaOperatorRecoveryView>(`/api/auth/admin-mfa/operator-recovery/requests/${id}/approve`, request)
+        return response.data
+    },
+    async cancelAdminOperatorRecoveryRequest(id: string): Promise<AdminMfaOperatorRecoveryView> {
+        const response = await api.post<AdminMfaOperatorRecoveryView>(`/api/auth/admin-mfa/operator-recovery/requests/${id}/cancel`)
+        return response.data
+    },
     async regenerateAdminRecoveryCodes(): Promise<AdminMfaRecoveryCodes> {
         const response = await api.post<AdminMfaRecoveryCodes>('/api/auth/admin-mfa/recovery-codes/regenerate')
         return response.data
