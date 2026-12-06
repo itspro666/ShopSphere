@@ -37,7 +37,7 @@ export default function AdminSecurityPage() {
 
     async function submitOperatorRecoveryRequest() {
         setError('')
-        if (!operatorTargetId.trim() || !operatorCase.trim() || operatorReason.trim().length < 20 || !/^\\d{6}$/.test(operatorCurrentCode)) {
+        if (!operatorTargetId.trim() || !operatorCase.trim() || operatorReason.trim().length < 20 || !/^\d{6}$/.test(operatorCurrentCode)) {
             setError('Enter target admin user ID, case reference, reason (at least 20 characters), and your fresh six-digit authenticator code.')
             return
         }
@@ -57,7 +57,7 @@ export default function AdminSecurityPage() {
 
     async function approveOperatorRecovery(id: string) {
         const code = approvalCodes[id] || ''
-        if (!/^\\d{6}$/.test(code)) { setError('Enter your fresh six-digit authenticator code.'); return }
+        if (!/^\d{6}$/.test(code)) { setError('Enter your fresh six-digit authenticator code.'); return }
         if (!window.confirm('IRREVERSIBLE MFA RESET: revoke target sessions, delete recovery codes, disable the old factor, and require new MFA enrollment?')) return
         setOperatorBusy(true); setError('')
         try {
@@ -124,7 +124,7 @@ export default function AdminSecurityPage() {
     async function beginReplacement() {
         setError('')
         setMessage('')
-        if (!/^\\d{6}$/.test(currentCode.trim())) {
+        if (!/^\d{6}$/.test(currentCode.trim())) {
             setError('Enter the current six-digit code from your existing authenticator.')
             return
         }
@@ -150,7 +150,7 @@ export default function AdminSecurityPage() {
 
     async function confirmReplacement() {
         setError('')
-        if (!replacementTicket || !/^\\d{6}$/.test(replacementCode.trim())) {
+        if (!replacementTicket || !/^\d{6}$/.test(replacementCode.trim())) {
             setError('Enter the six-digit code from the new authenticator.')
             return
         }
@@ -198,7 +198,7 @@ export default function AdminSecurityPage() {
                         <label>Target administrator user ID<span className="ss-input-wrap"><input value={operatorTargetId} onChange={e => setOperatorTargetId(e.target.value)} maxLength={36} /></span></label>
                         <label>Incident / support case reference<span className="ss-input-wrap"><input value={operatorCase} onChange={e => setOperatorCase(e.target.value)} maxLength={64} /></span></label>
                         <label>Reason and evidence summary (20–500 characters)<span className="ss-input-wrap"><textarea value={operatorReason} onChange={e => setOperatorReason(e.target.value)} minLength={20} maxLength={500} rows={3} /></span></label>
-                        <label>Your fresh authenticator code<span className="ss-input-wrap"><input inputMode="numeric" maxLength={6} value={operatorCurrentCode} onChange={e => setOperatorCurrentCode(e.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="000000" /></span></label>
+                        <label>Your fresh authenticator code<span className="ss-input-wrap"><input inputMode="numeric" maxLength={6} value={operatorCurrentCode} onChange={e => setOperatorCurrentCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="000000" /></span></label>
                         <button type="button" className="ss-primary-button" disabled={operatorBusy || operatorCurrentCode.length !== 6} onClick={submitOperatorRecoveryRequest}>Create dual-control request</button>
                         <button type="button" className="ss-primary-button" disabled={operatorBusy} onClick={refreshOperatorRequests}>Refresh pending requests</button>
                     </div>
@@ -206,7 +206,7 @@ export default function AdminSecurityPage() {
                         <strong>{request.caseReference} · {request.status}</strong>
                         <p>Target: {request.targetUserId}<br />Requester: {request.requesterUserId}<br />Expires: {new Date(request.expiresAt).toLocaleString()}</p>
                         <p>{request.reason}</p>
-                        <label>Approver's fresh authenticator code<span className="ss-input-wrap"><input inputMode="numeric" maxLength={6} value={approvalCodes[request.id] || ''} onChange={e => setApprovalCodes(current => ({ ...current, [request.id]: e.target.value.replace(/\\D/g, '').slice(0, 6) }))} placeholder="000000" /></span></label>
+                        <label>Approver's fresh authenticator code<span className="ss-input-wrap"><input inputMode="numeric" maxLength={6} value={approvalCodes[request.id] || ''} onChange={e => setApprovalCodes(current => ({ ...current, [request.id]: e.target.value.replace(/\D/g, '').slice(0, 6) }))} placeholder="000000" /></span></label>
                         <button type="button" className="ss-primary-button" disabled={operatorBusy || (approvalCodes[request.id] || '').length !== 6} onClick={() => approveOperatorRecovery(request.id)}>Approve and reset target MFA</button>
                         <button type="button" className="ss-primary-button" disabled={operatorBusy} onClick={() => cancelOperatorRecovery(request.id)}>Cancel request (requester only)</button>
                     </div>)}
@@ -278,7 +278,7 @@ export default function AdminSecurityPage() {
                             <label>Code from your new authenticator
                                 <span className="ss-input-wrap">
                                     <input inputMode="numeric" autoComplete="one-time-code" maxLength={6}
-                                        value={replacementCode} onChange={event => setReplacementCode(event.target.value.replace(/\\D/g, '').slice(0, 6))}
+                                        value={replacementCode} onChange={event => setReplacementCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
                                         placeholder="000000" />
                                 </span>
                             </label>
@@ -296,7 +296,7 @@ export default function AdminSecurityPage() {
                             <label>Current six-digit authenticator code
                                 <span className="ss-input-wrap">
                                     <input inputMode="numeric" autoComplete="one-time-code" maxLength={6}
-                                        value={currentCode} onChange={event => setCurrentCode(event.target.value.replace(/\\D/g, '').slice(0, 6))}
+                                        value={currentCode} onChange={event => setCurrentCode(event.target.value.replace(/\D/g, '').slice(0, 6))}
                                         placeholder="000000" />
                                 </span>
                             </label>
