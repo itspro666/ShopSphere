@@ -56,7 +56,7 @@ A provider-confirmed terminal failure ends in `FAILED`. An uncertain `PENDING` a
 
 The Razorpay webhook endpoint is `POST /api/webhooks/razorpay`.
 
-- The raw request body is checked against the configured Razorpay webhook secret.
+- The raw request body is limited to 256 KiB at the gateway and Payment Controller; empty/oversized bodies and signatures that are not exactly 64 lowercase hexadecimal characters are rejected before payment-state processing. The raw request body is checked against the configured Razorpay webhook secret.
 - A non-empty provider event ID is required and claimed in the same DB transaction as the payment/refund state change.
 - Duplicate event IDs do not repeat state changes or outbox effects.
 - `payment.captured` and `payment.failed` validate provider order/payment references, exact minor-unit amount, currency, and expected provider status.
