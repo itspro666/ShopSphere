@@ -4,7 +4,8 @@
 
 The Compose topology separates ingress, service-to-service traffic, data infrastructure, and outbound provider access.
 
-- `gateway` joins only the four gateway-facing networks and routes HTTP traffic to the corresponding service.
+- `gateway` joins the dedicated `frontend_gateway` network plus the four service-facing gateway networks and routes HTTP traffic to the corresponding service.
+- The optional public storefront container joins only `frontend_gateway`; it can reach the API gateway without sharing a network directly with User, Product, Order, or Payment Service.
 - Each application service joins its own gateway-facing network (which also provides that service's outbound route) and the internal backend-data network.
 - MySQL, Redis, and Kafka join the internal `backend_data` network. Application services join that network to reach their infrastructure dependencies.
 - Order Service and Product Service share the dedicated internal `order_product` network because Order Service calls Product Service directly for catalogue/inventory operations.
