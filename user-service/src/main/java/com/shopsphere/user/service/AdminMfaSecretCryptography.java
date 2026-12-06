@@ -24,15 +24,23 @@ public class AdminMfaSecretCryptography {
     private final SecureRandom random = new SecureRandom();
 
     public AdminMfaSecretCryptography(String legacyKey, String environment) {
-        this(legacyKey == null || legacyKey.isBlank() ? "" : "1:" + legacyKey.trim(), "1", environment);
+        this(legacyKey == null || legacyKey.isBlank() ? "" : "1:" + legacyKey.trim(), "1", environment, "");
+    }
+
+    public AdminMfaSecretCryptography(String configuredKeys, String activeVersion, String environment) {
+        this(configuredKeys, activeVersion, environment, "");
     }
 
     @Autowired
     public AdminMfaSecretCryptography(
             @Value("${app.admin-mfa.encryption-keys:}") String configuredKeys,
             @Value("${app.admin-mfa.active-key-version:1}") String activeVersion,
-            @Value("${app.environment:development}") String environment) {
-        this.keys = parseKeys(configuredKeys);
+            @Value("${app.environment:development}") String environment,
+            @Value("${app.admin-mfa.encryption-key:}") String legacyKey) {
+        String effectiveKeyring = configuredKeys == null || configuredKeys.isBlank()
+                ? (legacyKey == null || legacyKey.isBlank() ? "" : "1:" + legacyKey.trim())
+                : configuredKeys;
+        this.keys = parseKeys(effectiveKeyring);
         try {
             this.activeKeyVersion = Integer.parseInt(activeVersion);
         } catch (NumberFormatException exception) {
