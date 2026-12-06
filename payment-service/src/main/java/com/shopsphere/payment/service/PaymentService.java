@@ -160,8 +160,8 @@ public class PaymentService {
         if (!provider.verifyWebhookSignature(rawBody, signature)) {
             throw new IllegalArgumentException("Invalid webhook signature");
         }
-        if (providerEventId == null || providerEventId.isBlank()) {
-            throw new IllegalArgumentException("Missing Razorpay event identifier");
+        if (providerEventId == null || !providerEventId.matches("[A-Za-z0-9._:-]{1,128}")) {
+            throw new IllegalArgumentException("Missing or invalid Razorpay event identifier");
         }
 
         String internalEventId = UUID.nameUUIDFromBytes(
