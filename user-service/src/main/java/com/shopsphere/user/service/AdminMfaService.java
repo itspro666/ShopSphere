@@ -151,6 +151,7 @@ public class AdminMfaService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                     "Current authenticator code is invalid; replacement was not started");
         }
+        claimTotpStep(user.getId(), acceptedStep.getAsLong());
         credential.acceptTimeStep(acceptedStep.getAsLong());
         if (cryptography.needsRotation(credential.getSecretKeyVersion())) {
             var rotated = cryptography.encrypt(user.getId(), "active", activeSecret);
@@ -228,6 +229,7 @@ public class AdminMfaService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
                     "Invalid code for the new authenticator");
         }
+        claimTotpStep(ticket.user().getId(), acceptedStep.getAsLong());
         var active = cryptography.encrypt(ticket.user().getId(), "active", pendingSecret);
         credential.activate(active.ciphertext(), active.nonce(), active.keyVersion(), acceptedStep.getAsLong());
         credentials.save(credential);
@@ -305,6 +307,7 @@ public class AdminMfaService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid authenticator code");
         }
 
+        claimTotpStep(ticket.user().getId(), acceptedStep.getAsLong());
         var activeSecret = cryptography.encrypt(ticket.user().getId(), "active", pendingSecret);
         credential.activate(activeSecret.ciphertext(), activeSecret.nonce(), activeSecret.keyVersion(), acceptedStep.getAsLong());
         credentials.save(credential);
@@ -338,6 +341,7 @@ public class AdminMfaService {
                 recordFailedAttempt(ticket, rawTicket);
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid authenticator code");
             }
+            claimTotpStep(ticket.user().getId(), acceptedStep.getAsLong());
             if (cryptography.needsRotation(credential.getSecretKeyVersion())) {
                 var rotatedActive = cryptography.encrypt(ticket.user().getId(), "active", activeSecret);
                 credential.activate(rotatedActive.ciphertext(), rotatedActive.nonce(),
@@ -520,6 +524,30 @@ public class AdminMfaService {
         return principal;
     }
 
+    /**
+     * Claims a verified TOTP time step in Redis before the surrounding database
+     * transaction can commit. The external atomic claim survives a later DB
+     * rollback, preventing the same authenticator code from being replayed after
+     * an unrelated persistence/session-revocation failure.
+     *
+     * A step can remain inside the accepted +/-1 window for at most 90 seconds;
+     * the three-minute TTL safely outlives that acceptance window.
+     */
+    private void claimTotpStep(String userId, long acceptedStep) {
+        String key = "shopsphere:admin-mfa:totp-step:" + userId + ":" + acceptedStep;
+        try {
+            Boolean claimed = redis.opsForValue().setIfAbsent(key, "1", Duration.ofMinutes(3));
+            if (!Boolean.TRUE.equals(claimed)) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                        "Authenticator code has already been used; wait for a new code");
+            }
+        } catch (ResponseStatusException exception) {
+            throw exception;
+        } catch (RuntimeException failure) {
+            throw new IllegalStateException("Administrator MFA replay protection is unavailable", failure);
+        }
+    }
+
     private void verifyOperatorTotp(UserAccount operator, String code) {
         ensureAccountNotThrottled(operator.getId());
         AdminMfaCredential credential = credentials.findByUserIdForUpdate(operator.getId()).filter(AdminMfaCredential::isEnabled)
@@ -532,6 +560,7 @@ public class AdminMfaService {
             recordAccountFailure(operator.getId());
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "A fresh current authenticator code is required");
         }
+        claimTotpStep(operator.getId(), accepted.getAsLong());
         credential.acceptTimeStep(accepted.getAsLong()); credentials.save(credential);
         try { redis.delete(accountFailureKey(operator.getId())); }
         catch (RuntimeException failure) { throw new IllegalStateException("Administrator MFA account throttle is unavailable", failure); }
