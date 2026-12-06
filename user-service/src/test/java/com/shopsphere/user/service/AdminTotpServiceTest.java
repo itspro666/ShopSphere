@@ -44,6 +44,29 @@ class AdminTotpServiceTest {
     }
 
     @Test
+    void createsSvgQrCodeForTheProvisioningUri() {
+        AdminTotpService service = new AdminTotpService(
+                Clock.fixed(Instant.ofEpochSecond(59), ZoneOffset.UTC));
+        String uri = service.provisioningUri("admin@example.com", RFC_6238_SHA1_SECRET);
+
+        String svg = service.provisioningQrSvg(uri);
+
+        assertTrue(svg.startsWith("<svg "));
+        assertTrue(svg.contains("<path fill=\"#000\""));
+        assertTrue(svg.contains("viewBox=\"0 0 240 240\""));
+        assertFalse(svg.contains(RFC_6238_SHA1_SECRET));
+    }
+
+    @Test
+    void rejectsNonTotpProvisioningUrisForQrRendering() {
+        AdminTotpService service = new AdminTotpService(
+                Clock.fixed(Instant.ofEpochSecond(59), ZoneOffset.UTC));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.provisioningQrSvg("https://example.com"));
+    }
+
+    @Test
     void rejectsMalformedBase32Secret() {
         AdminTotpService service = new AdminTotpService(
                 Clock.fixed(Instant.ofEpochSecond(59), ZoneOffset.UTC));
