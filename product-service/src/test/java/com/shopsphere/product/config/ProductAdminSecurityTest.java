@@ -52,6 +52,13 @@ class ProductAdminSecurityTest {
     }
 
     @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotUseLegacyProductCreateEndpoint() throws Exception {
+        mvc.perform(post("/api/products"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void publicCatalogueBrowsingRemainsUnauthenticated() throws Exception {
         mvc.perform(get("/api/products"))
                 .andExpect(status().isOk());
