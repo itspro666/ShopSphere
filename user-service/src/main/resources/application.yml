@@ -82,6 +82,7 @@ app:
     # Format: comma-separated version:Base64-32-byte-key entries, e.g. "1:<key>,2:<key>".
     encryption-keys: "${ADMIN_MFA_ENCRYPTION_KEYS:}"
     active-key-version: "${ADMIN_MFA_ACTIVE_KEY_VERSION:1}"
+    encryption-key: "${ADMIN_MFA_ENCRYPTION_KEY:}"
   otp:
     hmac-secret: "${OTP_HMAC_SECRET}"
   oauth2:
