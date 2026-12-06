@@ -6,6 +6,9 @@ import com.shopsphere.user.api.AuthDtos.AdminMfaEnrollmentStart;
 import com.shopsphere.user.api.AuthDtos.AdminMfaRecoveryCodes;
 import com.shopsphere.user.api.AuthDtos.AdminMfaTicketRequest;
 import com.shopsphere.user.api.AuthDtos.AdminMfaReplacementStartRequest;
+import com.shopsphere.user.api.AuthDtos.AdminMfaOperatorRecoveryCreateRequest;
+import com.shopsphere.user.api.AuthDtos.AdminMfaOperatorRecoveryApprovalRequest;
+import com.shopsphere.user.api.AuthDtos.AdminMfaOperatorRecoveryView;
 import com.shopsphere.user.service.AdminMfaService;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -59,6 +62,37 @@ public class AdminMfaController {
             @Valid @RequestBody AdminMfaCodeRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(adminMfa.confirmAuthenticatorReplacement(request.ticket(), request.code()));
+    }
+
+    @PostMapping("/operator-recovery/requests")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<AdminMfaOperatorRecoveryView> createOperatorRecoveryRequest(
+            @Valid @RequestBody AdminMfaOperatorRecoveryCreateRequest request) {
+        return ResponseEntity.status(201).cacheControl(CacheControl.noStore()).body(
+                adminMfa.createOperatorRecoveryRequest(request.targetUserId(), request.caseReference(),
+                        request.reason(), request.currentCode()));
+    }
+
+    @GetMapping("/operator-recovery/requests")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<java.util.List<AdminMfaOperatorRecoveryView>> listOperatorRecoveryRequests() {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(adminMfa.listPendingOperatorRecoveryRequests());
+    }
+
+    @PostMapping("/operator-recovery/requests/{requestId}/approve")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<AdminMfaOperatorRecoveryView> approveOperatorRecoveryRequest(
+            @PathVariable String requestId, @Valid @RequestBody AdminMfaOperatorRecoveryApprovalRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(adminMfa.approveOperatorRecoveryRequest(requestId, request.currentCode()));
+    }
+
+    @PostMapping("/operator-recovery/requests/{requestId}/cancel")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<AdminMfaOperatorRecoveryView> cancelOperatorRecoveryRequest(@PathVariable String requestId) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(adminMfa.cancelOperatorRecoveryRequest(requestId));
     }
 
     @PostMapping("/recovery-codes/regenerate")
