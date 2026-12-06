@@ -89,7 +89,7 @@ COD does not create a Razorpay provider order and does not use the online verifi
 
 ## Event contract and delivery guarantees
 
-The shared envelope carries `schemaVersion`, `eventId`, `type`, `aggregateId`, `occurredAt`, and `payload`. New outbox events are written as schema version 1. Consumers reject unsupported versions before claiming or applying an event. For backward compatibility, an older event with no `schemaVersion` is interpreted as version 1; future incompatible event shapes must use an explicit new version and a compatible consumer rollout. Consumers also validate required envelope fields and compare payload `orderId` with the aggregate ID for order-scoped event types.
+The shared envelope carries `schemaVersion`, `eventId`, `type`, `aggregateId`, `occurredAt`, and `payload`. New outbox events are written as schema version 1. Consumers reject unsupported versions before claiming or applying an event. For backward compatibility, an older event with no `schemaVersion` is interpreted as version 1; future incompatible event shapes must use an explicit new version and a compatible consumer rollout. Consumers also validate required envelope fields and compare payload `orderId` with the aggregate ID for order-scoped event types. Product Service bounds `OrderPlaced` inventory payloads to at most 20 lines, product IDs of at most 36 characters, and quantities from 1 to 25 before issuing catalogue lookups; invalid lines produce `InventoryRejected` without touching product stock.
 
 - Producers write state changes and outbox events in the same DB transaction.
 - Consumers claim event IDs in their DB transaction with the state change, so duplicate delivery is idempotent.
