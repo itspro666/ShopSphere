@@ -59,7 +59,7 @@ class AdminMfaSecretCryptographyTest {
         assertThrows(IllegalStateException.class,
                 () -> new AdminMfaSecretCryptography("2:not-base64", "2", "test"));
         assertThrows(IllegalStateException.class,
-                () -> new AdminMfaSecretCryptography(TEST_KEY, "3", "production"));
+                () -> new AdminMfaSecretCryptography("1:" + TEST_KEY, "3", "production"));
     }
 
     @Test
