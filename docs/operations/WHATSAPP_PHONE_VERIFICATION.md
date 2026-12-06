@@ -20,7 +20,7 @@ No OTP or confirmation message is sent by ShopSphere. The user initiates the con
 - `GET /api/webhooks/whatsapp` — public Meta webhook subscription challenge.
 - `POST /api/webhooks/whatsapp` — public endpoint, but accepts events only with a valid Meta HMAC signature and the configured phone-number ID.
 
-The webhook does not trust a message's text alone. It requires a high-entropy, short-lived, single-use challenge and exact sender-number match. Challenges are consumed atomically in MySQL under a row lock, in the same transaction as the user update. A per-account cooldown limits challenge creation. A unique database index prevents one phone number from belonging to multiple accounts.
+The webhook rejects empty bodies and payloads larger than 256 KiB before JSON parsing; the gateway applies the same request-size ceiling. The Meta subscription challenge response is capped at 2,048 characters, and the signature header must contain exactly 64 hexadecimal digest characters after `sha256=`. The webhook does not trust a message's text alone. It requires a high-entropy, short-lived, single-use challenge and exact sender-number match. Challenges are consumed atomically in MySQL under a row lock, in the same transaction as the user update. A per-account cooldown limits challenge creation. A unique database index prevents one phone number from belonging to multiple accounts.
 
 ## Required environment variables
 
