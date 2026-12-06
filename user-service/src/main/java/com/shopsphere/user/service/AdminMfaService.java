@@ -198,7 +198,7 @@ public class AdminMfaService {
         String pendingSecret = cryptography.decrypt(ticket.user().getId(), "pending",
                 credential.getPendingSecretCiphertext(), credential.getPendingSecretNonce(),
                 credential.getPendingSecretKeyVersion());
-        OptionalLong acceptedStep = totp.verify(pendingSecret, code, credential.getLastAcceptedTimeStep());
+        OptionalLong acceptedStep = totp.verify(pendingSecret, code, -1L);
         if (acceptedStep.isEmpty()) {
             recordFailedAttempt(ticket, rawTicket);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
