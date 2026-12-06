@@ -74,7 +74,7 @@ The Razorpay webhook endpoint is:
 
 `POST /api/webhooks/razorpay`
 
-The configured Razorpay webhook must include `refund.created`, `refund.processed`, and `refund.failed` (along with the payment events required by the deployment). The handler validates the signature and event ID and applies duplicate-safe state transitions. A successful HTTP response means the event was accepted for processing, not that every downstream order/refund action has completed.
+The configured Razorpay webhook must include `refund.created`, `refund.processed`, and `refund.failed` (along with the payment events required by the deployment). The handler validates the signature and restricts the event ID to a bounded safe identifier. It atomically claims both the provider event ID and a SHA-256-derived identity for the exact signed raw body. The second claim is important because the provider event ID is delivered in a separate header rather than being covered by the body HMAC: replaying the same authentic body with a changed header is still deduplicated. Both claims commit with the business state transition and roll back if handling fails. A successful HTTP response means the event was accepted for processing, not that every downstream order/refund action has completed.
 
 ## Notification outbox dead letters
 
