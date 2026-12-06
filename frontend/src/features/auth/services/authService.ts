@@ -14,6 +14,8 @@ import type {
     AdminMfaEnrollmentStart,
     AdminMfaCompletion,
     AdminMfaRecoveryCodes,
+    AdminMfaReplacementStartRequest,
+    AdminMfaReplacementTicket,
     ApiMessage,
     OAuthProviderAvailability,
     OAuthExchangeRequest,
@@ -97,6 +99,27 @@ export const authService = {
 
     async completeAdminMfaChallenge(request: AdminMfaCodeRequest): Promise<AdminMfaCompletion> {
         const response = await api.post<AdminMfaCompletion>('/api/auth/admin-mfa/challenge', request)
+        return response.data
+    },
+
+    async beginAdminAuthenticatorReplacement(request: AdminMfaReplacementStartRequest): Promise<AdminMfaReplacementTicket> {
+        const response = await api.post<AdminMfaReplacementTicket>(
+            '/api/auth/admin-mfa/replacement/start', request,
+        )
+        return response.data
+    },
+
+    async startAdminAuthenticatorReplacement(request: AdminMfaTicketRequest): Promise<AdminMfaEnrollmentStart> {
+        const response = await api.post<AdminMfaEnrollmentStart>(
+            '/api/auth/admin-mfa/replacement/enroll/start', request,
+        )
+        return response.data
+    },
+
+    async confirmAdminAuthenticatorReplacement(request: AdminMfaCodeRequest): Promise<AdminMfaCompletion> {
+        const response = await api.post<AdminMfaCompletion>(
+            '/api/auth/admin-mfa/replacement/confirm', request,
+        )
         return response.data
     },
 
