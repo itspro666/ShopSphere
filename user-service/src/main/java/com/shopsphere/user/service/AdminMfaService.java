@@ -401,14 +401,27 @@ public class AdminMfaService {
         JwtPrincipal actor = requireMfaOperator();
         if (actor.userId().equals(targetUserId)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                 "An administrator cannot request recovery for their own account");
-        UserAccount requester = users.findByIdForUpdate(actor.userId()).filter(AdminMfaService::isEligibleAdmin)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Requesting administrator is unavailable"));
-        verifyOperatorTotp(requester, currentCode);
-        UserAccount target = users.findByIdForUpdate(targetUserId).filter(AdminMfaService::isEligibleAdmin)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Target administrator was not found"));
+        UserAccount requester;
+        UserAccount target;
+        // Lock both account rows in a stable order so reciprocal operator requests cannot
+        // deadlock by acquiring requester/target rows in opposite orders.
+        if (actor.userId().compareTo(targetUserId) < 0) {
+            requester = users.findByIdForUpdate(actor.userId()).filter(AdminMfaService::isEligibleAdmin)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Requesting administrator is unavailable"));
+            target = users.findByIdForUpdate(targetUserId).filter(AdminMfaService::isEligibleAdmin)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Target administrator was not found"));
+        } else {
+            target = users.findByIdForUpdate(targetUserId).filter(AdminMfaService::isEligibleAdmin)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Target administrator was not found"));
+            requester = users.findByIdForUpdate(actor.userId()).filter(AdminMfaService::isEligibleAdmin)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Requesting administrator is unavailable"));
+        }
         Instant now = Instant.now();
         if (operatorRecoveryRequests.existsByTargetUserIdAndStatusAndExpiresAtAfter(target.getId(), "PENDING", now))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "A pending recovery request already exists for this administrator");
+        // Verify only after all rejectable business preconditions, so a duplicate request
+        // does not consume a valid TOTP step by rolling back the database transaction.
+        verifyOperatorTotp(requester, currentCode);
         AdminMfaOperatorRecoveryRequest request = new AdminMfaOperatorRecoveryRequest(
                 UUID.randomUUID().toString(), target.getId(), requester.getId(),
                 caseReference.trim(), reason.trim(), now, now.plus(Duration.ofHours(24)));
@@ -429,23 +442,52 @@ public class AdminMfaService {
     public com.shopsphere.user.api.AuthDtos.AdminMfaOperatorRecoveryView approveOperatorRecoveryRequest(
             String requestId, String currentCode) {
         JwtPrincipal approver = requireMfaOperator();
-        UserAccount approverAccount = users.findByIdForUpdate(approver.userId()).filter(AdminMfaService::isEligibleAdmin)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Approving administrator is unavailable"));
-        verifyOperatorTotp(approverAccount, currentCode);
+        // Read the target ID without a lock, then acquire both account locks in the same
+        // deterministic order used by request creation. The locked request is re-read below.
+        AdminMfaOperatorRecoveryRequest observed = operatorRecoveryRequests.findById(requestId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Recovery request was not found"));
+        if (!"PENDING".equals(observed.getStatus()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Recovery request is no longer pending");
+        Instant now = Instant.now();
+        if (!observed.getExpiresAt().isAfter(now)) {
+            AdminMfaOperatorRecoveryRequest expired = operatorRecoveryRequests.findByIdForUpdate(requestId)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Recovery request was not found"));
+            if ("PENDING".equals(expired.getStatus()) && !expired.getExpiresAt().isAfter(Instant.now())) {
+                expired.expire(); operatorRecoveryRequests.save(expired);
+            }
+            return toOperatorRecoveryView(expired);
+        }
+        if (approver.userId().equals(observed.getRequesterUserId()) || approver.userId().equals(observed.getTargetUserId()))
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Requester and target cannot approve this recovery");
+        UserAccount approverAccount;
+        UserAccount target;
+        if (approver.userId().compareTo(observed.getTargetUserId()) < 0) {
+            approverAccount = users.findByIdForUpdate(approver.userId()).filter(AdminMfaService::isEligibleAdmin)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Approving administrator is unavailable"));
+            target = users.findByIdForUpdate(observed.getTargetUserId()).filter(AdminMfaService::isEligibleAdmin)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Target administrator is no longer eligible"));
+        } else {
+            target = users.findByIdForUpdate(observed.getTargetUserId()).filter(AdminMfaService::isEligibleAdmin)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Target administrator is no longer eligible"));
+            approverAccount = users.findByIdForUpdate(approver.userId()).filter(AdminMfaService::isEligibleAdmin)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Approving administrator is unavailable"));
+        }
         AdminMfaOperatorRecoveryRequest request = operatorRecoveryRequests.findByIdForUpdate(requestId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Recovery request was not found"));
         if (!"PENDING".equals(request.getStatus()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Recovery request is no longer pending");
-        Instant now = Instant.now();
+        now = Instant.now();
         if (!request.getExpiresAt().isAfter(now)) {
             request.expire(); operatorRecoveryRequests.save(request); return toOperatorRecoveryView(request);
         }
-        if (approver.userId().equals(request.getRequesterUserId()) || approver.userId().equals(request.getTargetUserId()))
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Requester and target cannot approve this recovery");
-        UserAccount target = users.findByIdForUpdate(request.getTargetUserId()).filter(AdminMfaService::isEligibleAdmin)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT, "Target administrator is no longer eligible"));
+        if (!request.getTargetUserId().equals(target.getId())
+                || !request.getRequesterUserId().equals(observed.getRequesterUserId()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Recovery request changed; reload and retry");
         AdminMfaCredential credential = credentials.findByUserIdForUpdate(target.getId())
                 .orElseGet(() -> new AdminMfaCredential(target.getId()));
+        // TOTP is checked after all request/account preconditions to avoid consuming a valid
+        // code for an operation that is already known to be invalid.
+        verifyOperatorTotp(approverAccount, currentCode);
         credential.disableForOperatorRecovery();
         credentials.save(credential);
         recoveryCodes.deleteAllForUser(target.getId());
