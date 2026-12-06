@@ -78,3 +78,12 @@ The gateway rewrites each service-qualified path to the common controller path. 
 - Review actuator and API documentation exposure for the intended production deployment.
 
 No runtime tests, builds, Docker/Nginx checks, provider callbacks, or migrations were run for this source review. Keep Phase 1 IN PROGRESS until the required local verification evidence is recorded.
+
+
+### User Service — administrator dual-control recovery
+| Method | Route | Access | Additional enforcement |
+|---|---|---|---|
+| POST | `/api/auth/admin-mfa/operator-recovery/requests` | ADMIN | Completed MFA session, fresh TOTP, target is another eligible ADMIN, case and reason required |
+| GET | `/api/auth/admin-mfa/operator-recovery/requests` | ADMIN | Completed MFA session; lists unexpired pending requests |
+| POST | `/api/auth/admin-mfa/operator-recovery/requests/{id}/approve` | ADMIN | Fresh non-replayed TOTP; approver differs from requester and target; locks request/target; clears MFA/recovery factors and revokes sessions |
+| POST | `/api/auth/admin-mfa/operator-recovery/requests/{id}/cancel` | ADMIN | Completed MFA session; requester only; pending requests only |
