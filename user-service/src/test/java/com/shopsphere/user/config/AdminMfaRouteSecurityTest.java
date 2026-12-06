@@ -1,0 +1,61 @@
+package com.shopsphere.user.config;
+
+import com.shopsphere.common.security.JwtAuthenticationFilter;
+import com.shopsphere.user.service.AdminMfaService;
+import com.shopsphere.user.service.OAuth2LoginFailureHandler;
+import com.shopsphere.user.service.OAuth2LoginSuccessHandler;
+import com.shopsphere.user.service.ShopSphereOAuth2UserService;
+import com.shopsphere.user.service.ShopSphereOidcUserService;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.test.web.servlet.MockMvc;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(controllers = com.shopsphere.user.api.AdminMfaController.class)
+@Import(SecurityConfig.class)
+class AdminMfaRouteSecurityTest {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockBean
+    private JwtAuthenticationFilter jwt;
+
+    @MockBean
+    private ShopSphereOAuth2UserService oauth2UserService;
+
+    @MockBean
+    private ShopSphereOidcUserService oidcUserService;
+
+    @MockBean
+    private OAuth2LoginSuccessHandler successHandler;
+
+    @MockBean
+    private OAuth2LoginFailureHandler failureHandler;
+
+    @MockBean
+    private ClientRegistrationRepository registrations;
+
+    @MockBean
+    private AdminMfaService adminMfa;
+
+    @Test
+    void recoveryCodeRegenerationRequiresAuthentication() throws Exception {
+        mvc.perform(post("/api/auth/admin-mfa/recovery-codes/regenerate"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotRegenerateAdminRecoveryCodes() throws Exception {
+        mvc.perform(post("/api/auth/admin-mfa/recovery-codes/regenerate"))
+                .andExpect(status().isForbidden());
+    }
+}
