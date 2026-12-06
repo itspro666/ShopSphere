@@ -727,3 +727,10 @@ These apply to every phase:
 - Added `docs/security/ENDPOINT_AUTHORIZATION_MATRIX.md` covering public, authenticated, ADMIN, ticket-authenticated MFA, and signed-webhook route families across User, Product, Order, Payment, and shared outbox controllers.
 - Recorded source-level enforcement and the service-qualified outbox gateway paths. The matrix explicitly separates source review from runtime verification and lists the remaining negative-access and ownership tests.
 - Linked the matrix from the root README. No tests/builds/runtime checks were run. Phase 1 remains IN PROGRESS.
+
+
+### Versioned administrator MFA encryption-key rotation (2026-12-07)
+- Added active and pending ciphertext key-version columns through forward-only Flyway V9; existing V8 ciphertext is backfilled as version 1. V8 was not modified.
+- Replaced the single-key cryptography implementation with a versioned AES-256-GCM keyring. The original `ADMIN_MFA_ENCRYPTION_KEY` remains a version-1 compatibility fallback; new deployments can configure `ADMIN_MFA_ENCRYPTION_KEYS` and `ADMIN_MFA_ACTIVE_KEY_VERSION`.
+- New ciphertext uses the active version. Pending enrollment ciphertext rotates when resumed; active ciphertext rotates after a successful TOTP challenge. Historical keys must remain configured for dormant accounts and any ciphertext not yet re-encrypted.
+- Added a key-rotation runbook and source tests for old-key decryption/new-key encryption. Tests, compilation, V9 migration, mixed-instance deployment, and restore/rotation behavior have not been run. No key material was added to the repository. Phase 1 remains IN PROGRESS.
