@@ -24,6 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.List;
 import java.util.UUID;
@@ -166,10 +169,12 @@ public class PaymentService {
 
         String internalEventId = UUID.nameUUIDFromBytes(
                 ("razorpay-webhook:" + providerEventId).getBytes(StandardCharsets.UTF_8)).toString();
-        // Claim the provider event atomically in the same transaction as payment/refund
-        // state changes. A concurrent delivery blocks on the primary key and then observes
-        // zero rows once the first transaction commits; handler failures roll the claim back.
+        // Razorpay's event ID arrives in a separate header and is not covered by the
+        // body HMAC. Claim both the provider ID and a digest of the signed raw body:
+        // replaying an authentic body with a changed event-ID header must still dedupe.
         if (processedWebhooks.claim(internalEventId) == 0) return;
+        String bodyEventId = bodyEventId(rawBody);
+        if (processedWebhooks.claim(bodyEventId) == 0) return;
 
         JsonNode root = mapper.readTree(rawBody);
         String event = root.path("event").asText();
@@ -177,6 +182,20 @@ public class PaymentService {
             case "payment.captured", "payment.failed" -> handlePaymentWebhook(event, root);
             case "refund.created", "refund.processed", "refund.failed" -> handleRefundWebhook(event, root);
             default -> { }
+        }
+    }
+
+    private String bodyEventId(String rawBody) {
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256")
+                    .digest(rawBody.getBytes(StandardCharsets.UTF_8));
+            // The processed-event key is a 36-character UUID column. Preserve 128
+            // bits from SHA-256 and format them as a UUID for schema compatibility.
+            byte[] key = java.util.Arrays.copyOf(digest, 16);
+            java.nio.ByteBuffer buffer = java.nio.ByteBuffer.wrap(key);
+            return new UUID(buffer.getLong(), buffer.getLong()).toString();
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException("SHA-256 is unavailable", impossible);
         }
     }
 
