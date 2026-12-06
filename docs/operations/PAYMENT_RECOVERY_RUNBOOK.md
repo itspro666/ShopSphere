@@ -87,7 +87,16 @@ Replay can send a duplicate email if the original provider accepted the message 
 
 ## Kafka outbox dead letters
 
-Shared outbox administration is ADMIN-only and operates on the service whose database owns the event. Inspect the service's dead-letter list before replaying. Replay is explicit and may republish an event; downstream consumers must remain idempotent. Do not replay an event merely because its downstream effect is not immediately visible. Confirm the original event, aggregate, and consumer state first.
+Shared outbox administration is ADMIN-only and operates on the service whose database owns the event. Use the service-qualified gateway routes so the request reaches the correct database:
+
+- Order Service: `GET /api/admin/outbox/order/dead`; replay with `POST /api/admin/outbox/order/{id}/replay`.
+- Product Service: `GET /api/admin/outbox/product/dead`; replay with `POST /api/admin/outbox/product/{id}/replay`.
+- User Service: `GET /api/admin/outbox/user/dead`; replay with `POST /api/admin/outbox/user/{id}/replay`.
+- Payment Service: `GET /api/admin/outbox/payment/dead`; replay with `POST /api/admin/outbox/payment/{id}/replay`.
+
+The gateway rewrites each service-qualified path to the common `/api/admin/outbox/**` controller route on the selected service. The older unqualified `/api/admin/outbox/dead` and `/api/admin/outbox/{id}/replay` paths continue to target Payment Service for compatibility.
+
+Inspect the service's dead-letter list before replaying. Replay is explicit and may republish an event; downstream consumers must remain idempotent. Do not replay an event merely because its downstream effect is not immediately visible. Confirm the original event, aggregate, and consumer state first.
 
 ## Incident checklist
 
