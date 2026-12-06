@@ -48,6 +48,39 @@ class InventoryEventListenerIdempotencyTest {
     }
 
     @Test
+    void invalidInventoryLineIsRejectedBeforeCatalogueLookup() throws Exception {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        ProductRepository products = mock(ProductRepository.class);
+        InventoryReservationRepository reservations = mock(InventoryReservationRepository.class);
+        OutboxService outbox = mock(OutboxService.class);
+        CatalogCacheInvalidator cacheInvalidator = mock(CatalogCacheInvalidator.class);
+        String eventId = "44444444-4444-4444-8444-444444444444";
+        when(processed.claim(eventId)).thenReturn(1);
+
+        InventoryEventListener listener = new InventoryEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, products,
+                reservations, outbox, cacheInvalidator);
+
+        listener.onOrderEvent("""
+                {
+                  "eventId": "44444444-4444-4444-8444-444444444444",
+                  "type": "OrderPlaced",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": {
+                    "orderId": "order-1",
+                    "items": [{"productId": "product-1", "quantity": 26}]
+                  }
+                }
+                """);
+
+        verify(processed).claim(eventId);
+        verify(outbox).publishLater(eq(com.shopsphere.common.events.KafkaTopics.INVENTORY_EVENTS),
+                eq("InventoryRejected"), eq("order-1"), any());
+        verifyNoInteractions(products, reservations, cacheInvalidator);
+    }
+
+    @Test
     void confirmationWithoutReservationFailsInsteadOfCommittingClaim() {
         ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
         ProductRepository products = mock(ProductRepository.class);
