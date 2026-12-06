@@ -160,8 +160,9 @@ public class AdminMfaService {
 
         long expiresIn = credential.getPendingExpiresAt() == null ? 0L
                 : Math.max(0L, Duration.between(Instant.now(), credential.getPendingExpiresAt()).toSeconds());
-        return new AdminMfaEnrollmentStart(secret,
-                totp.provisioningUri(user.getEmail(), secret), expiresIn);
+        String provisioningUri = totp.provisioningUri(user.getEmail(), secret);
+        return new AdminMfaEnrollmentStart(secret, provisioningUri,
+                totp.provisioningQrSvg(provisioningUri), expiresIn);
     }
 
     @Transactional
