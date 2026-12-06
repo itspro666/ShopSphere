@@ -5,6 +5,7 @@ import com.shopsphere.user.api.AuthDtos.AdminMfaCompletion;
 import com.shopsphere.user.api.AuthDtos.AdminMfaEnrollmentStart;
 import com.shopsphere.user.api.AuthDtos.AdminMfaRecoveryCodes;
 import com.shopsphere.user.api.AuthDtos.AdminMfaTicketRequest;
+import com.shopsphere.user.api.AuthDtos.AdminMfaReplacementStartRequest;
 import com.shopsphere.user.service.AdminMfaService;
 import jakarta.validation.Valid;
 import org.springframework.http.CacheControl;
@@ -34,6 +35,30 @@ public class AdminMfaController {
     @PostMapping("/challenge")
     public ResponseEntity<AdminMfaCompletion> completeChallenge(@Valid @RequestBody AdminMfaCodeRequest request) {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(adminMfa.completeChallenge(request.ticket(), request.code()));
+    }
+
+
+    @PostMapping("/replacement/start")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<java.util.Map<String, String>> beginAuthenticatorReplacement(
+            @Valid @RequestBody AdminMfaReplacementStartRequest request) {
+        String ticket = adminMfa.beginAuthenticatorReplacement(request.currentCode());
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(java.util.Map.of("ticket", ticket, "mode", "REPLACEMENT"));
+    }
+
+    @PostMapping("/replacement/enroll/start")
+    public ResponseEntity<AdminMfaEnrollmentStart> startAuthenticatorReplacement(
+            @Valid @RequestBody AdminMfaTicketRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(adminMfa.startAuthenticatorReplacement(request.ticket()));
+    }
+
+    @PostMapping("/replacement/confirm")
+    public ResponseEntity<AdminMfaCompletion> confirmAuthenticatorReplacement(
+            @Valid @RequestBody AdminMfaCodeRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(adminMfa.confirmAuthenticatorReplacement(request.ticket(), request.code()));
     }
 
     @PostMapping("/recovery-codes/regenerate")
