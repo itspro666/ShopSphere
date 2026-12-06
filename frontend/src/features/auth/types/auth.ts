@@ -102,3 +102,23 @@ export interface AdminMfaCompletion {
 export interface AdminMfaRecoveryCodes {
     recoveryCodes: string[]
 }
+
+export interface AdminMfaOperatorRecoveryCreateRequest {
+    targetUserId: string
+    caseReference: string
+    reason: string
+    currentCode: string
+}
+export interface AdminMfaOperatorRecoveryApprovalRequest { currentCode: string }
+export interface AdminMfaOperatorRecoveryView {
+    id: string
+    targetUserId: string
+    requesterUserId: string
+    approverUserId: string | null
+    caseReference: string
+    reason: string
+    status: string
+    createdAt: string
+    expiresAt: string
+    approvedAt: string | null
+}
