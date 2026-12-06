@@ -707,3 +707,10 @@ These apply to every phase:
 - Added `docs/security/SESSION_LIFECYCLE.md` documenting access-token claims, the per-user version key, fail-closed behavior, lack of refresh tokens, Redis durability/restore requirements, acceptance checks, and an interview explanation. Linked it from the network security guide, root README, and interview guide.
 - Production caveat: synchronous fsync adds write latency; production Redis must provide equivalent durable acknowledged writes and non-eviction. If Redis state is lost or restored stale, rotate the shared JWT signing key across every validating service before accepting traffic again.
 - No application API or database migration change. Compose validation, Redis restart/persistence checks, Redis outage tests, cross-service revocation checks, builds, tests, and GitHub Actions were not run. Phase 1 remains IN PROGRESS; session-revocation acceptance criteria remain unchecked.
+
+
+### Product administration HTTP-layer authorization hardening (2026-12-06)
+- Re-reviewed Product Service request matchers and controller/service authorization. The broad public GET matcher for `/api/products/**` also matched administrative GET paths such as `/api/products/admin/summary`; existing controller and service `@PreAuthorize` checks already denied non-admin access, so this was a defense-in-depth gap rather than a confirmed authorization bypass.
+- Added explicit `hasRole('ADMIN')` request matchers for `/api/products/admin` and its descendants before the public catalogue GET matcher. Also explicitly restricted the legacy `POST /api/products` create route at the HTTP security layer. Existing method- and service-level checks remain in place.
+- Added `ProductAdminSecurityTest` source coverage for anonymous admin-read denial, CUSTOMER-role denial, unauthenticated legacy-create denial, and continued public catalogue browsing.
+- Test source has not been executed. No build, migration, Docker validation, or workflow was run. Phase 1 remains IN PROGRESS; local verification and the remaining endpoint/security acceptance work are still required.
