@@ -65,3 +65,20 @@ Back up the key in the organization's approved secret manager/secure backup syst
 10. Only after review and acceptance should production secrets and migration be scheduled.
 
 No tests, builds, migrations, Docker checks, OAuth provider calls, or runtime checks were run while authoring this document. Phase 1 remains IN PROGRESS.
+
+
+## Operator-assisted dual-control recovery (V10)
+
+Use only when an administrator has lost both their authenticator and every recovery code. Normal authenticator replacement remains preferred when the current factor is available.
+
+1. An eligible ADMIN with a completed MFA session enters the target administrator user ID, an incident/support case reference, a 20–500 character reason, and a fresh current TOTP code.
+2. A durable PENDING request is stored for 24 hours. A target cannot have multiple unexpired pending requests. The requester cannot target themselves.
+3. A second eligible ADMIN signs in with a completed MFA session, reviews pending requests, and approves using their own fresh TOTP code. The requester and target are both prohibited from approving.
+4. Approval locks the request and target account, clears active and pending TOTP ciphertext/key metadata, disables MFA, deletes every recovery code, revokes every target session, and marks the request APPROVED. The target must enroll a new factor at next sign-in.
+5. The requester may cancel a still-pending request. Expired requests cannot be approved. Approval is one-time and terminal.
+
+Both operators' TOTP steps are checked against replay state. Redis throttle or session-revocation failures fail closed. The database request, MFA reset, recovery-code deletion, and audit records are committed in the approval transaction. A failure after Redis session revocation can only force an extra safe logout.
+
+Request and approval records retain target, requester, approver, case reference, reason, status, and timestamps. Audit events are written for the target and participating operators. Verify the affected administrator's identity using the organization's independent incident process; a case reference alone is not proof of identity.
+
+V10 is forward-only and has not been applied. The implementation is source-authored only; compilation, tests, migration, concurrency, Redis outage, and end-to-end checks remain pending.
