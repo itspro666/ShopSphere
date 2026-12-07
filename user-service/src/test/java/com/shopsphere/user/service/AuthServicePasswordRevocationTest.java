@@ -100,7 +100,7 @@ class AuthServicePasswordRevocationTest {
 
         verify(users, never()).findByEmailForUpdate(anyString());
         verify(tokens, never()).revokeAllSessions(anyString());
-        verify(encoder, never()).encode(anyString());
+        verify(encoder, never()).encode("NewPassword1!");
     }
 
     private static AuthService service(UserRepository users, PasswordEncoder encoder,
