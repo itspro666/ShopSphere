@@ -62,6 +62,14 @@ For an uncertain request with no provider refund ID, the service searches refund
 
 Use only when the local refund is still `PENDING`, has no provider refund ID, and has a persisted idempotency key. Resume reuses that same key and receipt; it must not create a new attempt. Before using it, check the provider dashboard and reconcile/search by the expected receipt to avoid duplicating a request whose provider response was lost.
 
+### Duplicate and concurrent late-payment refund deliveries
+
+A late captured payment for an already-cancelled order creates a refund request with a deterministic per-order idempotency key and receipt. Duplicate deliveries for the same order reuse that exact key and identical amount/currency request; they must never create a new key simply because the first provider response is delayed.
+
+Razorpay documents `X-Refund-Idempotency` for normal and instant refunds. If an identical request arrives while the provider is still processing the first request, Razorpay can return HTTP 409. Treat that as an in-progress attempt, not permission to issue a new refund. Allow Kafka retry/backoff to redeliver; once the first result is persisted, subsequent duplicate late-refund deliveries are no-ops. The local finalization path also checks the persisted provider refund ID and terminal/submitted state so concurrent duplicate responses cannot publish multiple refund-result events.
+
+For a provider timeout or uncertain response, inspect the persisted refund key and receipt and use the uncertain-refund reconciliation/resume procedure above. Do not change the key or manually submit a second refund.
+
 ### Retry a provider-confirmed failed refund
 
 `POST /api/admin/payments/refunds/{orderId}/retry`
