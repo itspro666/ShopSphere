@@ -164,7 +164,7 @@ class PaymentServicePaymentWebhookTest {
         var claimedIds = claimIds.getAllValues();
         assertNotEquals(claimedIds.get(0), claimedIds.get(1),
                 "provider event ID and signed-body fingerprint use separate namespaces");
-        assertNotEquals(claimedIds.get(2), claimedIds.get(3),
+        assertNotEquals(claimedIds.get(0), claimedIds.get(2),
                 "different provider event IDs must remain distinct");
         assertEquals(claimedIds.get(1), claimedIds.get(3),
                 "the exact signed body must map to the same fingerprint despite a changed event-ID header");
