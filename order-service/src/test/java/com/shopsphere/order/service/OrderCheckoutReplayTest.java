@@ -52,4 +52,40 @@ class OrderCheckoutReplayTest {
         assertTrue(OrderService.matchesCheckoutOptions(pickup, "COD", false, null));
         assertFalse(OrderService.matchesCheckoutOptions(pickup, "COD", true, address("10 Main Road")));
     }
+
+    @Test
+    void orderLookupIsScopedToAuthenticatedCustomerAndHidesForeignOrder() {
+        var repository = org.mockito.Mockito.mock(com.shopsphere.order.repo.OrderRepository.class);
+        var products = org.mockito.Mockito.mock(ProductClient.class);
+        var users = org.mockito.Mockito.mock(UserClient.class);
+        var outbox = org.mockito.Mockito.mock(com.shopsphere.common.outbox.OutboxService.class);
+        var cart = org.mockito.Mockito.mock(CartService.class);
+        var service = new OrderService(repository, products, users, outbox, cart);
+        var principal = new com.shopsphere.common.security.JwtPrincipal(
+                "customer-current", "current@example.com", true, java.util.Set.of("CUSTOMER"));
+        var authentication = new org.springframework.security.authentication
+                .UsernamePasswordAuthenticationToken(principal, null, java.util.List.of());
+        var previous = org.springframework.security.core.context.SecurityContextHolder.getContext();
+        var context = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
+        org.springframework.security.core.context.SecurityContextHolder.setContext(context);
+        try {
+            org.mockito.Mockito.when(repository.findByIdAndUserId("order-owned-by-someone-else", "customer-current"))
+                    .thenReturn(java.util.Optional.empty());
+
+            assertThrows(java.util.NoSuchElementException.class,
+                    () -> service.get("order-owned-by-someone-else"));
+
+            org.mockito.Mockito.verify(repository)
+                    .findByIdAndUserId("order-owned-by-someone-else", "customer-current");
+            org.mockito.Mockito.verify(repository, org.mockito.Mockito.never())
+                    .findById("order-owned-by-someone-else");
+        } finally {
+            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+            if (previous.getAuthentication() != null) {
+                org.springframework.security.core.context.SecurityContextHolder.setContext(previous);
+            }
+        }
+    }
+
 }
