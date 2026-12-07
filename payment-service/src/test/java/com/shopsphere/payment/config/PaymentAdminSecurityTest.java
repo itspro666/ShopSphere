@@ -109,4 +109,34 @@ class PaymentAdminSecurityTest {
         verify(payments).refundCases();
     }
 
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminCanReachProtectedPaymentReconciliationAndRefundOperations() throws Exception {
+        when(payments.paymentReconciliationAudit("order-1")).thenReturn(java.util.List.of());
+        when(payments.reconcilePayment("order-1")).thenReturn(
+                new com.shopsphere.payment.service.PaymentReconciliationService.PaymentReconciliationResult(
+                        "order-1", "PENDING", null, false, "No captured payment found."));
+        when(payments.refundAudit("order-1")).thenReturn(java.util.List.of());
+        when(payments.reconcileRefund("order-1")).thenReturn(
+                new com.shopsphere.payment.api.PaymentDtos.RefundCase(
+                        "order-1", "payment-1", "PENDING", null, "125.50", "INR", null));
+        when(payments.retryRefund("order-1")).thenReturn(java.util.Map.of("status", "REFUND_RETRY_SUBMITTED"));
+        when(payments.resumeRefund("order-1")).thenReturn(
+                java.util.Map.of("status", "REFUND_RETRY_SUBMITTED_WITH_EXISTING_KEY"));
+
+        mvc.perform(get("/api/admin/payments/order-1/reconciliation-audit")).andExpect(status().isOk());
+        mvc.perform(post("/api/admin/payments/order-1/reconcile")).andExpect(status().isOk());
+        mvc.perform(get("/api/admin/payments/refunds/order-1/audit")).andExpect(status().isOk());
+        mvc.perform(post("/api/admin/payments/refunds/order-1/reconcile")).andExpect(status().isOk());
+        mvc.perform(post("/api/admin/payments/refunds/order-1/retry")).andExpect(status().isOk());
+        mvc.perform(post("/api/admin/payments/refunds/order-1/resume")).andExpect(status().isOk());
+
+        verify(payments).paymentReconciliationAudit("order-1");
+        verify(payments).reconcilePayment("order-1");
+        verify(payments).refundAudit("order-1");
+        verify(payments).reconcileRefund("order-1");
+        verify(payments).retryRefund("order-1");
+        verify(payments).resumeRefund("order-1");
+    }
+
 }
