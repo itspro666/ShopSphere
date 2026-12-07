@@ -1,6 +1,6 @@
 # ShopSphere Endpoint Authorization Matrix
 
-**Review date:** 2026-12-06  
+**Review date:** 2026-12-07  
 **Scope:** Source-level route and controller authorization review for the Phase 1 branch.  
 **Status:** Inventory reviewed; runtime authorization verification is still pending.
 
@@ -34,7 +34,7 @@ This matrix records the intended access boundary visible in the current service 
 | `POST /api/ai/ask` | Authenticated | Default security rule. |
 | `POST /api/products` (legacy create) | ADMIN | Explicit HTTP matcher, controller annotation, and service annotation. |
 | `/api/products/admin` and `/api/products/admin/**` | ADMIN | Explicit HTTP matcher plus controller and service-level checks for administrative operations. |
-| `/actuator/**`, API docs | Public in current configuration | Production exposure should be reviewed separately. |
+| `/actuator/health/**`, `/actuator/info`, `/actuator/prometheus`, `/actuator/metrics/**`, API docs | Public in current configuration | Other actuator routes are not explicitly permitted by the service matcher. Confirm intended metrics exposure and restrict it at the gateway/network in production. |
 
 ## Order Service
 
@@ -42,7 +42,7 @@ This matrix records the intended access boundary visible in the current service 
 |---|---|---|
 | `/api/cart/**` | Authenticated | All cart operations derive the account ID from the verified JWT principal. |
 | `/api/orders/**` | Authenticated | Create, checkout, history, detail, and cancellation are scoped to the authenticated user in the service layer. |
-| `/actuator/**`, API docs | Public in current configuration | Production exposure should be reviewed separately. |
+| `/actuator/health/**`, `/actuator/info`, `/actuator/prometheus`, `/actuator/metrics/**`, API docs | Public in current configuration | Other actuator routes are not explicitly permitted by the service matcher. Confirm intended metrics exposure and restrict it at the gateway/network in production. |
 
 No separate Order Service customer-facing admin controller was found in the reviewed source tree.
 
@@ -53,7 +53,7 @@ No separate Order Service customer-facing admin controller was found in the revi
 | `/api/payments/**` | Authenticated | Verification and mock completion load payment records by order ID and authenticated user ID. Mock completion is restricted to explicit development mock mode. |
 | `/api/webhooks/razorpay` | Public provider callback | Signature and provider event ID are required; event claim and payment/refund state changes share a transaction. |
 | `/api/admin/**` | ADMIN | Explicit HTTP role matcher; administrative services also apply method-level ADMIN checks. |
-| `/actuator/**`, API docs | Public in current configuration | Production exposure should be reviewed separately. |
+| `/actuator/health/**`, `/actuator/info`, `/actuator/prometheus`, `/actuator/metrics/**`, API docs | Public in current configuration | Other actuator routes are not explicitly permitted by the service matcher. Confirm intended metrics exposure and restrict it at the gateway/network in production. |
 
 ## Shared transactional-outbox administration
 
@@ -87,3 +87,8 @@ No runtime tests, builds, Docker/Nginx checks, provider callbacks, or migrations
 | GET | `/api/auth/admin-mfa/operator-recovery/requests` | ADMIN | Completed MFA session; lists unexpired pending requests |
 | POST | `/api/auth/admin-mfa/operator-recovery/requests/{id}/approve` | ADMIN | Fresh non-replayed TOTP; approver differs from requester and target; locks request/target; clears MFA/recovery factors and revokes sessions |
 | POST | `/api/auth/admin-mfa/operator-recovery/requests/{id}/cancel` | ADMIN | Completed MFA session; requester only; pending requests only |
+
+
+## Source review correction — actuator matcher precision (2026-12-07)
+
+The service security configurations do not permit the blanket `/actuator/**` path. They explicitly permit health descendants, info, Prometheus, and metrics descendants; other actuator routes fall through to authentication. The service rows above now reflect the actual matcher list. API documentation routes are separately public in the current source and must be reviewed/disabled or gateway-restricted for production.
