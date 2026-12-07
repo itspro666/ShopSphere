@@ -211,9 +211,9 @@ class RefundExecutionServiceTest {
         RefundReconciliationAuditRepository audit = mock(RefundReconciliationAuditRepository.class);
         RefundExecutionService service = new RefundExecutionService(
                 payments, provider, outbox, audit, mock(PlatformTransactionManager.class));
-        return new Fixture(payment, provider, outbox, audit, service);
+        return new Fixture(payment, payments, provider, outbox, audit, service);
     }
 
-    private record Fixture(PaymentRecord payment, PaymentProvider provider, OutboxService outbox,
+    private record Fixture(PaymentRecord payment, PaymentRepository payments, PaymentProvider provider, OutboxService outbox,
                            RefundReconciliationAuditRepository audit, RefundExecutionService service) {}
 }
