@@ -10,6 +10,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -83,6 +84,76 @@ class RefundExecutionServiceTest {
         verifyNoInteractions(f.provider, f.audit, f.outbox);
     }
 
+    @Test
+    void resumeUncertainRefundReusesPersistedKeyAndReceipt() {
+        PaymentRecord payment = capturedPayment();
+        payment.beginRefund("uncertain-key-123");
+        Fixture f = fixture(payment);
+        when(f.provider.refund(PROVIDER_PAYMENT_ID, 12550, "uncertain-key-123",
+                "r-uncertain-key-123", "INR"))
+                .thenReturn(new PaymentProvider.ProviderRefund("refund-resumed", "pending",
+                        PROVIDER_PAYMENT_ID, 12550, "INR", "r-uncertain-key-123"));
+
+        f.service.resumeUncertainRefund(ORDER_ID, "admin-1");
+
+        assertEquals("uncertain-key-123", payment.getRefundIdempotencyKey());
+        assertEquals("refund-resumed", payment.getRefundProviderId());
+        assertEquals("SUBMITTED", payment.getRefundStatus());
+        verify(f.provider).refund(PROVIDER_PAYMENT_ID, 12550, "uncertain-key-123",
+                "r-uncertain-key-123", "INR");
+        verify(f.outbox).publishLater(eq(KafkaTopics.PAYMENT_EVENTS), eq("RefundSubmitted"),
+                eq(ORDER_ID), anyMap());
+    }
+
+    @Test
+    void reconcileUncertainRefundRequiresUniqueMatchingProviderReceipt() {
+        PaymentRecord payment = capturedPayment();
+        payment.beginRefund("uncertain-key-456");
+        Fixture f = fixture(payment);
+        when(f.provider.fetchRefundsForPayment(PROVIDER_PAYMENT_ID)).thenReturn(List.of(
+                new PaymentProvider.ProviderRefund("refund-reconciled", "processed",
+                        PROVIDER_PAYMENT_ID, 12550, "INR", "r-uncertain-key-456")));
+
+        var result = f.service.reconcileRefund(ORDER_ID, "admin-1");
+
+        assertEquals("PROCESSED", result.refundStatus());
+        assertEquals("refund-reconciled", result.providerRefundId());
+        assertEquals("PROCESSED", payment.getRefundStatus());
+        verify(f.provider).fetchRefundsForPayment(PROVIDER_PAYMENT_ID);
+        verify(f.audit).save(argThat(audit -> "RECONCILE".equals(audit.getAction())
+                && "admin-1".equals(audit.getActorUserId())));
+    }
+
+    @Test
+    void retryFailedRefundCreatesNewKeyOnlyAfterProviderConfirmsFailure() {
+        PaymentRecord payment = capturedPayment();
+        payment.beginRefund("previous-refund-key");
+        payment.refundSubmitted("previous-refund-id");
+        payment.refundFailed("previous-refund-id");
+        Fixture f = fixture(payment);
+        when(f.provider.fetchRefund("previous-refund-id")).thenReturn(
+                new PaymentProvider.ProviderRefund("previous-refund-id", "failed",
+                        PROVIDER_PAYMENT_ID, 12550, "INR", "r-previous-refund-key"));
+        when(f.provider.refund(eq(PROVIDER_PAYMENT_ID), eq(12550L), anyString(), anyString(), eq("INR")))
+                .thenAnswer(invocation -> {
+                    String key = invocation.getArgument(2);
+                    String receipt = invocation.getArgument(3);
+                    return new PaymentProvider.ProviderRefund("refund-retry", "pending",
+                            PROVIDER_PAYMENT_ID, 12550, "INR", receipt);
+                });
+
+        f.service.retryFailedRefund(ORDER_ID, "admin-1");
+
+        assertNotEquals("previous-refund-key", payment.getRefundIdempotencyKey());
+        assertEquals("refund-retry", payment.getRefundProviderId());
+        assertEquals("SUBMITTED", payment.getRefundStatus());
+        verify(f.provider).fetchRefund("previous-refund-id");
+        verify(f.provider).refund(eq(PROVIDER_PAYMENT_ID), eq(12550L),
+                eq(payment.getRefundIdempotencyKey()), eq("r-" + payment.getRefundIdempotencyKey()), eq("INR"));
+        verify(f.outbox).publishLater(eq(KafkaTopics.PAYMENT_EVENTS), eq("RefundSubmitted"),
+                eq(ORDER_ID), anyMap());
+    }
+
     private static PaymentRecord capturedPayment() {
         PaymentRecord payment = new PaymentRecord(ORDER_ID, "customer-1", "customer@example.com",
                 "RAZORPAY", new BigDecimal("125.50"), "INR");
@@ -94,6 +165,7 @@ class RefundExecutionServiceTest {
     private static Fixture fixture(PaymentRecord payment) {
         PaymentRepository payments = mock(PaymentRepository.class);
         when(payments.findLockedByOrderId(ORDER_ID)).thenReturn(Optional.of(payment));
+        when(payments.findByOrderId(ORDER_ID)).thenReturn(Optional.of(payment));
         PaymentProvider provider = mock(PaymentProvider.class);
         OutboxService outbox = mock(OutboxService.class);
         RefundReconciliationAuditRepository audit = mock(RefundReconciliationAuditRepository.class);
