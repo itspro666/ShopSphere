@@ -63,4 +63,13 @@ class ProductAdminSecurityTest {
         mvc.perform(get("/api/products"))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminCanReachProtectedCatalogueSummary() throws Exception {
+        mvc.perform(get("/api/products/admin/summary"))
+                .andExpect(status().isOk());
+        org.mockito.Mockito.verify(adminCatalog).summary();
+    }
+
 }
