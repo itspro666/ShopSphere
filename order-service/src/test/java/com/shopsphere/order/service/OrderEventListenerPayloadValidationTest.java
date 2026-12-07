@@ -268,8 +268,9 @@ class OrderEventListenerPayloadValidationTest {
 
         org.junit.jupiter.api.Assertions.assertEquals("CANCELLED", order.getStatus());
         verify(outbox).publishLater(
-                com.shopsphere.common.events.KafkaTopics.ORDER_EVENTS,
-                "RefundRequested", "order-1",
+                org.mockito.ArgumentMatchers.eq(com.shopsphere.common.events.KafkaTopics.ORDER_EVENTS),
+                org.mockito.ArgumentMatchers.eq("RefundRequested"),
+                org.mockito.ArgumentMatchers.eq("order-1"),
                 org.mockito.ArgumentMatchers.argThat(payload -> {
                     java.util.Map<?, ?> eventPayload = (java.util.Map<?, ?>) payload;
                     return "order-1".equals(eventPayload.get("orderId"))
