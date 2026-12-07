@@ -239,4 +239,40 @@ class OrderEventListenerPayloadValidationTest {
         verifyNoInteractions(outbox);
     }
 
+    @Test
+    void lateCapturedPaymentForCancelledOrderRequestsRefundWithoutResurrectingOrder() throws Exception {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        OrderRepository orders = mock(OrderRepository.class);
+        OutboxService outbox = mock(OutboxService.class);
+        String eventId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+        when(processed.claim(eventId)).thenReturn(1);
+        CustomerOrder order = new CustomerOrder("user-1", "customer@example.com",
+                "RAZORPAY", new BigDecimal("125.00"), "checkout-key");
+        order.cancel("Customer cancelled before payment confirmation");
+        when(orders.findLockedById("order-1")).thenReturn(Optional.of(order));
+        OrderEventListener listener = new OrderEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, orders, outbox);
+
+        listener.payment("""
+                {
+                  "eventId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  "type": "PaymentSucceeded",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-12-07T10:00:00Z",
+                  "payload": {
+                    "orderId": "order-1",
+                    "paymentId": "payment-1"
+                  }
+                }
+                """);
+
+        org.junit.jupiter.api.Assertions.assertEquals("CANCELLED", order.getStatus());
+        verify(outbox).publishLater(
+                com.shopsphere.common.events.KafkaTopics.ORDER_EVENTS,
+                "RefundRequested", "order-1",
+                org.mockito.ArgumentMatchers.argThat(payload ->
+                        "order-1".equals(payload.get("orderId"))
+                                && payload.get("reason").toString().contains("cancelled")));
+    }
+
 }
