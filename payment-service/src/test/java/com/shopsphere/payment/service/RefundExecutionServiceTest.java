@@ -125,6 +125,46 @@ class RefundExecutionServiceTest {
     }
 
     @Test
+    void reconciliationRejectsMultipleRefundsMatchingTheSameAttemptReceipt() {
+        PaymentRecord payment = capturedPayment();
+        payment.beginRefund("uncertain-key-789");
+        Fixture f = fixture(payment);
+        when(f.provider.fetchRefundsForPayment(PROVIDER_PAYMENT_ID)).thenReturn(List.of(
+                new PaymentProvider.ProviderRefund("refund-one", "processed",
+                        PROVIDER_PAYMENT_ID, 12550, "INR", "r-uncertain-key-789"),
+                new PaymentProvider.ProviderRefund("refund-two", "processed",
+                        PROVIDER_PAYMENT_ID, 12550, "INR", "r-uncertain-key-789")));
+
+        assertThrows(IllegalStateException.class,
+                () -> f.service.reconcileRefund(ORDER_ID, "admin-1"));
+
+        assertEquals("PENDING", payment.getRefundStatus());
+        assertNull(payment.getRefundProviderId());
+        verify(f.payments, never()).findLockedByOrderId(anyString());
+        verifyNoInteractions(f.audit, f.outbox);
+    }
+
+    @Test
+    void failedRefundRetryIsRefusedUnlessProviderStillConfirmsFailure() {
+        PaymentRecord payment = capturedPayment();
+        payment.beginRefund("previous-refund-key");
+        payment.refundSubmitted("previous-refund-id");
+        payment.refundFailed("previous-refund-id");
+        Fixture f = fixture(payment);
+        when(f.provider.fetchRefund("previous-refund-id")).thenReturn(
+                new PaymentProvider.ProviderRefund("previous-refund-id", "processed",
+                        PROVIDER_PAYMENT_ID, 12550, "INR", "r-previous-refund-key"));
+
+        assertThrows(IllegalStateException.class,
+                () -> f.service.retryFailedRefund(ORDER_ID, "admin-1"));
+
+        assertEquals("FAILED", payment.getRefundStatus());
+        assertEquals("previous-refund-id", payment.getRefundProviderId());
+        verify(f.provider, never()).refund(anyString(), anyLong(), anyString(), anyString(), anyString());
+        verifyNoInteractions(f.audit, f.outbox);
+    }
+
+    @Test
     void retryFailedRefundCreatesNewKeyOnlyAfterProviderConfirmsFailure() {
         PaymentRecord payment = capturedPayment();
         payment.beginRefund("previous-refund-key");
