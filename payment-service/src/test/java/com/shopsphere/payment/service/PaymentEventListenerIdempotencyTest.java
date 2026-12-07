@@ -102,8 +102,6 @@ class PaymentEventListenerIdempotencyTest {
         OutboxService outbox = mock(OutboxService.class);
         PaymentProvider provider = mock(PaymentProvider.class);
         NotificationOutboxService notifications = mock(NotificationOutboxService.class);
-        when(processed.claim("22222222-2222-4222-8222-222222222222")).thenReturn(1);
-
         PaymentEventListener listener = new PaymentEventListener(
                 new ObjectMapper().findAndRegisterModules(), processed, refunds, outbox, provider, notifications);
 
@@ -124,8 +122,7 @@ class PaymentEventListenerIdempotencyTest {
                 }
                 """));
 
-        verify(processed).claim("22222222-2222-4222-8222-222222222222");
-        verifyNoInteractions(refunds, outbox, provider, notifications);
+        verifyNoInteractions(processed, refunds, outbox, provider, notifications);
     }
 
     @Test
