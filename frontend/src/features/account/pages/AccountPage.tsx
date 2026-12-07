@@ -66,6 +66,7 @@ function AccountPage() {
   const [editingVerifiedPhone, setEditingVerifiedPhone] = useState(false)
   const countryPickerRef = useRef<HTMLDivElement>(null)
   const countrySearchRef = useRef<HTMLInputElement>(null)
+  const whatsAppCompletionHandled = useRef(false)
 
   const profileQueryKey = useMemo(
     () => user?.userId
@@ -86,7 +87,12 @@ function AccountPage() {
     queryFn: phoneVerificationService.getWhatsAppPhoneStatus,
     enabled: Boolean(user?.userId && whatsAppPending),
     staleTime: 0,
-    refetchInterval: whatsAppPending ? 10000 : false,
+    refetchInterval: (query) => {
+      const status = query.state.data
+      return whatsAppPending && !(status?.phoneVerified && status.phone === internationalPhone)
+        ? 10000
+        : false
+    },
     refetchIntervalInBackground: false,
   })
   const whatsAppVerified = Boolean(
@@ -97,7 +103,8 @@ function AccountPage() {
   const whatsAppAwaiting = whatsAppPending && !whatsAppVerified
 
   useEffect(() => {
-    if (!whatsAppVerified) return
+    if (!whatsAppVerified || whatsAppCompletionHandled.current) return
+    whatsAppCompletionHandled.current = true
     if (whatsAppStatusQuery.data?.auth) login(whatsAppStatusQuery.data.auth)
     void queryClient.invalidateQueries({ queryKey: profileQueryKey })
     if (safeReturnTo) {
@@ -137,6 +144,7 @@ function AccountPage() {
   const requestWhatsApp = useMutation({
     mutationFn: (value: string) => phoneVerificationService.requestWhatsAppVerification(value),
     onSuccess: (response) => {
+      whatsAppCompletionHandled.current = false
       setError('')
       setOtpRequested(false)
       setOtp('')
@@ -194,6 +202,7 @@ function AccountPage() {
   const busy = requestOtp.isPending || verifyOtp.isPending || requestWhatsApp.isPending
 
   function beginPhoneEdit() {
+    whatsAppCompletionHandled.current = false
     const parsed = splitInternationalPhone(currentPhone)
     setSelectedCountry(parsed.country)
     setPhone(parsed.nationalNumber)
