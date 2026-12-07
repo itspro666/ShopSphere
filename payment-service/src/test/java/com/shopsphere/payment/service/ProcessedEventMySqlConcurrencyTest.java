@@ -8,6 +8,7 @@ import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -52,10 +53,16 @@ class ProcessedEventMySqlConcurrencyTest {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
+    private TransactionTemplate newIndependentTransaction() {
+        TransactionTemplate transactions = new TransactionTemplate(transactionManager);
+        transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        return transactions;
+    }
+
     @Test
     void concurrentTransactionsCannotBothClaimTheSameWebhookEvent() throws Exception {
         String eventId = UUID.randomUUID().toString();
-        TransactionTemplate transactions = new TransactionTemplate(transactionManager);
+        TransactionTemplate transactions = newIndependentTransaction();
         CountDownLatch firstClaimInserted = new CountDownLatch(1);
         CountDownLatch allowFirstCommit = new CountDownLatch(1);
         CountDownLatch secondTransactionStarted = new CountDownLatch(1);
