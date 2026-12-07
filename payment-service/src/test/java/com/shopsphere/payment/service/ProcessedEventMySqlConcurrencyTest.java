@@ -102,6 +102,20 @@ class ProcessedEventMySqlConcurrencyTest {
     }
 
     @Test
+    void rolledBackWebhookTransactionReleasesItsEventClaim() {
+        String eventId = UUID.randomUUID().toString();
+        TransactionTemplate transactions = new TransactionTemplate(transactionManager);
+
+        assertThrows(IllegalStateException.class, () -> transactions.execute(status -> {
+            assertEquals(1, processedEvents.claim(eventId));
+            throw new IllegalStateException("simulate failed webhook business processing");
+        }));
+
+        assertEquals(Integer.valueOf(1), transactions.execute(status -> processedEvents.claim(eventId)),
+                "a failed webhook transaction must not leave a committed deduplication claim");
+    }
+
+    @Test
     void distinctWebhookEventIdsCanBeClaimedIndependently() {
         String firstId = UUID.randomUUID().toString();
         String secondId = UUID.randomUUID().toString();
