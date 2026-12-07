@@ -1,6 +1,12 @@
 package com.shopsphere.payment.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.shopsphere.common.events.KafkaTopics;
+import com.shopsphere.common.outbox.OutboxService;
 import com.shopsphere.common.outbox.ProcessedEventRepository;
+import com.shopsphere.payment.domain.PaymentRecord;
+import com.shopsphere.payment.repo.PaymentRepository;
+import com.shopsphere.payment.repo.RefundReconciliationAuditRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.jdbc.AutoConfigureTestDatabase;
@@ -14,6 +20,7 @@ import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -23,6 +30,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
@@ -49,6 +58,9 @@ class ProcessedEventMySqlConcurrencyTest {
 
     @Autowired
     private ProcessedEventRepository processedEvents;
+
+    @Autowired
+    private PaymentRepository payments;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -106,6 +118,79 @@ class ProcessedEventMySqlConcurrencyTest {
             executor.shutdownNow();
             assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
         }
+    }
+
+    @Test
+    void concurrentSignedWebhookDeliveriesApplyPaymentBusinessEffectOnlyOnce() throws Exception {
+        String orderId = UUID.randomUUID().toString();
+        String userId = UUID.randomUUID().toString();
+        String providerOrderId = "provider-order-" + UUID.randomUUID();
+        String providerPaymentId = "provider-payment-" + UUID.randomUUID();
+        String eventId = "event-" + UUID.randomUUID();
+        String body = """
+                {
+                  "event": "payment.captured",
+                  "payload": {
+                    "payment": {
+                      "entity": {
+                        "id": "%s",
+                        "order_id": "%s",
+                        "amount": 12550,
+                        "currency": "INR",
+                        "status": "captured"
+                      }
+                    }
+                  }
+                }
+                """.formatted(providerPaymentId, providerOrderId);
+
+        PaymentRecord initial = new PaymentRecord(orderId, userId, "customer@example.com",
+                "RAZORPAY", new BigDecimal("125.50"), "INR");
+        initial.providerOrder(providerOrderId);
+        newIndependentTransaction().execute(status -> payments.saveAndFlush(initial));
+
+        CountDownLatch bothSignaturesVerified = new CountDownLatch(2);
+        PaymentProvider provider = mock(PaymentProvider.class);
+        when(provider.verifyWebhookSignature(anyString(), anyString())).thenAnswer(invocation -> {
+            bothSignaturesVerified.countDown();
+            if (!bothSignaturesVerified.await(10, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Both concurrent webhook deliveries did not reach signature verification");
+            }
+            return true;
+        });
+        OutboxService outbox = mock(OutboxService.class);
+        PaymentService service = new PaymentService(payments, provider, outbox, new ObjectMapper(),
+                processedEvents, mock(RefundReconciliationAuditRepository.class),
+                mock(RefundExecutionService.class), mock(PaymentReconciliationService.class),
+                transactionManager, "razorpay", false, "development");
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            var first = executor.submit(() -> deliverWebhook(service, body, eventId));
+            var second = executor.submit(() -> deliverWebhook(service, body, eventId));
+            first.get(20, TimeUnit.SECONDS);
+            second.get(20, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
+        }
+
+        PaymentRecord result = payments.findByOrderId(orderId).orElseThrow();
+        assertEquals("CAPTURED", result.getStatus());
+        assertEquals(providerPaymentId, result.getProviderPaymentId());
+        verify(outbox, times(1)).publishLater(eq(KafkaTopics.PAYMENT_EVENTS),
+                eq("PaymentSucceeded"), eq(orderId), anyMap());
+    }
+
+    private void deliverWebhook(PaymentService service, String body, String eventId) {
+        newIndependentTransaction().execute(status -> {
+            try {
+                service.webhook(body, "valid-signature", eventId);
+            } catch (Exception failure) {
+                throw new IllegalStateException("Concurrent webhook delivery failed", failure);
+            }
+            return null;
+        });
     }
 
     @Test
