@@ -182,6 +182,57 @@ class ProcessedEventMySqlConcurrencyTest {
                 eq("PaymentSucceeded"), eq(orderId), anyMap());
     }
 
+    @Test
+    void concurrentLatePaymentRefundDeliveriesPublishOnlyOneRefundResult() throws Exception {
+        String orderId = UUID.randomUUID().toString();
+        String providerPaymentId = "provider-payment-" + UUID.randomUUID();
+        String idempotencyKey = UUID.nameUUIDFromBytes(
+                ("shopsphere-late-refund:" + orderId).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        String receipt = "r-" + idempotencyKey;
+
+        PaymentRecord payment = new PaymentRecord(orderId, UUID.randomUUID().toString(),
+                "customer@example.com", "RAZORPAY", new BigDecimal("125.50"), "INR");
+        payment.providerOrder("provider-order-" + UUID.randomUUID());
+        payment.captured(providerPaymentId);
+        newIndependentTransaction().execute(status -> payments.saveAndFlush(payment));
+
+        CountDownLatch bothProviderRequests = new CountDownLatch(2);
+        PaymentProvider provider = mock(PaymentProvider.class);
+        when(provider.refund(eq(providerPaymentId), eq(12550L), eq(idempotencyKey), eq(receipt), eq("INR")))
+                .thenAnswer(invocation -> {
+                    bothProviderRequests.countDown();
+                    if (!bothProviderRequests.await(10, TimeUnit.SECONDS)) {
+                        throw new IllegalStateException("Both duplicate refund deliveries did not reach provider submission");
+                    }
+                    return new PaymentProvider.ProviderRefund(
+                            "provider-refund-" + orderId, "processed", providerPaymentId,
+                            12550, "INR", receipt);
+                });
+        OutboxService outbox = mock(OutboxService.class);
+        RefundReconciliationAuditRepository audit = mock(RefundReconciliationAuditRepository.class);
+        RefundExecutionService refunds = new RefundExecutionService(
+                payments, provider, outbox, audit, transactionManager);
+
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        try {
+            var first = executor.submit(() -> refunds.executeLatePaymentRefund(orderId));
+            var second = executor.submit(() -> refunds.executeLatePaymentRefund(orderId));
+            first.get(20, TimeUnit.SECONDS);
+            second.get(20, TimeUnit.SECONDS);
+        } finally {
+            executor.shutdownNow();
+            assertTrue(executor.awaitTermination(10, TimeUnit.SECONDS));
+        }
+
+        PaymentRecord result = payments.findByOrderId(orderId).orElseThrow();
+        assertEquals("PROCESSED", result.getRefundStatus());
+        assertEquals("provider-refund-" + orderId, result.getRefundProviderId());
+        verify(provider, times(2)).refund(
+                providerPaymentId, 12550L, idempotencyKey, receipt, "INR");
+        verify(outbox, times(1)).publishLater(eq(KafkaTopics.PAYMENT_EVENTS),
+                eq("RefundProcessed"), eq(orderId), anyMap());
+    }
+
     private void deliverWebhook(PaymentService service, String body, String eventId) {
         newIndependentTransaction().execute(status -> {
             try {
