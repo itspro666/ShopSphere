@@ -1,0 +1,16 @@
+name: ShopSphere Deployment Config
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-compose-and-nginx:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Validate Compose topology and Nginx configuration
+        run: python3 scripts/verify-deployment-topology.py
