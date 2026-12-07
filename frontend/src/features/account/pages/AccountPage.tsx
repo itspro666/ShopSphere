@@ -45,6 +45,8 @@ function splitInternationalPhone(value: string): { country: Country; nationalNum
   return { country: COUNTRIES[0], nationalNumber: compact.replace(/\D/g, '') }
 }
 
+const UNAUTHENTICATED_PROFILE_QUERY_KEY = ['account', 'profile', 'unauthenticated'] as const
+
 function AccountPage() {
   const { login, user } = useAuth()
   const queryClient = useQueryClient()
@@ -68,11 +70,10 @@ function AccountPage() {
   const countrySearchRef = useRef<HTMLInputElement>(null)
   const whatsAppCompletionHandled = useRef(false)
 
+  const userId = user?.userId
   const profileQueryKey = useMemo(
-    () => user?.userId
-      ? accountProfileQueryKey(user.userId)
-      : ['account', 'profile', 'unauthenticated'] as const,
-    [user?.userId],
+    () => userId ? accountProfileQueryKey(userId) : UNAUTHENTICATED_PROFILE_QUERY_KEY,
+    [userId],
   )
   const profileQuery = useQuery({
     queryKey: profileQueryKey,
