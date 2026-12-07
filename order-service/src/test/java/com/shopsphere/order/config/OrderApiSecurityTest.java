@@ -50,4 +50,25 @@ class OrderApiSecurityTest {
         mvc.perform(get("/api/cart")).andExpect(status().isOk());
         verify(cart).get();
     }
+
+    @Test
+    void orderDetailRequiresAuthentication() throws Exception {
+        mvc.perform(get("/api/orders/order-1")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void orderCancellationRequiresAuthentication() throws Exception {
+        mvc.perform(post("/api/orders/order-1/cancel")
+                        .contentType("application/json")
+                        .content("{\"reason\":\"Changed my mind\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void authenticatedCustomerCanReachOrderDetailHandler() throws Exception {
+        mvc.perform(get("/api/orders/order-1")).andExpect(status().isOk());
+        verify(orders).get("order-1");
+    }
+
 }
