@@ -151,7 +151,7 @@ class PaymentServicePaymentWebhookTest {
     @Test
     void sameSignedBodyIsIgnoredWhenProviderEventIdHeaderChanges() throws Exception {
         Fixture fixture = fixture();
-        when(fixture.processedEvents().claim(anyString())).thenReturn(1, 1, 0);
+        when(fixture.processedEvents().claim(anyString())).thenReturn(1, 1, 1, 0);
 
         String body = capturedPayload(12550, "INR");
         fixture.service().webhook(body, "valid-signature", "event-body-replay-1");
@@ -160,11 +160,13 @@ class PaymentServicePaymentWebhookTest {
         assertEquals("CAPTURED", fixture.payment().getStatus());
         org.mockito.ArgumentCaptor<String> claimIds =
                 org.mockito.ArgumentCaptor.forClass(String.class);
-        verify(fixture.processedEvents(), times(3)).claim(claimIds.capture());
+        verify(fixture.processedEvents(), times(4)).claim(claimIds.capture());
         var claimedIds = claimIds.getAllValues();
         assertNotEquals(claimedIds.get(0), claimedIds.get(1),
                 "provider event ID and signed-body fingerprint use separate namespaces");
-        assertEquals(claimedIds.get(1), claimedIds.get(2),
+        assertNotEquals(claimedIds.get(2), claimedIds.get(3),
+                "different provider event IDs must remain distinct");
+        assertEquals(claimedIds.get(1), claimedIds.get(3),
                 "the exact signed body must map to the same fingerprint despite a changed event-ID header");
         assertTrue(claimedIds.get(1).matches(
                 "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"));
