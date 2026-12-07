@@ -194,6 +194,26 @@ class PaymentServicePaymentWebhookTest {
         assertEquals("PENDING", fixture.payment().getStatus());
     }
 
+
+    @Test
+    void reusedProviderEventIdCannotApplyDifferentWebhookBody() throws Exception {
+        Fixture fixture = fixture();
+        when(fixture.processedEvents().claim(anyString())).thenReturn(1, 1, 0);
+
+        fixture.service().webhook(capturedPayload(12550, "INR"),
+                "valid-signature", "provider-event-reused");
+        fixture.service().webhook(payload("failed", 12550, "INR"),
+                "valid-signature", "provider-event-reused");
+
+        assertEquals("CAPTURED", fixture.payment().getStatus(),
+                "the second body must not downgrade the payment under a reused provider event ID");
+        verify(fixture.processedEvents(), times(3)).claim(anyString());
+        verify(fixture.outbox(), times(1)).publishLater(eq(KafkaTopics.PAYMENT_EVENTS),
+                eq("PaymentSucceeded"), eq(ORDER_ID), anyMap());
+        verify(fixture.outbox(), never()).publishLater(eq(KafkaTopics.PAYMENT_EVENTS),
+                eq("PaymentFailed"), eq(ORDER_ID), anyMap());
+    }
+
     private Fixture fixture() {
         PaymentRecord payment = new PaymentRecord(ORDER_ID, "user-123", "customer@example.com",
                 "RAZORPAY", new BigDecimal("125.50"), "INR");
