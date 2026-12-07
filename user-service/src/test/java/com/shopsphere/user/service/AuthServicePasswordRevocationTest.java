@@ -105,7 +105,6 @@ class AuthServicePasswordRevocationTest {
 
     private static AuthService service(UserRepository users, PasswordEncoder encoder,
                                        JwtTokenService tokens, OtpService otp) {
-        when(encoder.encode(anyString())).thenReturn("dummy-hash");
         return new AuthService(users, mock(PendingRegistrationRepository.class),
                 encoder, otp, tokens, mock(AdminMfaService.class));
     }
