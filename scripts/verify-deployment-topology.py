@@ -63,3 +63,22 @@ for name, service in services.items():
                 f"{name} publishes {port}; host_ip must be loopback, got {host_ip!r}")
 
 print("Compose topology and loopback-only port bindings: PASS")
+
+# Nginx validates its upstream hostnames at configuration load. Add deterministic
+# temporary host entries; no service containers or application credentials needed.
+run([
+    "docker", "run", "--rm",
+    "--add-host", "user-service:127.0.0.1",
+    "--add-host", "product-service:127.0.0.1",
+    "--add-host", "order-service:127.0.0.1",
+    "--add-host", "payment-service:127.0.0.1",
+    "-v", f"{__import__('os').getcwd()}/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro",
+    "nginx:1.27-alpine", "nginx", "-t",
+])
+run([
+    "docker", "run", "--rm",
+    "--add-host", "gateway:127.0.0.1",
+    "-v", f"{__import__('os').getcwd()}/frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro",
+    "nginx:1.27-alpine", "nginx", "-t",
+])
+print("Gateway and frontend Nginx configuration syntax: PASS")
