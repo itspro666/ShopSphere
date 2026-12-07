@@ -246,5 +246,7 @@ class PaymentServicePaymentWebhookTest {
                 """.formatted(PROVIDER_PAYMENT_ID, PROVIDER_ORDER_ID, amount, currency, status);
     }
 
-    private record Fixture(PaymentRecord payment, PaymentService service, OutboxService outbox,\n                          ProcessedEventRepository processedEvents, PaymentRepository payments,\n                          PaymentProvider provider) { }
+    private record Fixture(PaymentRecord payment, PaymentService service, OutboxService outbox,
+                          ProcessedEventRepository processedEvents, PaymentRepository payments,
+                          PaymentProvider provider) { }
 }
