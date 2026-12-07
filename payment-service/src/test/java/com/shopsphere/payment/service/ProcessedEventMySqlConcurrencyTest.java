@@ -107,9 +107,9 @@ class ProcessedEventMySqlConcurrencyTest {
         String secondId = UUID.randomUUID().toString();
         TransactionTemplate transactions = new TransactionTemplate(transactionManager);
 
-        assertEquals(1, transactions.execute(status -> processedEvents.claim(firstId)));
-        assertEquals(1, transactions.execute(status -> processedEvents.claim(secondId)));
-        assertEquals(0, transactions.execute(status -> processedEvents.claim(firstId)));
-        assertEquals(0, transactions.execute(status -> processedEvents.claim(secondId)));
+        assertEquals(Integer.valueOf(1), transactions.execute(status -> processedEvents.claim(firstId)));
+        assertEquals(Integer.valueOf(1), transactions.execute(status -> processedEvents.claim(secondId)));
+        assertEquals(Integer.valueOf(0), transactions.execute(status -> processedEvents.claim(firstId)));
+        assertEquals(Integer.valueOf(0), transactions.execute(status -> processedEvents.claim(secondId)));
     }
 }
