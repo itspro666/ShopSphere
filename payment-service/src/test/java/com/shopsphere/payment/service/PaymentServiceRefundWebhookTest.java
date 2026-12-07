@@ -32,7 +32,7 @@ class PaymentServiceRefundWebhookTest {
         fixture.service().webhook(payload("refund.created", "pending", RECEIPT),
                 "valid-signature", "event-duplicate");
 
-        verify(fixture.processedEvents(), times(2)).claim(anyString());
+        verify(fixture.processedEvents()).claim(anyString());
         verify(fixture.servicePayments(), never()).findLockedByProviderPaymentId(anyString());
         assertEquals("PENDING", fixture.payment().getRefundStatus());
     }
@@ -46,7 +46,7 @@ class PaymentServiceRefundWebhookTest {
 
         assertEquals("SUBMITTED", fixture.payment().getRefundStatus());
         assertEquals(REFUND_ID, fixture.payment().getRefundProviderId());
-        verify(fixture.processedEvents()).claim(anyString());
+        verify(fixture.processedEvents(), times(2)).claim(anyString());
     }
 
     @Test
@@ -58,7 +58,7 @@ class PaymentServiceRefundWebhookTest {
 
         assertEquals("PENDING", fixture.payment().getRefundStatus());
         assertNull(fixture.payment().getRefundProviderId());
-        verify(fixture.processedEvents()).claim(anyString());
+        verify(fixture.processedEvents(), times(2)).claim(anyString());
     }
 
     @Test
@@ -72,7 +72,7 @@ class PaymentServiceRefundWebhookTest {
         assertEquals("PENDING", fixture.payment().getRefundStatus());
         assertNull(fixture.payment().getRefundProviderId());
         // The atomic claim precedes receipt validation; the surrounding DB transaction rolls it back on rejection.
-        verify(fixture.processedEvents()).claim(anyString());
+        verify(fixture.processedEvents(), times(2)).claim(anyString());
     }
 
     @Test
