@@ -33,7 +33,7 @@ class PaymentCheckoutCreationListenerTest {
 
     @BeforeEach
     void setUp() {
-        mapper = new ObjectMapper();
+        mapper = new ObjectMapper().findAndRegisterModules();
         provider = mock(PaymentProvider.class);
         payments = mock(PaymentRepository.class);
         processed = mock(ProcessedEventRepository.class);
