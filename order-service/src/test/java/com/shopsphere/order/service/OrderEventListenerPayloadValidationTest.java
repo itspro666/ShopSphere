@@ -270,9 +270,11 @@ class OrderEventListenerPayloadValidationTest {
         verify(outbox).publishLater(
                 com.shopsphere.common.events.KafkaTopics.ORDER_EVENTS,
                 "RefundRequested", "order-1",
-                org.mockito.ArgumentMatchers.argThat(payload ->
-                        "order-1".equals(payload.get("orderId"))
-                                && payload.get("reason").toString().contains("cancelled")));
+                org.mockito.ArgumentMatchers.argThat(payload -> {
+                    java.util.Map<?, ?> eventPayload = (java.util.Map<?, ?>) payload;
+                    return "order-1".equals(eventPayload.get("orderId"))
+                            && String.valueOf(eventPayload.get("reason")).contains("cancelled");
+                }));
     }
 
 }
