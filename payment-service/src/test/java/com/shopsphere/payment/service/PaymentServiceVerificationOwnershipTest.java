@@ -147,6 +147,30 @@ class PaymentServiceVerificationOwnershipTest {
         verifyNoInteractions(f.outbox);
     }
 
+    @Test
+    void lockedPaymentSnapshotMustStillMatchAfterProviderNetworkCall() {
+        Fixture f = fixture();
+        authenticate(USER_ID);
+        PaymentRecord changed = new PaymentRecord(ORDER_ID, USER_ID, "customer@example.com",
+                "RAZORPAY", new BigDecimal("126.00"), "INR");
+        changed.providerOrder(PROVIDER_ORDER_ID);
+
+        when(f.payments.findByOrderIdAndUserId(ORDER_ID, USER_ID))
+                .thenReturn(Optional.of(f.payment));
+        when(f.provider.verifyCheckoutSignature(PROVIDER_ORDER_ID, PROVIDER_PAYMENT_ID, "signature"))
+                .thenReturn(true);
+        when(f.provider.fetchPayment(PROVIDER_PAYMENT_ID)).thenReturn(
+                new PaymentProvider.ProviderPayment(PROVIDER_PAYMENT_ID, PROVIDER_ORDER_ID,
+                        "captured", 12550, "INR"));
+        when(f.payments.findLockedByOrderIdAndUserId(ORDER_ID, USER_ID))
+                .thenReturn(Optional.of(changed));
+
+        assertThrows(IllegalStateException.class, () -> f.service.verify(request()));
+
+        assertEquals("PENDING", changed.getStatus());
+        verifyNoInteractions(f.outbox);
+    }
+
     private static void authenticate(String userId) {
         JwtPrincipal principal = new JwtPrincipal(userId, userId + "@example.com",
                 false, Set.of("CUSTOMER"));
