@@ -92,6 +92,61 @@ class PaymentServiceVerificationOwnershipTest {
         verifyNoInteractions(f.outbox);
     }
 
+    @Test
+    void invalidCheckoutSignatureCannotTriggerProviderLookupOrCapture() {
+        Fixture f = fixture();
+        authenticate(USER_ID);
+        when(f.payments.findByOrderIdAndUserId(ORDER_ID, USER_ID))
+                .thenReturn(Optional.of(f.payment));
+        when(f.provider.verifyCheckoutSignature(PROVIDER_ORDER_ID, PROVIDER_PAYMENT_ID, "signature"))
+                .thenReturn(false);
+
+        assertThrows(IllegalArgumentException.class, () -> f.service.verify(request()));
+
+        assertEquals("PENDING", f.payment.getStatus());
+        verify(f.provider, never()).fetchPayment(anyString());
+        verify(f.payments, never()).findLockedByOrderIdAndUserId(anyString(), anyString());
+        verifyNoInteractions(f.outbox);
+    }
+
+    @Test
+    void providerOrderMismatchCannotCapturePayment() {
+        Fixture f = fixture();
+        authenticate(USER_ID);
+        when(f.payments.findByOrderIdAndUserId(ORDER_ID, USER_ID))
+                .thenReturn(Optional.of(f.payment));
+        when(f.provider.verifyCheckoutSignature(PROVIDER_ORDER_ID, PROVIDER_PAYMENT_ID, "signature"))
+                .thenReturn(true);
+        when(f.provider.fetchPayment(PROVIDER_PAYMENT_ID)).thenReturn(
+                new PaymentProvider.ProviderPayment(PROVIDER_PAYMENT_ID, "different-provider-order",
+                        "captured", 12550, "INR"));
+
+        assertThrows(IllegalArgumentException.class, () -> f.service.verify(request()));
+
+        assertEquals("PENDING", f.payment.getStatus());
+        verify(f.payments, never()).findLockedByOrderIdAndUserId(anyString(), anyString());
+        verifyNoInteractions(f.outbox);
+    }
+
+    @Test
+    void providerCurrencyMismatchCannotCapturePayment() {
+        Fixture f = fixture();
+        authenticate(USER_ID);
+        when(f.payments.findByOrderIdAndUserId(ORDER_ID, USER_ID))
+                .thenReturn(Optional.of(f.payment));
+        when(f.provider.verifyCheckoutSignature(PROVIDER_ORDER_ID, PROVIDER_PAYMENT_ID, "signature"))
+                .thenReturn(true);
+        when(f.provider.fetchPayment(PROVIDER_PAYMENT_ID)).thenReturn(
+                new PaymentProvider.ProviderPayment(PROVIDER_PAYMENT_ID, PROVIDER_ORDER_ID,
+                        "captured", 12550, "USD"));
+
+        assertThrows(IllegalArgumentException.class, () -> f.service.verify(request()));
+
+        assertEquals("PENDING", f.payment.getStatus());
+        verify(f.payments, never()).findLockedByOrderIdAndUserId(anyString(), anyString());
+        verifyNoInteractions(f.outbox);
+    }
+
     private static void authenticate(String userId) {
         JwtPrincipal principal = new JwtPrincipal(userId, userId + "@example.com",
                 false, Set.of("CUSTOMER"));
