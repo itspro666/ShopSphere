@@ -126,7 +126,7 @@ class OrderEventListenerPayloadValidationTest {
         CustomerOrder order = new CustomerOrder("user-1", "customer@example.com",
                 "RAZORPAY", new BigDecimal("125.00"), "checkout-key");
         order.paymentPending();
-        when(orders.findLockedById("order-1")).thenReturn(Optional.of(order));
+        when(orders.findLockedById(order.getId())).thenReturn(Optional.of(order));
         OrderEventListener listener = new OrderEventListener(
                 new ObjectMapper().findAndRegisterModules(), processed, orders, outbox);
 
@@ -257,23 +257,23 @@ class OrderEventListenerPayloadValidationTest {
                 {
                   "eventId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
                   "type": "PaymentSucceeded",
-                  "aggregateId": "order-1",
+                  "aggregateId": "%s",
                   "occurredAt": "2026-12-07T10:00:00Z",
                   "payload": {
-                    "orderId": "order-1",
+                    "orderId": "%s",
                     "paymentId": "payment-1"
                   }
                 }
-                """);
+                """.formatted(order.getId(), order.getId()));
 
         org.junit.jupiter.api.Assertions.assertEquals("CANCELLED", order.getStatus());
         verify(outbox).publishLater(
                 org.mockito.ArgumentMatchers.eq(com.shopsphere.common.events.KafkaTopics.ORDER_EVENTS),
                 org.mockito.ArgumentMatchers.eq("RefundRequested"),
-                org.mockito.ArgumentMatchers.eq("order-1"),
+                org.mockito.ArgumentMatchers.eq(order.getId()),
                 org.mockito.ArgumentMatchers.argThat(payload -> {
                     java.util.Map<?, ?> eventPayload = (java.util.Map<?, ?>) payload;
-                    return "order-1".equals(eventPayload.get("orderId"))
+                    return order.getId().equals(eventPayload.get("orderId"))
                             && String.valueOf(eventPayload.get("reason")).contains("cancelled");
                 }));
     }
