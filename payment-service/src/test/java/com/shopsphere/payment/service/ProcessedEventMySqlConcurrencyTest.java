@@ -111,7 +111,7 @@ class ProcessedEventMySqlConcurrencyTest {
     @Test
     void rolledBackWebhookTransactionReleasesItsEventClaim() {
         String eventId = UUID.randomUUID().toString();
-        TransactionTemplate transactions = new TransactionTemplate(transactionManager);
+        TransactionTemplate transactions = newIndependentTransaction();
 
         assertThrows(IllegalStateException.class, () -> transactions.execute(status -> {
             assertEquals(1, processedEvents.claim(eventId));
@@ -126,7 +126,7 @@ class ProcessedEventMySqlConcurrencyTest {
     void distinctWebhookEventIdsCanBeClaimedIndependently() {
         String firstId = UUID.randomUUID().toString();
         String secondId = UUID.randomUUID().toString();
-        TransactionTemplate transactions = new TransactionTemplate(transactionManager);
+        TransactionTemplate transactions = newIndependentTransaction();
 
         assertEquals(Integer.valueOf(1), transactions.execute(status -> processedEvents.claim(firstId)));
         assertEquals(Integer.valueOf(1), transactions.execute(status -> processedEvents.claim(secondId)));
