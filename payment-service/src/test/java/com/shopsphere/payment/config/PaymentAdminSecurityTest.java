@@ -99,4 +99,14 @@ class PaymentAdminSecurityTest {
                 .andExpect(status().isForbidden());
     }
 
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminCanReachProtectedRefundCaseListing() throws Exception {
+        when(payments.refundCases()).thenReturn(java.util.List.of());
+        mvc.perform(get("/api/admin/payments/refunds"))
+                .andExpect(status().isOk());
+        verify(payments).refundCases();
+    }
+
 }
