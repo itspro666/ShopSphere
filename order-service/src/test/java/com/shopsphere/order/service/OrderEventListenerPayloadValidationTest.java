@@ -126,7 +126,7 @@ class OrderEventListenerPayloadValidationTest {
         CustomerOrder order = new CustomerOrder("user-1", "customer@example.com",
                 "RAZORPAY", new BigDecimal("125.00"), "checkout-key");
         order.paymentPending();
-        when(orders.findLockedById(order.getId())).thenReturn(Optional.of(order));
+        when(orders.findLockedById("order-1")).thenReturn(Optional.of(order));
         OrderEventListener listener = new OrderEventListener(
                 new ObjectMapper().findAndRegisterModules(), processed, orders, outbox);
 
@@ -249,7 +249,7 @@ class OrderEventListenerPayloadValidationTest {
         CustomerOrder order = new CustomerOrder("user-1", "customer@example.com",
                 "RAZORPAY", new BigDecimal("125.00"), "checkout-key");
         order.cancel("Customer cancelled before payment confirmation");
-        when(orders.findLockedById("order-1")).thenReturn(Optional.of(order));
+        when(orders.findLockedById(order.getId())).thenReturn(Optional.of(order));
         OrderEventListener listener = new OrderEventListener(
                 new ObjectMapper().findAndRegisterModules(), processed, orders, outbox);
 
