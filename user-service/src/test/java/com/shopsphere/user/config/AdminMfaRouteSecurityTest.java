@@ -105,4 +105,29 @@ class AdminMfaRouteSecurityTest {
                 .andExpect(status().isUnauthorized());
     }
 
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotListOperatorRecoveryRequests() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .get("/api/auth/admin-mfa/operator-recovery/requests"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotApproveOperatorRecoveryRequest() throws Exception {
+        mvc.perform(post("/api/auth/admin-mfa/operator-recovery/requests/request-1/approve")
+                        .contentType("application/json")
+                        .content("{\"currentCode\":\"123456\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotCancelOperatorRecoveryRequest() throws Exception {
+        mvc.perform(post("/api/auth/admin-mfa/operator-recovery/requests/request-1/cancel"))
+                .andExpect(status().isForbidden());
+    }
+
 }
