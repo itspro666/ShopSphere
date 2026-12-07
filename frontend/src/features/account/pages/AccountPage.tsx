@@ -365,7 +365,7 @@ function AccountPage() {
                   onChange={(event) => setPhone(event.target.value.replace(/\D/g, '').slice(0, selectedCountry.maxDigits))}
                   className="mt-2 min-h-[52px] w-full rounded-xl border border-line bg-white px-4 py-3 text-sm text-ink outline-none transition focus:border-burgundy focus:ring-2 focus:ring-burgundy/10"
                   required
-                  disabled={busy || otpRequested || whatsAppPending}
+                  disabled={busy || otpRequested || whatsAppAwaiting}
                 />
                 <span className="mt-2 block text-xs font-normal leading-5 text-muted">Enter your phone number without the country code.</span>
               </label>
@@ -412,7 +412,7 @@ function AccountPage() {
         )}
 
         {error && <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
-        {(whatsAppVerified ? 'Your WhatsApp phone number has been verified successfully.' : message) && <div role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"}>{whatsAppVerified ? 'Your WhatsApp phone number has been verified successfully.' : message}</div>}
+        {(whatsAppVerified ? 'Your WhatsApp phone number has been verified successfully.' : message) && <div role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{whatsAppVerified ? 'Your WhatsApp phone number has been verified successfully.' : message}</div>}
       </section>
 
       <div className="mt-5 flex items-start gap-2 rounded-xl border border-line bg-white/70 p-4 text-xs leading-5 text-muted"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-burgundy" />WhatsApp verification uses a short-lived, single-use challenge matched against the incoming WhatsApp sender. SMS OTP remains available as a fallback and may incur carrier/provider charges.</div>
