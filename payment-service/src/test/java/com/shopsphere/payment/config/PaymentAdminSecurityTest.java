@@ -56,11 +56,11 @@ class PaymentAdminSecurityTest {
     void razorpayWebhookRemainsPublicAtHttpLayer() throws Exception {
         mvc.perform(post("/api/webhooks/razorpay")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .header("X-Razorpay-Signature", "signature")
+                        .header("X-Razorpay-Signature", "0".repeat(64))
                         .header("x-razorpay-event-id", "event-1")
                         .content("{}"))
                 .andExpect(status().isOk());
-        verify(payments).webhook("{}", "signature", "event-1");
+        verify(payments).webhook("{}", "0".repeat(64), "event-1");
     }
 
     @Test
