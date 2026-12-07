@@ -67,9 +67,12 @@ function AccountPage() {
   const countryPickerRef = useRef<HTMLDivElement>(null)
   const countrySearchRef = useRef<HTMLInputElement>(null)
 
-  const profileQueryKey = user?.userId
-    ? accountProfileQueryKey(user.userId)
-    : ['account', 'profile', 'unauthenticated'] as const
+  const profileQueryKey = useMemo(
+    () => user?.userId
+      ? accountProfileQueryKey(user.userId)
+      : ['account', 'profile', 'unauthenticated'] as const,
+    [user?.userId],
+  )
   const profileQuery = useQuery({
     queryKey: profileQueryKey,
     queryFn: phoneVerificationService.getProfile,
@@ -86,22 +89,21 @@ function AccountPage() {
     refetchInterval: whatsAppPending ? 10000 : false,
     refetchIntervalInBackground: false,
   })
+  const whatsAppVerified = Boolean(
+    whatsAppPending
+    && whatsAppStatusQuery.data?.phoneVerified
+    && whatsAppStatusQuery.data.phone === internationalPhone,
+  )
+  const whatsAppAwaiting = whatsAppPending && !whatsAppVerified
 
   useEffect(() => {
-    if (whatsAppPending && whatsAppStatusQuery.data?.phoneVerified
-      && whatsAppStatusQuery.data.phone === internationalPhone) {
-      if (whatsAppStatusQuery.data.auth) login(whatsAppStatusQuery.data.auth)
-      setWhatsAppPending(false)
-      setWhatsAppUrl(null)
-      setEditingVerifiedPhone(false)
-      setMessage('Your WhatsApp phone number has been verified successfully.')
-      setError('')
-      void queryClient.invalidateQueries({ queryKey: profileQueryKey })
-      if (safeReturnTo) {
-        navigate(safeReturnTo, { replace: true, state: { from: location.pathname } })
-      }
+    if (!whatsAppVerified) return
+    if (whatsAppStatusQuery.data?.auth) login(whatsAppStatusQuery.data.auth)
+    void queryClient.invalidateQueries({ queryKey: profileQueryKey })
+    if (safeReturnTo) {
+      navigate(safeReturnTo, { replace: true, state: { from: location.pathname } })
     }
-  }, [whatsAppPending, whatsAppStatusQuery.data, internationalPhone, queryClient, profileQueryKey, safeReturnTo, navigate, location.pathname, login])
+  }, [whatsAppVerified, whatsAppStatusQuery.data, queryClient, profileQueryKey, safeReturnTo, navigate, location.pathname, login])
 
   useEffect(() => {
     if (!countryOpen) return
@@ -281,7 +283,7 @@ function AccountPage() {
           </div>
         </div>
 
-        {phoneVerified && !editingVerifiedPhone ? (
+        {phoneVerified && (!editingVerifiedPhone || whatsAppVerified) ? (
           <div className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
             <p className="text-sm font-semibold text-emerald-900">Your delivery number is verified.</p>
             <p className="mt-1 text-xs leading-5 text-emerald-800">ShopSphere can use this number for delivery coordination and order updates.</p>
@@ -298,7 +300,7 @@ function AccountPage() {
                   aria-haspopup="listbox"
                   aria-expanded={countryOpen}
                   onClick={() => setCountryOpen((open) => !open)}
-                  disabled={busy || otpRequested || whatsAppPending}
+                  disabled={busy || otpRequested || whatsAppAwaiting}
                   className="flex min-h-[52px] w-full items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3 text-left text-sm text-ink outline-none transition hover:border-burgundy/60 focus:border-burgundy focus:ring-2 focus:ring-burgundy/10 disabled:cursor-not-allowed disabled:bg-stone-50"
                 >
                   <span className="flex min-w-0 items-center gap-3"><span className="text-xl leading-none" aria-hidden="true">{selectedCountry.flag}</span><span className="truncate font-medium">{selectedCountry.name} ({selectedCountry.dialCode})</span></span>
@@ -362,7 +364,7 @@ function AccountPage() {
 
             {!otpRequested && (
               <div className="flex flex-wrap gap-3">
-                <button type="button" onClick={handleRequestWhatsApp} disabled={busy || whatsAppPending || phone.length < selectedCountry.minDigits} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">
+                <button type="button" onClick={handleRequestWhatsApp} disabled={busy || whatsAppAwaiting || phone.length < selectedCountry.minDigits} className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-sm font-bold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60">
                   {requestWhatsApp.isPending ? <LoaderCircle size={15} className="animate-spin" /> : <MessageCircle size={17} />}
                   Verify with WhatsApp
                 </button>
@@ -372,7 +374,7 @@ function AccountPage() {
                 </button>
               </div>
             )}
-            {whatsAppPending && whatsAppUrl && (
+            {whatsAppAwaiting && whatsAppUrl && (
               <div className="space-y-2 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
                 <p className="text-sm font-semibold text-emerald-900">One more step: send the WhatsApp message</p>
                 <p className="text-xs leading-5 text-emerald-800">Tap below and send the pre-filled message from the WhatsApp account for {internationalPhone}. Keep this page open; ShopSphere checks verification automatically.</p>
@@ -401,7 +403,7 @@ function AccountPage() {
         )}
 
         {error && <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
-        {message && <div role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{message}</div>}
+        {(whatsAppVerified ? 'Your WhatsApp phone number has been verified successfully.' : message) && <div role="status" className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800"}>{whatsAppVerified ? 'Your WhatsApp phone number has been verified successfully.' : message}</div>}
       </section>
 
       <div className="mt-5 flex items-start gap-2 rounded-xl border border-line bg-white/70 p-4 text-xs leading-5 text-muted"><ShieldCheck size={15} className="mt-0.5 shrink-0 text-burgundy" />WhatsApp verification uses a short-lived, single-use challenge matched against the incoming WhatsApp sender. SMS OTP remains available as a fallback and may incur carrier/provider charges.</div>
