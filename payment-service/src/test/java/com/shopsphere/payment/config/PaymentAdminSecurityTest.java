@@ -70,4 +70,33 @@ class PaymentAdminSecurityTest {
                         .content("{}"))
                 .andExpect(status().isUnauthorized());
     }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotListAdministrativeRefundCases() throws Exception {
+        mvc.perform(get("/api/admin/payments/refunds"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotReadRefundAudit() throws Exception {
+        mvc.perform(get("/api/admin/payments/refunds/order-1/audit"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotReconcilePayment() throws Exception {
+        mvc.perform(post("/api/admin/payments/order-1/reconcile"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotResumeAdministrativeRefund() throws Exception {
+        mvc.perform(post("/api/admin/payments/refunds/order-1/resume"))
+                .andExpect(status().isForbidden());
+    }
+
 }
