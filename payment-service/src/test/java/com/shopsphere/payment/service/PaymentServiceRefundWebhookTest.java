@@ -32,7 +32,7 @@ class PaymentServiceRefundWebhookTest {
         fixture.service().webhook(payload("refund.created", "pending", RECEIPT),
                 "valid-signature", "event-duplicate");
 
-        verify(fixture.processedEvents()).claim(anyString());
+        verify(fixture.processedEvents(), times(2)).claim(anyString());
         verify(fixture.servicePayments(), never()).findLockedByProviderPaymentId(anyString());
         assertEquals("PENDING", fixture.payment().getRefundStatus());
     }
