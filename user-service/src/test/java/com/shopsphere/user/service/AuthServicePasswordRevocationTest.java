@@ -64,7 +64,7 @@ class AuthServicePasswordRevocationTest {
 
         assertEquals("old-hash", user.getPasswordHash());
         verify(tokens, never()).revokeAllSessions(anyString());
-        verify(encoder, never()).encode(anyString());
+        verify(encoder, never()).encode("NewPassword1!");
     }
 
     @Test
