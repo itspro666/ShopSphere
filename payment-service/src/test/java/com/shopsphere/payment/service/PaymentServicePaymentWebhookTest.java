@@ -158,7 +158,16 @@ class PaymentServicePaymentWebhookTest {
         fixture.service().webhook(body, "valid-signature", "event-body-replay-2");
 
         assertEquals("CAPTURED", fixture.payment().getStatus());
-        verify(fixture.processedEvents(), times(3)).claim(anyString());
+        org.mockito.ArgumentCaptor<String> claimIds =
+                org.mockito.ArgumentCaptor.forClass(String.class);
+        verify(fixture.processedEvents(), times(3)).claim(claimIds.capture());
+        var claimedIds = claimIds.getAllValues();
+        assertNotEquals(claimedIds.get(0), claimedIds.get(1),
+                "provider event ID and signed-body fingerprint use separate namespaces");
+        assertEquals(claimedIds.get(1), claimedIds.get(2),
+                "the exact signed body must map to the same fingerprint despite a changed event-ID header");
+        assertTrue(claimedIds.get(1).matches(
+                "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"));
         verify(fixture.outbox(), times(1)).publishLater(eq(KafkaTopics.PAYMENT_EVENTS),
                 eq("PaymentSucceeded"), eq(ORDER_ID), anyMap());
     }
