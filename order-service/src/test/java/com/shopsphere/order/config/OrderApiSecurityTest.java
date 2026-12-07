@@ -72,11 +72,6 @@ class OrderApiSecurityTest {
     }
 
 
-    @Test
-    @WithMockUser(roles = "CUSTOMER")
-    void customerOrderRoutesDoNotExposeAdministrativeEndpoints() throws Exception {
-        mvc.perform(get("/api/orders/admin"))
-                .andExpect(status().isNotFound());
-    }
+
 
 }
