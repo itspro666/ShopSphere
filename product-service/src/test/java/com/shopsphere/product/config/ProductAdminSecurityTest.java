@@ -92,7 +92,7 @@ class ProductAdminSecurityTest {
     void anonymousCannotSubmitBulkProductImport() throws Exception {
         mvc.perform(post("/api/products/admin/bulk-import")
                         .contentType("text/csv")
-                        .content("sku,name,category,price,stock\\nSKU-1,Item,Books,10.00,1"))
+                        .content("sku,name,category,price,stock\nSKU-1,Item,Books,10.00,1"))
                 .andExpect(status().isUnauthorized());
         org.mockito.Mockito.verifyNoInteractions(adminCatalog);
     }
@@ -102,7 +102,7 @@ class ProductAdminSecurityTest {
     void customerCannotSubmitBulkProductImport() throws Exception {
         mvc.perform(post("/api/products/admin/bulk-import")
                         .contentType("text/csv")
-                        .content("sku,name,category,price,stock\\nSKU-1,Item,Books,10.00,1"))
+                        .content("sku,name,category,price,stock\nSKU-1,Item,Books,10.00,1"))
                 .andExpect(status().isForbidden());
         org.mockito.Mockito.verifyNoInteractions(adminCatalog);
     }
@@ -112,7 +112,7 @@ class ProductAdminSecurityTest {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .delete("/api/products/admin/product-1/permanent")
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                        .content("{\\"reason\\":\\"Duplicate product record\\"}"))
+                        .content("{\"reason\":\"Duplicate product record\"}"))
                 .andExpect(status().isUnauthorized());
         org.mockito.Mockito.verifyNoInteractions(adminCatalog);
     }
@@ -123,7 +123,7 @@ class ProductAdminSecurityTest {
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .delete("/api/products/admin/product-1/permanent")
                         .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
-                        .content("{\\"reason\\":\\"Duplicate product record\\"}"))
+                        .content("{\"reason\":\"Duplicate product record\"}"))
                 .andExpect(status().isForbidden());
         org.mockito.Mockito.verifyNoInteractions(adminCatalog);
     }
