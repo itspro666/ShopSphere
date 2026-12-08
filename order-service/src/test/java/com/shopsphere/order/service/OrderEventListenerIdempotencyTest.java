@@ -31,7 +31,8 @@ class OrderEventListenerIdempotencyTest {
                   "aggregateId": "order-1",
                   "occurredAt": "2026-11-29T10:00:00Z",
                   "payload": {
-                    "orderId": "order-1"
+                    "orderId": "order-1",
+                    "paymentId": "payment-1"
                   }
                 }
                 """);
@@ -59,7 +60,8 @@ class OrderEventListenerIdempotencyTest {
                   "aggregateId": "order-missing",
                   "occurredAt": "2026-11-29T10:00:00Z",
                   "payload": {
-                    "orderId": "order-missing"
+                    "orderId": "order-missing",
+                    "paymentId": "payment-missing"
                   }
                 }
                 """));
