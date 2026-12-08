@@ -43,6 +43,9 @@ public class NotificationOutboxMessage {
         this.status = "SENDING"; this.attempts++;
         this.nextAttemptAt = Instant.now().plusSeconds(600);
     }
+    public void markSent() { markSent(this.attempts); }
+    public void markFailed(String safeErrorCode) { markFailed(safeErrorCode, this.attempts); }
+
     public boolean markSent(int expectedAttempt) {
         if (!isCurrentAttempt(expectedAttempt)) return false;
         this.status = "SENT"; this.sentAt = Instant.now(); this.lastErrorCode = null;
