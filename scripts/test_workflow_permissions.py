@@ -12,7 +12,7 @@ WORKFLOWS = (
 
 def top_level_permissions(source: str) -> dict[str, str]:
     match = re.search(
-        r"(?m)^permissions:\s*\n((?:^[ \t]+[a-z-]+:\s*(?:read|write|none)\s*\n)+)",
+        r"(?m)^permissions:[ \t]*\r?\n((?:^[ \t]+[a-z-]+:[ \t]*(?:read|write|none)[ \t]*\r?\n)+)",
         source,
     )
     if match is None:
