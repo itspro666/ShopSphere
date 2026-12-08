@@ -20,6 +20,8 @@ import java.util.HexFormat;
 @RestController
 @RequestMapping("/api/webhooks/whatsapp")
 public class WhatsAppWebhookController {
+    private static final int MAX_WEBHOOK_BODY_BYTES = 256 * 1024;
+    private static final int MAX_VERIFY_CHALLENGE_LENGTH = 2048;
     private final WhatsAppPhoneVerificationService verification;
     private final ObjectMapper mapper;
     private final String verifyToken;
@@ -46,6 +48,7 @@ public class WhatsAppWebhookController {
             @RequestParam(name = "hub.challenge", required = false) String challenge) {
         requireConfigured(verifyToken, "WhatsApp webhook verify token");
         if (!"subscribe".equals(mode) || suppliedToken == null || challenge == null
+                || challenge.length() > MAX_VERIFY_CHALLENGE_LENGTH
                 || !MessageDigest.isEqual(
                         verifyToken.getBytes(StandardCharsets.UTF_8),
                         suppliedToken.getBytes(StandardCharsets.UTF_8))) {
@@ -60,6 +63,10 @@ public class WhatsAppWebhookController {
             @RequestHeader(name = "X-Hub-Signature-256", required = false) String signature) {
         requireConfigured(appSecret, "WhatsApp app secret");
         requireConfigured(phoneNumberId, "WhatsApp phone number ID");
+        if (rawBody == null || rawBody.length == 0 || rawBody.length > MAX_WEBHOOK_BODY_BYTES) {
+            throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE,
+                    "WhatsApp webhook payload is empty or exceeds the 256 KiB limit");
+        }
         if (!validSignature(rawBody, signature)) {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid WhatsApp webhook signature");
         }
@@ -99,7 +106,7 @@ public class WhatsAppWebhookController {
     }
 
     private boolean validSignature(byte[] body, String supplied) {
-        if (supplied == null || !supplied.startsWith("sha256=")) return false;
+        if (supplied == null || supplied.length() != 71 || !supplied.startsWith("sha256=")) return false;
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(new SecretKeySpec(appSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
