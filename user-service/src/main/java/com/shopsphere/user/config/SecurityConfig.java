@@ -68,8 +68,15 @@ public class SecurityConfig {
                                 "/api/auth/admin-mfa/enroll/start",
                                 "/api/auth/admin-mfa/enroll/confirm",
                                 "/api/auth/admin-mfa/challenge",
+                                "/api/auth/admin-mfa/replacement/enroll/start",
+                                "/api/auth/admin-mfa/replacement/confirm",
                                 "/api/webhooks/whatsapp"
                         ).permitAll()
+                        .requestMatchers(
+                                "/api/auth/admin-mfa/recovery-codes/regenerate",
+                                "/api/auth/admin-mfa/replacement/start",
+                                "/api/auth/admin-mfa/operator-recovery/**"
+                        ).hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2
                         .authorizationEndpoint(endpoint -> endpoint
