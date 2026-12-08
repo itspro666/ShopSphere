@@ -115,7 +115,7 @@ function CheckoutPage() {
     staleTime: 0,
   })
   const paymentModeQuery = useQuery({ queryKey: ['payment', 'mode'], queryFn: paymentService.getMode, staleTime: 60_000 })
-  const razorpayEnabled = paymentModeQuery.data?.provider === 'RAZORPAY'
+  const razorpayEnabled = paymentModeQuery.data?.provider?.trim().toUpperCase() === 'RAZORPAY'
   const currentProfile = profileQuery.data
   const phoneVerified = Boolean(
     user?.userId &&
