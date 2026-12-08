@@ -264,4 +264,52 @@ class PaymentEventListenerIdempotencyTest {
                 eq("Order order-1 confirmed"), contains("confirmed"));
     }
 
+
+    @Test
+    void unknownOrderTopicEventIsRejectedBeforeClaimOrSideEffects() {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        RefundExecutionService refunds = mock(RefundExecutionService.class);
+        OutboxService outbox = mock(OutboxService.class);
+        PaymentProvider provider = mock(PaymentProvider.class);
+        NotificationOutboxService notifications = mock(NotificationOutboxService.class);
+        PaymentEventListener listener = new PaymentEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, refunds, outbox, provider, notifications);
+
+        assertThrows(IllegalArgumentException.class, () -> listener.onOrderEvent("""
+                {
+                  "eventId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+                  "type": "UnexpectedPaymentInstruction",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": { "orderId": "order-1" }
+                }
+                """));
+
+        verifyNoInteractions(processed, refunds, outbox, provider, notifications);
+    }
+
+    @Test
+    void orderPlacedEventIsIgnoredUntilInventoryRequestsPayment() throws Exception {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        RefundExecutionService refunds = mock(RefundExecutionService.class);
+        OutboxService outbox = mock(OutboxService.class);
+        PaymentProvider provider = mock(PaymentProvider.class);
+        NotificationOutboxService notifications = mock(NotificationOutboxService.class);
+        PaymentEventListener listener = new PaymentEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, refunds, outbox, provider, notifications);
+
+        listener.onOrderEvent("""
+                {
+                  "eventId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+                  "type": "OrderPlaced",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": { "orderId": "order-1" }
+                }
+                """);
+
+        verifyNoInteractions(processed, refunds, outbox, provider, notifications);
+    }
+
+
 }
