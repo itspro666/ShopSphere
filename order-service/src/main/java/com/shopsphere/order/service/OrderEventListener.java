@@ -12,9 +12,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
+import java.util.Set;
 
 @Component
 public class OrderEventListener {
+    private static final Set<String> INVENTORY_EVENT_TYPES = Set.of(
+            "InventoryReserved", "InventoryRejected", "InventoryReservationExpired");
+    private static final Set<String> PAYMENT_EVENT_TYPES = Set.of(
+            "PaymentInitiated", "PaymentAuthorized", "PaymentSucceeded", "PaymentFailed");
     private final ObjectMapper mapper;
     private final ProcessedEventRepository processed;
     private final OrderRepository orders;
@@ -31,17 +36,20 @@ public class OrderEventListener {
     @KafkaListener(topics = KafkaTopics.INVENTORY_EVENTS, groupId = "order-inventory-events-v1")
     @Transactional
     public void inventory(String raw) throws Exception {
-        handle(mapper.readValue(raw, EventEnvelope.class));
+        handle(mapper.readValue(raw, EventEnvelope.class), INVENTORY_EVENT_TYPES);
     }
 
     @KafkaListener(topics = KafkaTopics.PAYMENT_EVENTS, groupId = "order-payment-events-v1")
     @Transactional
     public void payment(String raw) throws Exception {
-        handle(mapper.readValue(raw, EventEnvelope.class));
+        handle(mapper.readValue(raw, EventEnvelope.class), PAYMENT_EVENT_TYPES);
     }
 
-    private void handle(EventEnvelope event) {
+    private void handle(EventEnvelope event, Set<String> allowedTypes) {
         validateEnvelope(event);
+        if (!allowedTypes.contains(event.type())) {
+            throw new IllegalArgumentException("Unsupported event type for this Kafka topic: " + event.type());
+        }
         validateEventPayload(event);
         if (!claim(event)) return;
 
@@ -133,7 +141,7 @@ public class OrderEventListener {
                             "Order event aggregate ID must exactly match its payload orderId");
                 }
             }
-            default -> { return; }
+            default -> throw new IllegalArgumentException("Unsupported order event type: " + event.type());
         }
 
         if ("PaymentInitiated".equals(event.type())) {
