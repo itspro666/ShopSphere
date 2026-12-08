@@ -26,6 +26,24 @@ class NotificationOutboxMessageTest {
     }
 
     @Test
+    void expiredWorkerCannotOverwriteTheResultOfANewerClaim() {
+        NotificationOutboxMessage message =
+                new NotificationOutboxMessage("customer@example.com", "Order confirmed", "Order details");
+
+        message.claim(); // worker A
+        message.claim(); // worker B reclaims after worker A's lease expires
+
+        assertFalse(message.markSent(1), "worker A must not finalize worker B's claim");
+        assertFalse(message.markFailed("LateFailure", 1),
+                "worker A must not overwrite worker B's result with a stale failure");
+        assertEquals("SENDING", message.getStatus());
+        assertEquals(2, message.getAttempts());
+
+        assertTrue(message.markSent(2));
+        assertEquals("SENT", message.getStatus());
+    }
+
+    @Test
     void successfulDeliveryIsTerminal() {
         NotificationOutboxMessage message =
                 new NotificationOutboxMessage("customer@example.com", "Order confirmed", "Order details");
