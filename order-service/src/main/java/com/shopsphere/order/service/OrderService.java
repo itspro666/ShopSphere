@@ -147,6 +147,22 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
+    public OrderHistoryPage adminHistory(int page, int size) {
+        if (page < 0) throw new IllegalArgumentException("Page must be zero or greater");
+        if (size < 1) throw new IllegalArgumentException("Page size must be at least 1");
+        Page<CustomerOrder> orders = repo.findAllByOrderByCreatedAtDescIdDesc(
+                PageRequest.of(page, Math.min(size, MAX_HISTORY_PAGE_SIZE)));
+        return new OrderHistoryPage(
+                orders.getContent().stream().map(this::view).toList(),
+                orders.getNumber(),
+                orders.getSize(),
+                orders.getTotalElements(),
+                orders.getTotalPages(),
+                orders.isLast()
+        );
+    }
+
+    @Transactional(readOnly = true)
     public OrderHistoryPage history(int page, int size) {
         if (page < 0) throw new IllegalArgumentException("Page must be zero or greater");
         if (size < 1) throw new IllegalArgumentException("Page size must be at least 1");
