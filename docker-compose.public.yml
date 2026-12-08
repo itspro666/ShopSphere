@@ -12,6 +12,8 @@ services:
       dockerfile: Dockerfile
     ports:
       - "127.0.0.1:5174:80"
+    networks:
+      - frontend_gateway
     depends_on:
       gateway:
         condition: service_started
