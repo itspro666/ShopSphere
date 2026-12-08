@@ -48,6 +48,35 @@ class OAuth2ClientConfigTest {
                         "https://other.example.com/login"));
     }
 
+
+    @Test
+    void productionRejectsLoopbackRangesAndAmbiguousCallbackUrls() {
+        assertThrows(IllegalStateException.class, () ->
+                OAuth2ClientConfig.validateProductionOAuthTransport(
+                        "production", true,
+                        "https://127.0.0.2",
+                        "https://shop.example.com/oauth/callback",
+                        "https://shop.example.com/login"));
+        assertThrows(IllegalStateException.class, () ->
+                OAuth2ClientConfig.validateProductionOAuthTransport(
+                        "production", true,
+                        "https://api.example.com",
+                        "https://tenant.localhost/oauth/callback",
+                        "https://tenant.localhost/login"));
+        assertThrows(IllegalStateException.class, () ->
+                OAuth2ClientConfig.validateProductionOAuthTransport(
+                        "production", true,
+                        "https://user:password@api.example.com",
+                        "https://shop.example.com/oauth/callback",
+                        "https://shop.example.com/login"));
+        assertThrows(IllegalStateException.class, () ->
+                OAuth2ClientConfig.validateProductionOAuthTransport(
+                        "production", true,
+                        "https://api.example.com?unexpected=1",
+                        "https://shop.example.com/oauth/callback",
+                        "https://shop.example.com/login"));
+    }
+
     @Test
     void developmentMayUseLocalHttpOAuthUrls() {
         assertDoesNotThrow(() ->
