@@ -72,4 +72,75 @@ class ProductAdminSecurityTest {
         org.mockito.Mockito.verify(adminCatalog).summary();
     }
 
+
+    @Test
+    void anonymousCannotDownloadAdminImportTemplate() throws Exception {
+        mvc.perform(get("/api/products/admin/import-template"))
+                .andExpect(status().isUnauthorized());
+        org.mockito.Mockito.verifyNoInteractions(adminCatalog);
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotDownloadAdminImportTemplate() throws Exception {
+        mvc.perform(get("/api/products/admin/import-template"))
+                .andExpect(status().isForbidden());
+        org.mockito.Mockito.verifyNoInteractions(adminCatalog);
+    }
+
+    @Test
+    void anonymousCannotSubmitBulkProductImport() throws Exception {
+        mvc.perform(post("/api/products/admin/bulk-import")
+                        .contentType("text/csv")
+                        .content("sku,name,category,price,stock\\nSKU-1,Item,Books,10.00,1"))
+                .andExpect(status().isUnauthorized());
+        org.mockito.Mockito.verifyNoInteractions(adminCatalog);
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotSubmitBulkProductImport() throws Exception {
+        mvc.perform(post("/api/products/admin/bulk-import")
+                        .contentType("text/csv")
+                        .content("sku,name,category,price,stock\\nSKU-1,Item,Books,10.00,1"))
+                .andExpect(status().isForbidden());
+        org.mockito.Mockito.verifyNoInteractions(adminCatalog);
+    }
+
+    @Test
+    void anonymousCannotPermanentlyDeleteProduct() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/products/admin/product-1/permanent")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\\"reason\\":\\"Duplicate product record\\"}"))
+                .andExpect(status().isUnauthorized());
+        org.mockito.Mockito.verifyNoInteractions(adminCatalog);
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotPermanentlyDeleteProduct() throws Exception {
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
+                        .delete("/api/products/admin/product-1/permanent")
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content("{\\"reason\\":\\"Duplicate product record\\"}"))
+                .andExpect(status().isForbidden());
+        org.mockito.Mockito.verifyNoInteractions(adminCatalog);
+    }
+
+    @Test
+    void anonymousCannotReadProductDeletionAudit() throws Exception {
+        mvc.perform(get("/api/products/admin/deletion-audit"))
+                .andExpect(status().isUnauthorized());
+        org.mockito.Mockito.verifyNoInteractions(adminCatalog);
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void customerCannotReadProductDeletionAudit() throws Exception {
+        mvc.perform(get("/api/products/admin/deletion-audit"))
+                .andExpect(status().isForbidden());
+        org.mockito.Mockito.verifyNoInteractions(adminCatalog);
+    }
+
 }
