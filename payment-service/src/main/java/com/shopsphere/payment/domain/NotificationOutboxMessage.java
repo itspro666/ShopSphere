@@ -43,15 +43,22 @@ public class NotificationOutboxMessage {
         this.status = "SENDING"; this.attempts++;
         this.nextAttemptAt = Instant.now().plusSeconds(600);
     }
-    public void markSent() {
+    public boolean markSent(int expectedAttempt) {
+        if (!isCurrentAttempt(expectedAttempt)) return false;
         this.status = "SENT"; this.sentAt = Instant.now(); this.lastErrorCode = null;
+        return true;
     }
-    public void markFailed(String safeErrorCode) {
+    public boolean markFailed(String safeErrorCode, int expectedAttempt) {
+        if (!isCurrentAttempt(expectedAttempt)) return false;
         this.lastErrorCode = safeErrorCode;
-        if (this.attempts >= 8) { this.status = "DEAD"; return; }
+        if (this.attempts >= 8) { this.status = "DEAD"; return true; }
         this.status = "RETRY";
         long delaySeconds = Math.min(21_600L, 30L * (1L << Math.min(this.attempts - 1, 10)));
         this.nextAttemptAt = Instant.now().plusSeconds(delaySeconds);
+        return true;
+    }
+    private boolean isCurrentAttempt(int expectedAttempt) {
+        return "SENDING".equals(this.status) && this.attempts == expectedAttempt;
     }
     public void requeueDead() {
         if (!"DEAD".equals(this.status)) throw new IllegalStateException("Only dead notifications can be replayed");
