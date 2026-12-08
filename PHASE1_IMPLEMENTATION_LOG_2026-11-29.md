@@ -425,3 +425,18 @@ Source only. No tests, builds, migrations, Docker checks, provider calls, or run
 - Added ADMIN-only route authorization for ticket issuance, public-at-HTTP-layer ticket endpoints with ticket-purpose validation, and negative route-security test source for anonymous/CUSTOMER callers.
 - Updated the Admin Security UI with current-factor reauthentication, QR/manual setup, new-factor confirmation, and an acknowledgement gate before replacing the frontend admin session.
 - Added route authorization inventory and rollout documentation. No tests/builds/migrations/browser checks were run. Operator-assisted dual-control recovery remains open; Phase 1 remains IN PROGRESS.
+
+
+## Automated CI evidence — 2026-12-08
+
+Repository-side verification was checked against PR #2 head commit `45d661538351043bb99164d92852bc268f6618d9`.
+
+- GitHub Actions workflow run [48012017999 — ShopSphere CI](https://github.com/itspro666/ShopSphere/actions/runs/48012017999) completed successfully.
+  - `verify`: completed / success (workflow command: `mvn -B -ntp clean verify`).
+  - `frontend`: completed / success (workflow commands: `npm ci`, `npm run lint`, `npm run build`, and `npm audit --omit=dev --audit-level=high`).
+- GitHub Actions workflow run [48012017987 — ShopSphere Deployment Config](https://github.com/itspro666/ShopSphere/actions/runs/48012017987) completed successfully.
+  - `validate-compose-and-nginx`: completed / success.
+- These are GitHub-hosted CI results for the recorded commit. They do not establish local Windows execution, live MySQL/Redis/Kafka behavior, Razorpay/Meta provider callbacks, migration application, production ingress behavior, or full end-to-end browser checkout.
+- No workflow was manually dispatched or rerun during this review. No migrations, production operations, or local-machine actions were performed.
+- PR #2 remains open and draft; its base remains `docs/implementation-roadmap`. Phase 1 remains IN PROGRESS because the remaining runtime, provider, migration, and operational acceptance checks are not satisfied.
+
