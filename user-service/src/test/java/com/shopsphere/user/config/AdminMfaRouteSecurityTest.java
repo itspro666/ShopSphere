@@ -13,6 +13,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.ContextConfiguration;
@@ -48,6 +49,9 @@ class AdminMfaRouteSecurityTest {
 
     @MockBean
     private ClientRegistrationRepository registrations;
+
+    @MockBean
+    private OAuth2AuthorizationRequestResolver authorizationRequestResolver;
 
     @MockBean
     private AdminMfaService adminMfa;
