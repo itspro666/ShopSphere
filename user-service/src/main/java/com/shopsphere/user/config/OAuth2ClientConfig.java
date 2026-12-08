@@ -87,11 +87,24 @@ public class OAuth2ClientConfig {
         }
         String host = uri.getHost();
         if (!"https".equalsIgnoreCase(uri.getScheme()) || host == null || host.isBlank()
-                || uri.getUserInfo() != null || "localhost".equalsIgnoreCase(host)
-                || "127.0.0.1".equals(host) || "::1".equals(host)) {
+                || uri.getUserInfo() != null || isLocalHost(host)
+                || uri.getRawQuery() != null || uri.getRawFragment() != null) {
             throw new IllegalStateException(label + " must use HTTPS and a non-local host");
         }
         return uri;
+    }
+
+    private static boolean isLocalHost(String suppliedHost) {
+        String host = suppliedHost;
+        if (host.startsWith("[") && host.endsWith("]")) {
+            host = host.substring(1, host.length() - 1);
+        }
+        host = host.toLowerCase(java.util.Locale.ROOT);
+        while (host.endsWith(".")) host = host.substring(0, host.length() - 1);
+        return "localhost".equals(host) || host.endsWith(".localhost")
+                || host.startsWith("127.") || "0.0.0.0".equals(host)
+                || "::1".equals(host) || "0:0:0:0:0:0:0:1".equals(host)
+                || "::".equals(host) || "0:0:0:0:0:0:0:0".equals(host);
     }
 
     private static boolean sameOrigin(URI left, URI right) {
