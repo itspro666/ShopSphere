@@ -21,6 +21,7 @@ import AdminMfaPage from '../../features/auth/pages/AdminMfaPage'
 import ProtectedRoute from '../../features/auth/ProtectedRoute'
 import AdminDashboardPage from '../../features/admin/pages/AdminDashboardPage'
 import AdminProductsPage from '../../features/admin/pages/AdminProductsPage'
+import AdminOrdersPage from '../../features/admin/pages/AdminOrdersPage'
 import AdminSecurityPage from '../../features/admin/pages/AdminSecurityPage'
 import AdminModulePlaceholder from '../../features/admin/pages/AdminModulePlaceholder'
 import AccountScopedPage from '../providers/AccountScopedPage'
@@ -69,15 +70,7 @@ export const router = createBrowserRouter([
               />
             ),
           },
-          {
-            path: 'orders',
-            element: (
-              <AdminModulePlaceholder
-                title="Orders"
-                description="Order processing and fulfilment operations."
-              />
-            ),
-          },
+          { path: 'orders', element: <AdminOrdersPage /> },
           {
             path: 'users',
             element: (
