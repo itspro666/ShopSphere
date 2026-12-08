@@ -5,6 +5,7 @@ import com.shopsphere.user.service.OAuth2LoginFailureHandler;
 import com.shopsphere.user.service.OAuth2LoginSuccessHandler;
 import com.shopsphere.user.service.ShopSphereOAuth2UserService;
 import com.shopsphere.user.service.ShopSphereOidcUserService;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -34,7 +35,8 @@ public class SecurityConfig {
             ShopSphereOAuth2UserService oauth2UserService,
             ShopSphereOidcUserService oidcUserService,
             OAuth2LoginSuccessHandler successHandler,
-            OAuth2LoginFailureHandler failureHandler) throws Exception {
+            OAuth2LoginFailureHandler failureHandler,
+            OAuth2AuthorizationRequestResolver authorizationRequestResolver) throws Exception {
 
         http
                 .csrf(csrf -> csrf.disable())
@@ -78,6 +80,8 @@ public class SecurityConfig {
                         ).hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2
+                        .authorizationEndpoint(endpoint -> endpoint
+                                .authorizationRequestResolver(authorizationRequestResolver))
                         .userInfoEndpoint(userInfo -> userInfo
                                 .userService(oauth2UserService)
                                 .oidcUserService(oidcUserService))
