@@ -124,8 +124,7 @@ class PaymentEventListenerIdempotencyTest {
                 }
                 """));
 
-        verify(processed).claim("22222222-2222-4222-8222-222222222222");
-        verifyNoInteractions(refunds, outbox, provider, notifications);
+        verifyNoInteractions(processed, refunds, outbox, provider, notifications);
     }
 
     @Test
