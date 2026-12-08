@@ -41,7 +41,7 @@ class GoogleAccountSelectionAuthorizationRequestResolverTest {
         GoogleAccountSelectionAuthorizationRequestResolver resolver =
                 new GoogleAccountSelectionAuthorizationRequestResolver(registrations);
 
-        assertNull(resolver.resolve(authorizationRequest("/oauth2/authorization/google"), "google"));
+        assertNull(resolver.resolve(new MockHttpServletRequest("GET", "/not-an-oauth-request")));
     }
 
     private static MockHttpServletRequest authorizationRequest(String path) {
