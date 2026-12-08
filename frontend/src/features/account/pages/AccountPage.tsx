@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgeCheck, Check, ChevronDown, CircleAlert, LoaderCircle, MessageCircle, Phone, Search, ShieldCheck } from 'lucide-react'
@@ -67,9 +67,12 @@ function AccountPage() {
   const countryPickerRef = useRef<HTMLDivElement>(null)
   const countrySearchRef = useRef<HTMLInputElement>(null)
 
-  const profileQueryKey = user?.userId
-    ? accountProfileQueryKey(user.userId)
-    : ['account', 'profile', 'unauthenticated'] as const
+  const profileQueryKey = useMemo(
+    () => user?.userId
+      ? accountProfileQueryKey(user.userId)
+      : ['account', 'profile', 'unauthenticated'] as const,
+    [user?.userId],
+  )
   const profileQuery = useQuery({
     queryKey: profileQueryKey,
     queryFn: phoneVerificationService.getProfile,
@@ -87,21 +90,25 @@ function AccountPage() {
     refetchIntervalInBackground: false,
   })
 
+  const completeWhatsAppVerification = useCallback((auth: typeof whatsAppStatusQuery.data.auth) => {
+    if (auth) login(auth)
+    setWhatsAppPending(false)
+    setWhatsAppUrl(null)
+    setEditingVerifiedPhone(false)
+    setMessage('Your WhatsApp phone number has been verified successfully.')
+    setError('')
+    void queryClient.invalidateQueries({ queryKey: profileQueryKey })
+    if (safeReturnTo) {
+      navigate(safeReturnTo, { replace: true, state: { from: location.pathname } })
+    }
+  }, [login, navigate, location.pathname, profileQueryKey, queryClient, safeReturnTo])
+
   useEffect(() => {
     if (whatsAppPending && whatsAppStatusQuery.data?.phoneVerified
       && whatsAppStatusQuery.data.phone === internationalPhone) {
-      if (whatsAppStatusQuery.data.auth) login(whatsAppStatusQuery.data.auth)
-      setWhatsAppPending(false)
-      setWhatsAppUrl(null)
-      setEditingVerifiedPhone(false)
-      setMessage('Your WhatsApp phone number has been verified successfully.')
-      setError('')
-      void queryClient.invalidateQueries({ queryKey: profileQueryKey })
-      if (safeReturnTo) {
-        navigate(safeReturnTo, { replace: true, state: { from: location.pathname } })
-      }
+      completeWhatsAppVerification(whatsAppStatusQuery.data.auth)
     }
-  }, [whatsAppPending, whatsAppStatusQuery.data, internationalPhone, queryClient, profileQueryKey, safeReturnTo, navigate, location.pathname, login])
+  }, [completeWhatsAppVerification, internationalPhone, whatsAppPending, whatsAppStatusQuery.data])
 
   useEffect(() => {
     if (!countryOpen) return
