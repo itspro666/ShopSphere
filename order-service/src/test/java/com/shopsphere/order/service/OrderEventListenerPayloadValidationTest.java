@@ -278,4 +278,45 @@ class OrderEventListenerPayloadValidationTest {
                 }));
     }
 
+
+    @Test
+    void paymentEventOnInventoryTopicIsRejectedBeforeClaim() {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        OrderEventListener listener = new OrderEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed,
+                mock(OrderRepository.class), mock(OutboxService.class));
+
+        assertThrows(IllegalArgumentException.class, () -> listener.inventory("""
+                {
+                  "eventId": "88888888-8888-4888-8888-888888888888",
+                  "type": "PaymentSucceeded",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": { "orderId": "order-1", "paymentId": "payment-1" }
+                }
+                """));
+
+        verifyNoInteractions(processed);
+    }
+
+    @Test
+    void inventoryEventOnPaymentTopicIsRejectedBeforeClaim() {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        OrderEventListener listener = new OrderEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed,
+                mock(OrderRepository.class), mock(OutboxService.class));
+
+        assertThrows(IllegalArgumentException.class, () -> listener.payment("""
+                {
+                  "eventId": "99999999-9999-4999-8999-999999999999",
+                  "type": "InventoryReserved",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": { "orderId": "order-1" }
+                }
+                """));
+
+        verifyNoInteractions(processed);
+    }
+
 }
