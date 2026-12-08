@@ -55,10 +55,25 @@ public final class AuthDtos {
     }
 
     public record AdminMfaTicketRequest(@NotBlank @Size(max = 64) String ticket) { }
+    public record AdminMfaReplacementStartRequest(@NotBlank @Pattern(regexp = "\\d{6}") String currentCode) { }
     public record AdminMfaCodeRequest(@NotBlank @Size(max = 64) String ticket,
                                       @NotBlank @Size(max = 64) String code) { }
-    public record AdminMfaEnrollmentStart(String secret, String otpauthUri, long expiresInSeconds) { }
+    public record AdminMfaEnrollmentStart(String secret, String otpauthUri, String qrCodeSvg, long expiresInSeconds) { }
     public record AdminMfaCompletion(AuthResponse auth, java.util.List<String> recoveryCodes,
                                      boolean recoveryCodeUsed) { }
     public record AdminMfaRecoveryCodes(java.util.List<String> recoveryCodes) { }
+
+    public record AdminMfaOperatorRecoveryCreateRequest(
+            @NotBlank @Size(max = 36) String targetUserId,
+            @NotBlank @Pattern(regexp = "[A-Za-z0-9][A-Za-z0-9._/-]{2,63}") String caseReference,
+            @NotBlank @Size(min = 20, max = 500) String reason,
+            @NotBlank @Pattern(regexp = "\\d{6}") String currentCode) { }
+
+    public record AdminMfaOperatorRecoveryApprovalRequest(
+            @NotBlank @Pattern(regexp = "\\d{6}") String currentCode) { }
+
+    public record AdminMfaOperatorRecoveryView(
+            String id, String targetUserId, String requesterUserId, String approverUserId,
+            String caseReference, String reason, String status,
+            java.time.Instant createdAt, java.time.Instant expiresAt, java.time.Instant approvedAt) { }
 }
