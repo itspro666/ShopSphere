@@ -22,6 +22,7 @@ import ProtectedRoute from '../../features/auth/ProtectedRoute'
 import AdminDashboardPage from '../../features/admin/pages/AdminDashboardPage'
 import AdminProductsPage from '../../features/admin/pages/AdminProductsPage'
 import AdminOrdersPage from '../../features/admin/pages/AdminOrdersPage'
+import AdminInventoryPage from '../../features/admin/pages/AdminInventoryPage'
 import AdminSecurityPage from '../../features/admin/pages/AdminSecurityPage'
 import AdminModulePlaceholder from '../../features/admin/pages/AdminModulePlaceholder'
 import AccountScopedPage from '../providers/AccountScopedPage'
@@ -61,15 +62,7 @@ export const router = createBrowserRouter([
           { index: true, element: <AdminDashboardPage /> },
           { path: 'products', element: <AdminProductsPage /> },
           { path: 'security', element: <AdminSecurityPage /> },
-          {
-            path: 'inventory',
-            element: (
-              <AdminModulePlaceholder
-                title="Inventory"
-                description="Stock visibility and inventory operations."
-              />
-            ),
-          },
+          { path: 'inventory', element: <AdminInventoryPage /> },
           { path: 'orders', element: <AdminOrdersPage /> },
           {
             path: 'users',
