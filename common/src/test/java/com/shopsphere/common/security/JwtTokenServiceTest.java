@@ -45,7 +45,7 @@ class JwtTokenServiceTest {
     void revokingSessionsInvalidatesPreviouslyIssuedToken() {
         String token = tokens.issue("user-1", "customer@example.com", false, List.of("CUSTOMER"));
         when(values.get("shopsphere:security:token-version:user-1"))
-                .thenReturn("0", "1");
+                .thenReturn("1");
         when(values.increment("shopsphere:security:token-version:user-1")).thenReturn(1L);
 
         tokens.revokeAllSessions("user-1");
