@@ -114,6 +114,8 @@ function CheckoutPage() {
     enabled: Boolean(user?.userId),
     staleTime: 0,
   })
+  const paymentModeQuery = useQuery({ queryKey: ['payment', 'mode'], queryFn: paymentService.getMode, staleTime: 60_000 })
+  const razorpayEnabled = paymentModeQuery.data?.provider === 'RAZORPAY'
   const currentProfile = profileQuery.data
   const phoneVerified = Boolean(
     user?.userId &&
@@ -135,6 +137,7 @@ function CheckoutPage() {
   const checkout = useMutation({
     mutationFn: async () => {
       if (!cartReady || cartSyncing || cartSyncError) throw new Error('Your account cart must finish synchronizing before checkout. Return to your cart and retry synchronization.')
+      if (paymentMethod === 'RAZORPAY' && !razorpayEnabled) throw new Error('Online payment is not currently enabled. Choose Cash on Delivery or try again later.')
       if (!lines.length) throw new Error('Your cart is empty.')
       const startingSession = authSession.get()
       if (!user?.userId || !startingSession || startingSession.userId !== user.userId) {
@@ -270,13 +273,14 @@ function CheckoutPage() {
           </section>
           <section className="rounded-2xl border border-line bg-white p-5 sm:p-7">
             <h2 className="text-lg font-bold text-ink">Payment method</h2>
-            <div className="mt-4 space-y-3"><label className="flex cursor-pointer items-start gap-3 rounded-xl border border-burgundy/30 bg-burgundy/[0.04] p-4"><input className="mt-1 accent-burgundy" type="radio" name="paymentMethod" checked={paymentMethod === 'COD'} onChange={() => setPaymentMethod('COD')} /><span><p className="text-sm font-bold text-ink">Cash on Delivery</p><p className="mt-1 text-xs leading-5 text-muted">Pay when your order is delivered.</p></span></label><label className="flex cursor-pointer items-start gap-3 rounded-xl border border-line p-4"><input className="mt-1 accent-burgundy" type="radio" name="paymentMethod" checked={paymentMethod === 'RAZORPAY'} onChange={() => setPaymentMethod('RAZORPAY')} /><span><p className="text-sm font-bold text-ink">Pay online with Razorpay</p><p className="mt-1 text-xs leading-5 text-muted">Payment opens in Razorpay Checkout and is server-verified before confirmation.</p></span></label></div>
+            <div className="mt-4 space-y-3"><label className="flex cursor-pointer items-start gap-3 rounded-xl border border-burgundy/30 bg-burgundy/[0.04] p-4"><input className="mt-1 accent-burgundy" type="radio" name="paymentMethod" checked={paymentMethod === 'COD'} onChange={() => setPaymentMethod('COD')} /><span><p className="text-sm font-bold text-ink">Cash on Delivery</p><p className="mt-1 text-xs leading-5 text-muted">Pay when your order is delivered.</p></span></label><label className={`flex items-start gap-3 rounded-xl border border-line p-4 ${razorpayEnabled ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`}><input className="mt-1 accent-burgundy" type="radio" name="paymentMethod" disabled={!razorpayEnabled} checked={paymentMethod === 'RAZORPAY'} onChange={() => setPaymentMethod('RAZORPAY')} /><span><p className="text-sm font-bold text-ink">Pay online with Razorpay</p><p className="mt-1 text-xs leading-5 text-muted">{razorpayEnabled ? 'Payment opens in Razorpay Checkout and is server-verified before confirmation.' : paymentModeQuery.isLoading ? 'Checking online payment availability…' : 'Online payment is not enabled for this environment.'}</p></span></label></div>
           </section>
           {cartSyncError && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">Your cart is not synchronized with ShopSphere. <button type="button" className="font-bold underline" onClick={retrySync}>Retry synchronization</button></div>}
           {cartSyncing && <p role="status" className="text-xs text-muted">Saving your cart to ShopSphere…</p>}
           {error && <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800">{error}</div>}
           {profileQuery.isError && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">We could not confirm your delivery-phone verification. <button type="button" className="font-bold underline" onClick={() => void profileQuery.refetch()}>Try again</button></div>}
           {profileQuery.isLoading && <p role="status" className="text-xs text-muted">Checking your verified delivery phone…</p>}
+          {paymentModeQuery.isError && <p role="alert" className="text-xs text-amber-900">Online payment availability could not be confirmed; Cash on Delivery remains available.</p>}
           <button type="submit" disabled={checkout.isPending || !cartReady || cartSyncing || Boolean(cartSyncError) || profileQuery.isLoading || profileQuery.isError || !phoneVerified} className="flex w-full items-center justify-center gap-2 rounded-xl bg-burgundy px-5 py-4 text-sm font-bold text-white transition hover:bg-ink disabled:cursor-not-allowed disabled:opacity-50">{checkout.isPending ? 'Validating & placing order…' : paymentMethod === 'COD' ? 'Place Cash on Delivery order' : 'Continue to secure online payment'} <CheckCircle2 size={17} /></button>
           <p className="flex items-center justify-center gap-2 text-[11px] text-muted"><ShieldCheck size={14} /> Order total and stock are confirmed by the backend, not the browser.</p>
         </form>
