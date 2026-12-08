@@ -440,3 +440,13 @@ Repository-side verification was checked against PR #2 head commit `45d661538351
 - No workflow was manually dispatched or rerun during this review. No migrations, production operations, or local-machine actions were performed.
 - PR #2 remains open and draft; its base remains `docs/implementation-roadmap`. Phase 1 remains IN PROGRESS because the remaining runtime, provider, migration, and operational acceptance checks are not satisfied.
 
+## Automated CI evidence — current PR head (2026-12-08)
+
+The current PR #2 head was independently resolved from the GitHub pull request metadata as `58bd5377002e00246d853d67b7e271777a7abd03`. The following automatically triggered push workflows completed successfully for that exact commit:
+
+- [ShopSphere CI run 48020557844](https://github.com/itspro666/ShopSphere/actions/runs/48020557844): both jobs completed successfully.
+  - Backend `verify` job: `mvn -B -ntp clean verify` completed successfully.
+  - Frontend job: locked dependency install, ESLint, TypeScript/Vite production build, and production dependency audit completed successfully.
+- [ShopSphere Deployment Config run 48020557913](https://github.com/itspro666/ShopSphere/actions/runs/48020557913): `validate-compose-and-nginx` completed successfully, including Compose topology and Nginx configuration validation.
+
+These results supersede the earlier evidence entry above for commit `45d6615...` when describing the current branch head. They are GitHub-hosted CI only. They do not prove Windows execution, live Docker service startup, applied Flyway migrations, external Razorpay/Meta callbacks, production Cloudflare ingress, secret-manager configuration, or full browser checkout. No workflow was manually dispatched or rerun. PR #2 remains open and draft, with base `docs/implementation-roadmap`; Phase 1 remains IN PROGRESS.
