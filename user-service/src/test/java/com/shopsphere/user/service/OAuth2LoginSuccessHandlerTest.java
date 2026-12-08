@@ -5,6 +5,7 @@ import com.shopsphere.common.security.JwtTokenService;
 import com.shopsphere.user.domain.UserAccount;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
@@ -52,13 +53,19 @@ class OAuth2LoginSuccessHandlerTest {
                 principal, principal.getAuthorities(), "google");
         HttpServletRequest request = mock(HttpServletRequest.class);
         HttpServletResponse response = mock(HttpServletResponse.class);
+        HttpSession session = mock(HttpSession.class);
+        when(request.getSession(false)).thenReturn(session);
 
         handler.onAuthenticationSuccess(request, response, authentication);
 
         verify(accounts).resolve("google", "provider-subject-123", null, null, false);
         verify(tokens).issue("local-account-1", "local@example.com", false, List.of("CUSTOMER"));
         verify(tokens, never()).issue(anyString(), eq("different-provider-email@example.com"), anyBoolean(), anyList());
-        verify(response).sendRedirect(contains("code="));
+        verify(session).invalidate();
+        verify(response).setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+        verify(response).setHeader("Pragma", "no-cache");
+        verify(response).setHeader("Referrer-Policy", "no-referrer");
+        verify(response).sendRedirect(contains("#code="));
         verify(values).set(startsWith("shopsphere:oauth:exchange:"), anyString(), eq(Duration.ofSeconds(60)));
     }
 }
