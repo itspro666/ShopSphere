@@ -18,5 +18,7 @@ jobs:
       - uses: actions/checkout@v5
       - name: Test exact webhook gateway routing contracts
         run: python3 -m unittest scripts/test_gateway_webhook_routes.py
+      - name: Test least-privilege GitHub Actions permissions
+        run: python3 -m unittest scripts/test_workflow_permissions.py
       - name: Validate Compose topology and Nginx configuration
         run: python3 scripts/verify-deployment-topology.py
