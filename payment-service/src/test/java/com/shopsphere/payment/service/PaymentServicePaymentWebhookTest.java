@@ -216,6 +216,33 @@ class PaymentServicePaymentWebhookTest {
                 eq("PaymentFailed"), eq(ORDER_ID), anyMap());
     }
 
+
+    @Test
+    void unsupportedProviderEventIsAcknowledgedWithoutConsumingDeduplicationKeys() throws Exception {
+        Fixture fixture = fixture();
+        String body = """
+                { "event": "order.paid", "payload": {} }
+                """;
+
+        fixture.service().webhook(body, "valid-signature", "unsupported-event-1");
+
+        verify(fixture.processedEvents(), never()).claim(anyString());
+        verify(fixture.payments(), never()).findLockedByProviderOrderId(anyString());
+        verify(fixture.outbox(), never()).publishLater(anyString(), anyString(), anyString(), anyMap());
+        assertEquals("PENDING", fixture.payment().getStatus());
+    }
+
+    @Test
+    void malformedSignedBodyIsRejectedBeforeDeduplicationClaims() {
+        Fixture fixture = fixture();
+
+        assertThrows(Exception.class, () -> fixture.service().webhook(
+                "{not-json", "valid-signature", "malformed-event-1"));
+
+        verify(fixture.processedEvents(), never()).claim(anyString());
+        assertEquals("PENDING", fixture.payment().getStatus());
+    }
+
     private Fixture fixture() {
         PaymentRecord payment = new PaymentRecord(ORDER_ID, "user-123", "customer@example.com",
                 "RAZORPAY", new BigDecimal("125.50"), "INR");
