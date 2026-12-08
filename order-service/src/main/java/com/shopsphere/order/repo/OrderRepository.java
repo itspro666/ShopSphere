@@ -18,6 +18,8 @@ public interface OrderRepository extends JpaRepository<CustomerOrder, String> {
 
     Page<CustomerOrder> findAllByUserIdOrderByCreatedAtDescIdDesc(String userId, Pageable pageable);
 
+    Page<CustomerOrder> findAllByOrderByCreatedAtDescIdDesc(Pageable pageable);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select o from CustomerOrder o where o.id = :id")
     Optional<CustomerOrder> findLockedById(@Param("id") String id);
