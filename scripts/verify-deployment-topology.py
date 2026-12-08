@@ -82,3 +82,31 @@ run([
     "nginx:1.27-alpine", "nginx", "-t",
 ])
 print("Gateway and frontend Nginx configuration syntax: PASS")
+
+
+# Flyway versioned migrations must be uniquely ordered within each service.
+# Duplicate versions make startup validation fail and can strand deployments;
+# this source-only check is safe and does not connect to or mutate any database.
+from pathlib import Path
+import re
+
+migration_pattern = re.compile(r"^V([1-9][0-9]*)__([A-Za-z0-9][A-Za-z0-9_-]*)\\.sql$")
+migration_roots = sorted(Path(".").glob("*-service/src/main/resources/db/migration"))
+require(bool(migration_roots), "no service Flyway migration directories were found")
+for migration_root in migration_roots:
+    versions = {}
+    for migration in sorted(migration_root.iterdir()):
+        if not migration.is_file():
+            continue
+        match = migration_pattern.fullmatch(migration.name)
+        require(match is not None,
+                f"unsupported migration filename in {migration_root}: {migration.name}")
+        version = int(match.group(1))
+        require(version not in versions,
+                f"duplicate Flyway version V{version} in {migration_root}: "
+                f"{versions.get(version)} and {migration.name}")
+        versions[version] = migration.name
+    require(bool(versions), f"no versioned migrations found in {migration_root}")
+    print(f"{migration_root}: {len(versions)} unique versioned migrations "
+          f"(highest V{max(versions)})")
+print("Flyway migration filename/version uniqueness: PASS")
