@@ -388,6 +388,7 @@ services:
   # ==========================================
   gateway:
     networks:
+      - frontend_gateway
       - gateway_user
       - gateway_product
       - gateway_order
@@ -452,6 +453,8 @@ services:
 # NETWORK SEGMENTATION
 # ==========================================
 networks:
+  frontend_gateway:
+    driver: bridge
   backend_data:
     driver: bridge
     internal: true
