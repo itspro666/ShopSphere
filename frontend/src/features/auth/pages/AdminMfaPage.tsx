@@ -24,7 +24,6 @@ export default function AdminMfaPage() {
     const startRequested = useRef(false)
 
     const [setup, setSetup] = useState<AdminMfaEnrollmentStart | null>(null)
-    const [ready, setReady] = useState(false)
     const [code, setCode] = useState('')
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState('')
@@ -40,7 +39,6 @@ export default function AdminMfaPage() {
             return
         }
         if (mode === 'CHALLENGE') {
-            setReady(true)
             return
         }
         if (startRequested.current) return
@@ -48,12 +46,13 @@ export default function AdminMfaPage() {
         authService.startAdminMfaEnrollment({ ticket })
             .then(result => {
                 setSetup(result)
-                setReady(true)
             })
             .catch(() => {
                 setError('Administrator enrollment could not be started. Your sign-in ticket may have expired; please sign in again.')
             })
     }, [ticket, mode, navigate])
+
+    const ready = mode === 'CHALLENGE' || Boolean(setup)
 
     function messageFromError(problem: unknown) {
         if (axios.isAxiosError(problem)) {
