@@ -29,9 +29,13 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Map;
 import java.util.List;
 import java.util.UUID;
+import java.util.Set;
 
 @Service
 public class PaymentService {
+    private static final Set<String> SUPPORTED_WEBHOOK_EVENTS = Set.of(
+            "payment.captured", "payment.failed",
+            "refund.created", "refund.processed", "refund.failed");
     private final PaymentRepository repo;
     private final PaymentProvider provider;
     private final OutboxService outbox;
@@ -166,21 +170,28 @@ public class PaymentService {
             throw new IllegalArgumentException("Missing or invalid Razorpay event identifier");
         }
 
+        // Parse and classify the signed body before claiming either deduplication key.
+        // Unsupported provider notifications are acknowledged without consuming an
+        // event ID, while malformed bodies cannot poison the replay ledger.
+        JsonNode root = mapper.readTree(rawBody);
+        if (root == null || !root.isObject()) {
+            throw new IllegalArgumentException("Razorpay webhook body must be a JSON object");
+        }
+        String event = root.path("event").asText("");
+        if (!SUPPORTED_WEBHOOK_EVENTS.contains(event)) return;
+
         String internalEventId = UUID.nameUUIDFromBytes(
                 ("razorpay-webhook:" + providerEventId).getBytes(StandardCharsets.UTF_8)).toString();
-        // Razorpay's event ID arrives in a separate header and is not covered by the
-        // body HMAC. Claim both the provider ID and a digest of the signed raw body:
-        // replaying an authentic body with a changed event-ID header must still dedupe.
+        // Claim both the provider ID and a digest of the signed raw body. The header
+        // is not covered by the body HMAC, so the second key prevents header replay.
         if (processedWebhooks.claim(internalEventId) == 0) return;
         String bodyEventId = bodyEventId(rawBody);
         if (processedWebhooks.claim(bodyEventId) == 0) return;
 
-        JsonNode root = mapper.readTree(rawBody);
-        String event = root.path("event").asText();
         switch (event) {
             case "payment.captured", "payment.failed" -> handlePaymentWebhook(event, root);
             case "refund.created", "refund.processed", "refund.failed" -> handleRefundWebhook(event, root);
-            default -> { }
+            default -> throw new IllegalStateException("Unsupported Razorpay webhook event passed validation");
         }
     }
 
