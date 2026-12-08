@@ -18,10 +18,13 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 @Component
 public class InventoryEventListener {
+    private static final Set<String> ORDER_EVENT_TYPES = Set.of(
+            "OrderPlaced", "OrderConfirmed", "OrderCancelled");
     private final ObjectMapper mapper;
     private final ProcessedEventRepository processed;
     private final ProductRepository products;
@@ -45,6 +48,9 @@ public class InventoryEventListener {
     public void onOrderEvent(String raw) throws Exception {
         EventEnvelope event = mapper.readValue(raw, EventEnvelope.class);
         validateEnvelope(event);
+        if (!ORDER_EVENT_TYPES.contains(event.type())) {
+            throw new IllegalArgumentException("Unsupported event type on order-events topic: " + event.type());
+        }
         validateAggregateReference(event);
         // Claim atomically in this transaction before applying inventory changes.
         // A competing delivery blocks on the processed-event primary key and observes
@@ -55,7 +61,7 @@ public class InventoryEventListener {
             case "OrderPlaced" -> reserve(event);
             case "OrderConfirmed" -> finish(event, false);
             case "OrderCancelled" -> finish(event, true);
-            default -> { }
+            default -> throw new IllegalArgumentException("Unsupported order event type: " + event.type());
         }
     }
 
