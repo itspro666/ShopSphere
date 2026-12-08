@@ -233,6 +233,54 @@ class ProcessedEventMySqlConcurrencyTest {
                 eq("RefundProcessed"), eq(orderId), anyMap());
     }
 
+    @Test
+    void replayingSameSignedBodyWithDifferentUntrustedEventHeadersAppliesEffectOnlyOnce() throws Exception {
+        String orderId = UUID.randomUUID().toString();
+        String userId = UUID.randomUUID().toString();
+        String providerOrderId = "provider-order-" + UUID.randomUUID();
+        String providerPaymentId = "provider-payment-" + UUID.randomUUID();
+        String body = """
+                {
+                  "event": "payment.captured",
+                  "payload": {
+                    "payment": {
+                      "entity": {
+                        "id": "%s",
+                        "order_id": "%s",
+                        "amount": 12550,
+                        "currency": "INR",
+                        "status": "captured"
+                      }
+                    }
+                  }
+                }
+                """.formatted(providerPaymentId, providerOrderId);
+
+        PaymentRecord initial = new PaymentRecord(orderId, userId, "customer@example.com",
+                "RAZORPAY", new BigDecimal("125.50"), "INR");
+        initial.providerOrder(providerOrderId);
+        newIndependentTransaction().execute(status -> payments.saveAndFlush(initial));
+
+        PaymentProvider provider = mock(PaymentProvider.class);
+        when(provider.verifyWebhookSignature(eq(body), anyString())).thenReturn(true);
+        OutboxService outbox = mock(OutboxService.class);
+        PaymentService service = new PaymentService(payments, provider, outbox, new ObjectMapper(),
+                processedEvents, mock(RefundReconciliationAuditRepository.class),
+                mock(RefundExecutionService.class), mock(PaymentReconciliationService.class),
+                transactionManager, "razorpay", false, "development");
+
+        // Razorpay's event-ID header is not covered by the body HMAC. Replaying the
+        // exact signed body with a different header must still hit the body-digest claim.
+        deliverWebhook(service, body, "header-event-original");
+        deliverWebhook(service, body, "header-event-replayed");
+
+        PaymentRecord result = payments.findByOrderId(orderId).orElseThrow();
+        assertEquals("CAPTURED", result.getStatus());
+        assertEquals(providerPaymentId, result.getProviderPaymentId());
+        verify(outbox, times(1)).publishLater(eq(KafkaTopics.PAYMENT_EVENTS),
+                eq("PaymentSucceeded"), eq(orderId), anyMap());
+    }
+
     private void deliverWebhook(PaymentService service, String body, String eventId) {
         newIndependentTransaction().execute(status -> {
             try {
