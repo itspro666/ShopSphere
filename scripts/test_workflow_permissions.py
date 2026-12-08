@@ -49,20 +49,20 @@ class WorkflowPermissionsTest(unittest.TestCase):
                 )
 
     def test_duplicate_top_level_permissions_blocks_are_rejected(self):
-        source = "permissions:\\n  contents: read\\npermissions:\\n  contents: write\\n"
+        source = "permissions:\n  contents: read\npermissions:\n  contents: write\n"
         with self.assertRaisesRegex(AssertionError, "exactly one"):
             top_level_permissions(source)
 
     def test_job_level_permission_overrides_are_rejected(self):
         source = (
-            "permissions:\\n  contents: read\\njobs:\\n  build:\\n"
-            "    permissions:\\n      contents: write\\n"
+            "permissions:\n  contents: read\njobs:\n  build:\n"
+            "    permissions:\n      contents: write\n"
         )
         with self.assertRaisesRegex(AssertionError, "job-level"):
             top_level_permissions(source)
 
     def test_duplicate_permission_scopes_are_rejected(self):
-        source = "permissions:\\n  contents: read\\n  contents: write\\n"
+        source = "permissions:\n  contents: read\n  contents: write\n"
         with self.assertRaisesRegex(AssertionError, "duplicate"):
             top_level_permissions(source)
 
