@@ -1,6 +1,11 @@
 package com.shopsphere.user.service;
 
 import org.springframework.stereotype.Component;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.EncodeHintType;
+import com.google.zxing.WriterException;
+import com.google.zxing.qrcode.QRCodeWriter;
+import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -66,6 +71,41 @@ public class AdminTotpService {
                 "ShopSphere", java.nio.charset.StandardCharsets.UTF_8);
         return "otpauth://totp/" + encodedLabel + "?secret=" + secret
                 + "&issuer=" + encodedIssuer + "&algorithm=SHA1&digits=6&period=30";
+    }
+
+
+    public String provisioningQrSvg(String provisioningUri) {
+        if (provisioningUri == null || !provisioningUri.startsWith("otpauth://totp/")) {
+            throw new IllegalArgumentException("A valid TOTP provisioning URI is required");
+        }
+        try {
+            java.util.Map<EncodeHintType, Object> hints = new java.util.EnumMap<>(EncodeHintType.class);
+            hints.put(EncodeHintType.CHARACTER_SET, "UTF-8");
+            hints.put(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M);
+            hints.put(EncodeHintType.MARGIN, 2);
+            var matrix = new QRCodeWriter().encode(provisioningUri, BarcodeFormat.QR_CODE, 240, 240, hints);
+            StringBuilder path = new StringBuilder();
+            for (int y = 0; y < matrix.getHeight(); y++) {
+                int x = 0;
+                while (x < matrix.getWidth()) {
+                    while (x < matrix.getWidth() && !matrix.get(x, y)) x++;
+                    int start = x;
+                    while (x < matrix.getWidth() && matrix.get(x, y)) x++;
+                    if (start < x) {
+                        path.append('M').append(start).append(' ').append(y)
+                                .append('h').append(x - start).append("v1h-")
+                                .append(x - start).append('z');
+                    }
+                }
+            }
+            return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 "
+                    + matrix.getWidth() + " " + matrix.getHeight()
+                    + "\" role=\"img\" aria-label=\"Authenticator setup QR code\">"
+                    + "<rect width=\"100%\" height=\"100%\" fill=\"#fff\"/>"
+                    + "<path fill=\"#000\" d=\"" + path + "\"/></svg>";
+        } catch (WriterException exception) {
+            throw new IllegalStateException("Unable to create administrator MFA QR code", exception);
+        }
     }
 
     private String codeForStep(byte[] secret, long step) {
