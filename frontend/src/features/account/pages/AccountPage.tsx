@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BadgeCheck, Check, ChevronDown, CircleAlert, LoaderCircle, MessageCircle, Phone, Search, ShieldCheck } from 'lucide-react'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
-import { accountProfileQueryKey, phoneVerificationService, type UserProfile } from '../../../services/api/phoneVerificationService'
+import { accountProfileQueryKey, phoneVerificationService, type UserProfile, type WhatsAppPhoneStatus } from '../../../services/api/phoneVerificationService'
 
 type Country = {
   iso: string
@@ -67,12 +67,7 @@ function AccountPage() {
   const countryPickerRef = useRef<HTMLDivElement>(null)
   const countrySearchRef = useRef<HTMLInputElement>(null)
 
-  const profileQueryKey = useMemo(
-    () => user?.userId
-      ? accountProfileQueryKey(user.userId)
-      : ['account', 'profile', 'unauthenticated'] as const,
-    [user?.userId],
-  )
+  const profileQueryKey = accountProfileQueryKey(user?.userId ?? 'unauthenticated')
   const profileQuery = useQuery({
     queryKey: profileQueryKey,
     queryFn: phoneVerificationService.getProfile,
@@ -90,7 +85,7 @@ function AccountPage() {
     refetchIntervalInBackground: false,
   })
 
-  const completeWhatsAppVerification = useCallback((auth: typeof whatsAppStatusQuery.data.auth) => {
+  const completeWhatsAppVerification = useCallback((auth: WhatsAppPhoneStatus['auth']) => {
     if (auth) login(auth)
     setWhatsAppPending(false)
     setWhatsAppUrl(null)
@@ -106,7 +101,7 @@ function AccountPage() {
   useEffect(() => {
     if (whatsAppPending && whatsAppStatusQuery.data?.phoneVerified
       && whatsAppStatusQuery.data.phone === internationalPhone) {
-      completeWhatsAppVerification(whatsAppStatusQuery.data.auth)
+      queueMicrotask(() => completeWhatsAppVerification(whatsAppStatusQuery.data.auth))
     }
   }, [completeWhatsAppVerification, internationalPhone, whatsAppPending, whatsAppStatusQuery.data])
 
