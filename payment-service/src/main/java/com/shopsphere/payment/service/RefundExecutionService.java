@@ -194,6 +194,19 @@ public class RefundExecutionService {
             if (!command.idempotencyKey().equals(payment.getRefundIdempotencyKey())) {
                 throw new IllegalStateException("Refund attempt changed while provider request was in flight");
             }
+            // Distinct duplicate Kafka deliveries can both leave the initial lock
+            // with the same stable idempotency key before either provider call returns.
+            // Only the first finalizer may publish the resulting refund event.
+            if (payment.getRefundProviderId() != null) {
+                if (!payment.getRefundProviderId().equals(refund.id())) {
+                    throw new IllegalStateException("Provider returned different refund IDs for the same idempotency key");
+                }
+                if ("SUBMITTED".equals(payment.getRefundStatus())
+                        || "PROCESSED".equals(payment.getRefundStatus())
+                        || "FAILED".equals(payment.getRefundStatus())) {
+                    return;
+                }
+            }
             if ("PENDING".equals(payment.getRefundStatus())) payment.refundSubmitted(refund.id());
             if ("processed".equals(providerStatus)) payment.refundProcessed(refund.id());
             else if ("failed".equals(providerStatus)) payment.refundFailed(refund.id());
