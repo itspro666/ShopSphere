@@ -8,6 +8,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 import java.util.Map;
 import java.util.List;
@@ -52,37 +53,44 @@ public class PaymentController {
     }
 
     @GetMapping("/api/admin/payments/{orderId}/reconciliation-audit")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<PaymentReconciliationAuditEntry> paymentReconciliationAudit(@PathVariable String orderId) {
         return service.paymentReconciliationAudit(orderId);
     }
 
     @PostMapping("/api/admin/payments/{orderId}/reconcile")
+    @PreAuthorize("hasRole('ADMIN')")
     public com.shopsphere.payment.service.PaymentReconciliationService.PaymentReconciliationResult reconcilePayment(
             @PathVariable String orderId) {
         return service.reconcilePayment(orderId);
     }
 
     @GetMapping("/api/admin/payments/refunds")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<RefundCase> refundCases() {
         return service.refundCases();
     }
 
     @GetMapping("/api/admin/payments/refunds/{orderId}/audit")
+    @PreAuthorize("hasRole('ADMIN')")
     public List<RefundAuditEntry> refundAudit(@PathVariable String orderId) {
         return service.refundAudit(orderId);
     }
 
     @PostMapping("/api/admin/payments/refunds/{orderId}/reconcile")
+    @PreAuthorize("hasRole('ADMIN')")
     public RefundCase reconcileRefund(@PathVariable String orderId) {
         return service.reconcileRefund(orderId);
     }
 
     @PostMapping("/api/admin/payments/refunds/{orderId}/retry")
+    @PreAuthorize("hasRole('ADMIN')")
     public Map<String, String> retryRefund(@PathVariable String orderId) {
         return service.retryRefund(orderId);
     }
 
     @PostMapping("/api/admin/payments/refunds/{orderId}/resume")
+    @PreAuthorize("hasRole('ADMIN')")
     public Map<String, String> resumeRefund(@PathVariable String orderId) {
         return service.resumeRefund(orderId);
     }
