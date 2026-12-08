@@ -172,4 +172,54 @@ class InventoryEventListenerIdempotencyTest {
         verifyNoInteractions(processed, products, reservations, outbox, cacheInvalidator);
     }
 
+
+    @Test
+    void paymentEventOnOrderTopicIsRejectedBeforeInventoryClaim() {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        ProductRepository products = mock(ProductRepository.class);
+        InventoryReservationRepository reservations = mock(InventoryReservationRepository.class);
+        OutboxService outbox = mock(OutboxService.class);
+        CatalogCacheInvalidator cacheInvalidator = mock(CatalogCacheInvalidator.class);
+        InventoryEventListener listener = new InventoryEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, products,
+                reservations, outbox, cacheInvalidator);
+
+        assertThrows(IllegalArgumentException.class, () -> listener.onOrderEvent("""
+                {
+                  "eventId": "88888888-8888-4888-8888-888888888888",
+                  "type": "PaymentSucceeded",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": { "orderId": "order-1", "paymentId": "payment-1" }
+                }
+                """));
+
+        verifyNoInteractions(processed, products, reservations, outbox, cacheInvalidator);
+    }
+
+    @Test
+    void unknownOrderEventIsRejectedBeforeInventoryClaim() {
+        ProcessedEventRepository processed = mock(ProcessedEventRepository.class);
+        ProductRepository products = mock(ProductRepository.class);
+        InventoryReservationRepository reservations = mock(InventoryReservationRepository.class);
+        OutboxService outbox = mock(OutboxService.class);
+        CatalogCacheInvalidator cacheInvalidator = mock(CatalogCacheInvalidator.class);
+        InventoryEventListener listener = new InventoryEventListener(
+                new ObjectMapper().findAndRegisterModules(), processed, products,
+                reservations, outbox, cacheInvalidator);
+
+        assertThrows(IllegalArgumentException.class, () -> listener.onOrderEvent("""
+                {
+                  "eventId": "99999999-9999-4999-8999-999999999999",
+                  "type": "UnexpectedOrderCommand",
+                  "aggregateId": "order-1",
+                  "occurredAt": "2026-11-29T10:00:00Z",
+                  "payload": { "orderId": "order-1" }
+                }
+                """));
+
+        verifyNoInteractions(processed, products, reservations, outbox, cacheInvalidator);
+    }
+
+
 }
