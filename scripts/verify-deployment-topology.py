@@ -90,7 +90,16 @@ print("Gateway and frontend Nginx configuration syntax: PASS")
 from pathlib import Path
 import re
 
-migration_pattern = re.compile(r"^V([1-9][0-9]*)__([A-Za-z0-9][A-Za-z0-9_-]*)\\.sql$")
+migration_pattern = re.compile(r"^V([1-9][0-9]*)__([A-Za-z0-9][A-Za-z0-9_-]*)\.sql$")
+# Guard the filename contract itself so escaping regressions are caught in CI.
+for valid_name in ("V1__initial_schema.sql", "V12__add_order_status.sql"):
+    require(migration_pattern.fullmatch(valid_name) is not None,
+            f"valid Flyway migration filename was rejected: {valid_name}")
+for invalid_name in ("V0__zero.sql", "V01__leading_zero.sql",
+                     "V1_initial_schema.sql", "V1__bad name.sql",
+                     "V1__initial_schema.SQL", "R__repeatable.sql"):
+    require(migration_pattern.fullmatch(invalid_name) is None,
+            f"invalid Flyway migration filename was accepted: {invalid_name}")
 migration_roots = sorted(Path(".").glob("*-service/src/main/resources/db/migration"))
 require(bool(migration_roots), "no service Flyway migration directories were found")
 for migration_root in migration_roots:
