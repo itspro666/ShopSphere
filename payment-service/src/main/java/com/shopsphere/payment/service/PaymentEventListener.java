@@ -13,9 +13,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.Map;
+import java.util.Set;
 
 @Component
 public class PaymentEventListener {
+    private static final Set<String> ORDER_TOPIC_EVENT_TYPES = Set.of(
+            "OrderPlaced", "PaymentRequested", "RefundRequested", "OrderConfirmed", "OrderCancelled");
     private final ObjectMapper mapper;
     private final ProcessedEventRepository processed;
     private final RefundExecutionService refunds;
@@ -39,6 +42,12 @@ public class PaymentEventListener {
     public void onOrderEvent(String raw) throws Exception {
         EventEnvelope event = mapper.readValue(raw, EventEnvelope.class);
         validateEnvelope(event);
+        if (!ORDER_TOPIC_EVENT_TYPES.contains(event.type())) {
+            throw new IllegalArgumentException("Unsupported event type on order-events topic: " + event.type());
+        }
+        // OrderPlaced is a valid order-domain event, but payment processing starts
+        // only after inventory has been reserved and PaymentRequested is emitted.
+        if ("OrderPlaced".equals(event.type())) return;
         validateAggregateReference(event);
         if (!claim(event)) return;
 
