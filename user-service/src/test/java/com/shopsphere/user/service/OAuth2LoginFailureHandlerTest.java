@@ -46,6 +46,6 @@ class OAuth2LoginFailureHandlerTest {
                 new OAuth2AuthenticationException(new OAuth2Error("provider_error")));
 
         verify(response).sendRedirect("https://shop.example.com/login?oauth_error=1");
-        verifyNoInteractions(mock(HttpSession.class));
+        verify(request).getSession(false);
     }
 }
