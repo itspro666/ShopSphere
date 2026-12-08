@@ -101,7 +101,54 @@ export interface AdminProductQuery {
   size?: number
 }
 
+export interface AdminOrderItem {
+  productId: string
+  productName: string
+  quantity: number
+  unitPrice: number
+}
+
+export interface AdminOrder {
+  id: string
+  status: string
+  paymentMethod: string
+  totalAmount: number
+  currency: string
+  providerOrderId?: string | null
+  failureReason?: string | null
+  cancellationReason?: string | null
+  cancelledAt?: string | null
+  createdAt: string
+  items: AdminOrderItem[]
+  userId?: string
+  userEmail?: string
+  deliveryAddress?: {
+    recipientName: string
+    phone: string
+    addressLine1: string
+    addressLine2?: string | null
+    city: string
+    state: string
+    postalCode: string
+    country: string
+    landmark?: string | null
+  } | null
+}
+
+export interface AdminOrderPage {
+  content: AdminOrder[]
+  page: number
+  size: number
+  totalElements: number
+  totalPages: number
+  last: boolean
+}
+
 export const adminService = {
+  async getOrders(page = 0, size = 20): Promise<AdminOrderPage> {
+    const response = await api.get<AdminOrderPage>('/api/orders/admin', { params: { page, size } })
+    return response.data
+  },
   async getProducts(params: AdminProductQuery = {}): Promise<AdminProductPage> {
     const response = await api.get<AdminProductPage>('/api/products/admin', { params })
     return response.data
