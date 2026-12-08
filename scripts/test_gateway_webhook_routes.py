@@ -10,8 +10,8 @@ GATEWAY_CONFIG = ROOT / "gateway" / "nginx.conf"
 def exact_location_block(config: str, route: str) -> str:
     """Return one exact-match Nginx location body without matching prefix routes."""
     pattern = re.compile(
-        r"(?m)^\\s*location\\s*=\\s*" + re.escape(route)
-        + r"\\s*\\{(?P<body>[^{}]*)\\}",
+        r"(?m)^\s*location\s*=\s*" + re.escape(route)
+        + r"\s*\{(?P<body>[^{}]*)\}",
         re.DOTALL,
     )
     matches = list(pattern.finditer(config))
@@ -31,12 +31,12 @@ class GatewayWebhookRoutingTest(unittest.TestCase):
         body = exact_location_block(self.config, route)
         self.assertRegex(
             body,
-            r"(?m)^\\s*client_max_body_size\\s+256k\\s*;",
+            r"(?m)^\s*client_max_body_size\s+256k\s*;",
             f"{route} must enforce the application webhook body limit at ingress",
         )
         self.assertRegex(
             body,
-            rf"(?m)^\\s*proxy_pass\\s+http://{re.escape(upstream)}\\s*;",
+            rf"(?m)^\s*proxy_pass\s+http://{re.escape(upstream)}\s*;",
             f"{route} must reach the owning service",
         )
 
