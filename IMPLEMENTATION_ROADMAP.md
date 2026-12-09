@@ -55,14 +55,14 @@ This baseline was derived from the initial repository review. Agents must re-che
 
 ### Gaps / risks identified for planned work
 - Customer checkout now includes COD and provider-gated Razorpay handoff with backend verification. Saved-address management, invoice delivery, and complete customer-facing recovery/confirmation flows remain incomplete.
-- Late payment success after order cancellation needs a defined refund/compensation and reconciliation path.
-- Password reset/change does not yet provide complete existing-session invalidation.
-- Outbox relay holds database transaction/lock time while waiting for broker acknowledgement; robust lease/claim, retry/backoff and dead-letter operations need review.
+- Late payment success after cancellation now has a durable refund-request/compensation path, with provider refund execution and reconciliation workflows. Provider acceptance, cross-service concurrency, and production operations still require verification.
+- Password reset/change now increments a Redis-backed token version checked by shared JWT validation. Redis durability, outage/recovery, and cross-service runtime acceptance remain open.
+- The shared outbox now includes persisted retry scheduling and dead-letter handling, and aggregate ordering safeguards. Publication remains at-least-once; broker acknowledgement/DB commit failure windows and runtime multi-instance behavior remain acceptance items.
 - Read-only admin order queue/detail with status/payment filters, inventory health/low-stock visibility, and basic catalogue dashboard metrics now exist. Fulfilment mutations, stock adjustments/audit history, customer administration, sales analytics, and settings remain incomplete.
 - Catalogue search needs bounded pagination and richer indexed filters/search fields.
-- Customer features such as saved addresses, wishlist, reviews, coupons, shipment tracking, returns/refunds and notifications are incomplete or absent.
+- Customer saved-address management, wishlist, reviews, coupons, shipment tracking, returns, and customer-facing notification preferences/center remain incomplete. Backend refund lifecycle and durable notification-outbox foundations exist, but they do not complete the customer-facing post-purchase experience.
 - AI shopping assistant lacks a complete customer-facing experience.
-- CI/test coverage needs frontend checks and backend integration/security coverage.
+- Automated CI now runs Maven verification with Docker-backed integration/security tests plus frontend dependency installation/audit, lint, and production build. API contract coverage, migration upgrade-path validation, broader security scanning, and production acceptance remain open.
 - Production deployment, observability, backup/recovery and security automation need hardening.
 - Repository contains backup/diagnostic artifacts that require careful review before cleanup.
 
