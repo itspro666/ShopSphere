@@ -34,7 +34,7 @@ This matrix records the intended access boundary visible in the current service 
 | `POST /api/ai/ask` | Authenticated | Default security rule. |
 | `POST /api/products` (legacy create) | ADMIN | Explicit HTTP matcher, controller annotation, and service annotation. |
 | `/api/products/admin` and `/api/products/admin/**` | ADMIN | Explicit HTTP matcher plus controller and service-level checks for administrative operations. |
-| `/actuator/health/**`, `/actuator/info`, `/actuator/prometheus`, `/actuator/metrics/**`, API docs | Public in current configuration | Other actuator routes are not explicitly permitted by the service matcher. Confirm intended metrics exposure and restrict it at the gateway/network in production. |
+| `/actuator/health/**`, `/actuator/info`, `/actuator/prometheus`, `/actuator/metrics/**` | Public in current configuration | Other actuator routes are not explicitly permitted by the service matcher. Confirm intended metrics exposure and restrict it at the gateway/network in production. |
 
 ## Order Service
 
@@ -92,3 +92,8 @@ No runtime tests, builds, Docker/Nginx checks, provider callbacks, or migrations
 ## Source review correction — actuator matcher precision (2026-12-07)
 
 The service security configurations do not permit the blanket `/actuator/**` path. They explicitly permit health descendants, info, Prometheus, and metrics descendants; other actuator routes fall through to authentication. The service rows above now reflect the actual matcher list. API documentation routes are separately public in the current source and must be reviewed/disabled or gateway-restricted for production.
+
+
+## Payment API documentation default (2026-12-09)
+
+Payment Service OpenAPI JSON and Swagger UI are disabled by default through `API_DOCS_ENABLED=false`. Enabling either documentation surface requires an explicit operator opt-in in a trusted environment. The security matcher retains its local-development allow rules, but the production-safe application default prevents those endpoints from being instantiated unless opted in. Deployment CI checks both defaults in the service configuration.
