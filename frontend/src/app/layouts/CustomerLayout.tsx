@@ -36,10 +36,10 @@ function CustomerLayout() {
   const navItems = [
     { label: 'Home', to: '/' },
     { label: 'Shop All', to: '/products' },
-    { label: 'Electronics', to: '/products?category=Electronics' },
-    { label: 'Groceries', to: '/products?category=Groceries' },
-    { label: 'Home & Kitchen', to: '/products?category=Home%20%26%20Kitchen' },
-    { label: 'Fashion', to: '/products?category=Fashion' },
+    { label: 'Electronics', to: '/electronics' },
+    { label: 'Groceries', to: '/groceries' },
+    { label: 'Home & Kitchen', to: '/home-kitchen' },
+    { label: 'Fashion', to: '/fashion' },
     { label: 'Books', to: '/products?category=Books' },
   ]
 
@@ -49,7 +49,7 @@ function CustomerLayout() {
       onClick={closeMobileMenu}
       aria-label={`Shopping cart, ${itemCount} items`}
       aria-current={isActive('/cart') ? 'page' : undefined}
-      className="group inline-flex h-10 items-center gap-2.5 rounded-full border border-white/15 bg-white/[0.08] px-4 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300/50 hover:bg-white/15 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
+      className="group inline-flex h-10 items-center gap-2.5 rounded-full border border-stone-200 bg-white px-4 text-sm font-bold text-[#17151d] shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
     >
       <ShoppingBag size={17} className="text-white" />
       <span className="hidden sm:inline">Cart</span>
@@ -61,8 +61,8 @@ function CustomerLayout() {
   )
 
   return (
-    <div className="min-h-screen bg-[#10091d] text-[#f8f2ff]">
-      <div className="bg-gradient-to-r from-[#55208f] via-[#7c2bd3] to-[#a13be7] px-4 py-2 text-center text-[10px] font-semibold tracking-wide text-white/95 sm:text-xs">
+    <div className="min-h-screen bg-white text-[#17151d]">
+      <div className="bg-[#20202a] px-4 py-2 text-center text-[10px] font-semibold tracking-wide text-white/95 sm:text-xs">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-center gap-x-4 gap-y-1">
           <span className="inline-flex items-center gap-2"><Truck size={13} /> Free delivery on orders above â‚¹999</span>
           <span className="hidden text-white/35 sm:inline">|</span>
@@ -73,27 +73,27 @@ function CustomerLayout() {
         </div>
       </div>
 
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#120b20]/95 shadow-[0_8px_34px_rgba(0,0,0,0.24)] backdrop-blur-2xl">
+      <header className="sticky top-0 z-40 border-b border-stone-200 bg-white/95 shadow-[0_5px_22px_rgba(31,25,45,0.07)] backdrop-blur-2xl">
         <div className="mx-auto flex min-h-[68px] max-w-[1500px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-10">
           <Link
             to="/"
             onClick={closeMobileMenu}
-            className="shrink-0 text-[1.55rem] font-black tracking-[-0.075em] text-white sm:text-[1.7rem]"
+            className="shrink-0 text-[1.55rem] font-black tracking-[-0.075em] text-[#17151d] sm:text-[1.7rem]"
           >
             ShopSphere<span className="text-violet-400">.</span>
           </Link>
 
           <nav className="hidden items-center gap-1 xl:flex" aria-label="Main navigation">
             {navItems.map((item) => {
-              const active = item.to === '/' ? isActive('/') : location.pathname === '/products' && location.search === item.to.slice('/products'.length)
+              const active = item.to === '/products?category=Books' ? location.pathname === '/products' && location.search.includes('category=Books') : isActive(item.to)
               return (
                 <Link
                   key={item.label}
                   to={item.to}
                   className={`rounded-full px-3.5 py-2 text-[12px] font-semibold transition ${
                     active
-                      ? 'bg-violet-500/20 text-white ring-1 ring-violet-300/25'
-                      : 'text-white/65 hover:bg-white/10 hover:text-white'
+                      ? 'bg-violet-50 text-violet-800 ring-1 ring-violet-100'
+                      : 'text-[#45414d] hover:bg-stone-100 hover:text-[#17151d]'
                   }`}
                 >
                   {item.label}
@@ -111,29 +111,29 @@ function CustomerLayout() {
             <Link
               to="/products"
               aria-label="Search products"
-              className="inline-flex h-10 items-center gap-3 rounded-full border border-white/15 bg-white/[0.06] px-4 text-xs text-white/55 transition hover:border-violet-300/50 hover:bg-white/10"
+              className="inline-flex h-10 items-center gap-3 rounded-full border border-stone-200 bg-stone-50 px-4 text-xs text-stone-500 transition hover:border-violet-300 hover:bg-white"
             >
-              <Search size={16} className="text-violet-200" />
+              <Search size={16} className="text-violet-600" />
               <span className="hidden 2xl:inline">Search products and more...</span>
             </Link>
 
             {isAuthenticated ? (
               <>
-                <Link to="/account" aria-label="My account" className="grid h-10 w-10 place-items-center rounded-full text-white/75 transition hover:bg-white/10 hover:text-white">
+                <Link to="/account" aria-label="My account" className="grid h-10 w-10 place-items-center rounded-full text-stone-600 transition hover:bg-stone-100 hover:text-[#17151d]">
                   <UserRound size={19} />
                 </Link>
-                <span className="hidden max-w-28 truncate text-xs font-semibold text-white/65 2xl:inline">{user?.name || 'Account'}</span>
+                <span className="hidden max-w-28 truncate text-xs font-semibold text-stone-600 2xl:inline">{user?.name || 'Account'}</span>
                 {user?.role === 'ADMIN' && (
                   <Link to="/admin" className="rounded-full bg-emerald-400/15 px-3 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-400/25">
                     Admin
                   </Link>
                 )}
-                <button type="button" onClick={handleLogout} className="px-2 text-xs font-semibold text-white/60 transition hover:text-white">
+                <button type="button" onClick={handleLogout} className="px-2 text-xs font-semibold text-stone-600 transition hover:text-[#17151d]">
                   Sign out
                 </button>
               </>
             ) : (
-              <Link to="/login" className="rounded-full px-3 py-2 text-sm font-semibold text-white/85 transition hover:bg-white/10 hover:text-white">
+              <Link to="/login" className="rounded-full px-3 py-2 text-sm font-semibold text-[#33303a] transition hover:bg-stone-100 hover:text-[#17151d]">
                 Sign in
               </Link>
             )}
@@ -143,7 +143,7 @@ function CustomerLayout() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen((open) => !open)}
-            className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white transition hover:bg-white/10 md:hidden"
+            className="grid h-10 w-10 place-items-center rounded-full border border-stone-200 text-[#24212b] transition hover:bg-stone-100 md:hidden"
             aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileMenuOpen}
           >
@@ -152,22 +152,22 @@ function CustomerLayout() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="border-t border-violet-300/15 bg-[#160d25]/98 px-5 py-5 backdrop-blur-xl md:hidden">
+          <div className="border-t border-stone-200 bg-white px-5 py-5 shadow-lg md:hidden">
             <nav className="mx-auto flex max-w-[1500px] flex-col gap-1 text-sm font-semibold">
               {navItems.map((item) => (
-                <Link key={item.label} to={item.to} onClick={closeMobileMenu} className="rounded-xl px-3 py-3 text-white/75 transition hover:bg-white/10 hover:text-white">
+                <Link key={item.label} to={item.to} onClick={closeMobileMenu} className="rounded-xl px-3 py-3 text-stone-700 transition hover:bg-stone-100 hover:text-[#17151d]">
                   {item.label}
                 </Link>
               ))}
               {isAuthenticated ? (
                 <>
-                  <Link to="/orders" onClick={closeMobileMenu} className="flex items-center gap-2 rounded-xl px-3 py-3 hover:bg-white/10"><Package size={16} /> My Orders</Link>
+                  <Link to="/orders" onClick={closeMobileMenu} className="flex items-center gap-2 rounded-xl px-3 py-3 text-stone-700 hover:bg-stone-100"><Package size={16} /> My Orders</Link>
                   <Link to="/account" onClick={closeMobileMenu} className="flex items-center gap-2 rounded-xl px-3 py-3 hover:bg-white/10"><UserRound size={16} /> My Account</Link>
                   {user?.role === 'ADMIN' && <Link to="/admin" onClick={closeMobileMenu} className="rounded-xl px-3 py-3 font-bold text-emerald-200 hover:bg-emerald-400/15">Admin Panel</Link>}
                   <button type="button" onClick={handleLogout} className="flex items-center gap-2 rounded-xl px-3 py-3 text-left hover:bg-white/10"><LogOut size={16} /> Sign out</button>
                 </>
               ) : (
-                <Link to="/login" onClick={closeMobileMenu} className="rounded-xl px-3 py-3 hover:bg-white/10">Sign in / Register</Link>
+                <Link to="/login" onClick={closeMobileMenu} className="rounded-xl px-3 py-3 text-stone-700 hover:bg-stone-100">Sign in / Register</Link>
               )}
               <div className="pt-3">{cartLink}</div>
             </nav>
