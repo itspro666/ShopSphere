@@ -12,14 +12,14 @@ class NotificationOutboxMessageTest {
                 new NotificationOutboxMessage("customer@example.com", "Order confirmed", "Order details");
 
         for (int attempt = 1; attempt <= 7; attempt++) {
-            message.claim();
-            message.markFailed("MailException");
+            String token = message.claim();
+            assertTrue(message.markFailed(token, "MailException"));
             assertEquals("RETRY", message.getStatus());
             assertNotNull(message.getNextAttemptAt());
         }
 
-        message.claim();
-        message.markFailed("MailException");
+        String finalToken = message.claim();
+        assertTrue(message.markFailed(finalToken, "MailException"));
         assertEquals("DEAD", message.getStatus());
         assertEquals(8, message.getAttempts());
         assertEquals("MailException", message.getLastErrorCode());
@@ -30,8 +30,8 @@ class NotificationOutboxMessageTest {
         NotificationOutboxMessage message =
                 new NotificationOutboxMessage("customer@example.com", "Order confirmed", "Order details");
 
-        message.claim();
-        message.markSent();
+        String token = message.claim();
+        assertTrue(message.markSent(token));
 
         assertEquals("SENT", message.getStatus());
         assertNotNull(message.getSentAt());
@@ -44,8 +44,8 @@ class NotificationOutboxMessageTest {
                 new NotificationOutboxMessage("customer@example.com", "Order confirmed", "Order details");
 
         for (int attempt = 0; attempt < 8; attempt++) {
-            message.claim();
-            message.markFailed("MailException");
+            String token = message.claim();
+            assertTrue(message.markFailed(token, "MailException"));
         }
         assertEquals("DEAD", message.getStatus());
         assertEquals(8, message.getAttempts());
@@ -65,5 +65,37 @@ class NotificationOutboxMessageTest {
                 new NotificationOutboxMessage("customer@example.com", "Order confirmed", "Order details");
 
         assertThrows(IllegalStateException.class, message::requeueDead);
+    }
+
+    @Test
+    void staleClaimCannotCompleteOrFailANewerAttempt() {
+        NotificationOutboxMessage message =
+                new NotificationOutboxMessage("customer@example.com", "Order confirmed", "Order details");
+
+        String expiredClaim = message.claim();
+        String currentClaim = message.claim();
+
+        assertNotEquals(expiredClaim, currentClaim);
+        assertFalse(message.markSent(expiredClaim));
+        assertFalse(message.markFailed(expiredClaim, "LateMailException"));
+        assertEquals("SENDING", message.getStatus());
+        assertEquals(currentClaim, message.getClaimToken());
+
+        assertTrue(message.markSent(currentClaim));
+        assertEquals("SENT", message.getStatus());
+        assertNull(message.getClaimToken());
+    }
+
+    @Test
+    void staleFailureCannotOverwriteTheCurrentClaim() {
+        NotificationOutboxMessage message =
+                new NotificationOutboxMessage("customer@example.com", "Order confirmed", "Order details");
+
+        String oldClaim = message.claim();
+        String newClaim = message.claim();
+
+        assertFalse(message.markFailed(oldClaim, "LateMailException"));
+        assertEquals("SENDING", message.getStatus());
+        assertEquals(newClaim, message.getClaimToken());
     }
 }

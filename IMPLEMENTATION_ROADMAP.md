@@ -734,3 +734,8 @@ These apply to every phase:
 - Reviewed the shared Kafka outbox relay, aggregate-ordering query, claim leases, retry/dead-letter transitions, ADMIN replay controls, payment refund execution/reconciliation state machine, and notification outbox dispatcher/retention.
 - Confirmed delivery is at-least-once: a provider/Kafka acceptance followed by a crash before the local SENT/published marker can produce a duplicate. The runbook now records this explicitly, plus the 10-minute notification SENDING lease, retry/backoff limits, 30-day default SENT retention, five-event Kafka batches, 120-second Kafka claim lease, and same-aggregate head-of-line blocking when an earlier event is dead-lettered.
 - Added notification dead-letter replay state-transition tests. Source changes are pending CI; provider-side duplicate behavior, broker failure/recovery, and production operations remain unverified. Phase 1 remains IN PROGRESS.
+
+### Notification outbox claim fencing (2026-12-09)
+- Added a persisted per-attempt claim token and fenced SENT/RETRY/DEAD transitions against the currently stored token. A worker whose 10-minute lease expired cannot finalize or fail a row after another dispatcher has reclaimed it.
+- Added unit tests for stale completion and stale failure attempts. A new Flyway migration adds the nullable token column; existing SENDING rows remain reclaimable because their next-attempt lease remains authoritative.
+- This prevents stale database finalization but does not provide exactly-once email delivery. Provider-side duplicate behavior remains an operational limitation.

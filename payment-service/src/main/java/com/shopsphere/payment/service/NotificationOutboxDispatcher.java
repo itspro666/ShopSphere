@@ -42,7 +42,7 @@ public class NotificationOutboxDispatcher {
             } catch (Exception ex) {
                 String safeCode = ex.getClass().getSimpleName();
                 transaction.executeWithoutResult(status -> repository.findLockedById(claimed.getId())
-                        .ifPresent(message -> message.markFailed(safeCode)));
+                        .ifPresent(message -> message.markFailed(claimed.getClaimToken(), safeCode)));
                 log.warn("Notification delivery failed for outbox item {}; retry state recorded",
                         claimed.getId());
             }

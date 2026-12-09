@@ -17,6 +17,7 @@ public class NotificationOutboxMessage {
     @Column(name = "next_attempt_at", nullable = false) private Instant nextAttemptAt;
     @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
     @Column(name = "sent_at") private Instant sentAt;
+    @Column(name = "claim_token", length = 36) private String claimToken;
     @Column(name = "last_error_code", length = 100) private String lastErrorCode;
 
     protected NotificationOutboxMessage() { }
@@ -37,25 +38,39 @@ public class NotificationOutboxMessage {
     public Instant getNextAttemptAt() { return nextAttemptAt; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getSentAt() { return sentAt; }
+    public String getClaimToken() { return claimToken; }
     public String getLastErrorCode() { return lastErrorCode; }
 
-    public void claim() {
-        this.status = "SENDING"; this.attempts++;
+    public String claim() {
+        this.status = "SENDING";
+        this.attempts++;
         this.nextAttemptAt = Instant.now().plusSeconds(600);
+        this.claimToken = UUID.randomUUID().toString();
+        return this.claimToken;
     }
-    public void markSent() {
-        this.status = "SENT"; this.sentAt = Instant.now(); this.lastErrorCode = null;
+    public boolean markSent(String expectedClaimToken) {
+        if (!"SENDING".equals(this.status) || expectedClaimToken == null
+                || !expectedClaimToken.equals(this.claimToken)) return false;
+        this.status = "SENT";
+        this.sentAt = Instant.now();
+        this.lastErrorCode = null;
+        this.claimToken = null;
+        return true;
     }
-    public void markFailed(String safeErrorCode) {
+    public boolean markFailed(String expectedClaimToken, String safeErrorCode) {
+        if (!"SENDING".equals(this.status) || expectedClaimToken == null
+                || !expectedClaimToken.equals(this.claimToken)) return false;
         this.lastErrorCode = safeErrorCode;
-        if (this.attempts >= 8) { this.status = "DEAD"; return; }
+        this.claimToken = null;
+        if (this.attempts >= 8) { this.status = "DEAD"; return true; }
         this.status = "RETRY";
         long delaySeconds = Math.min(21_600L, 30L * (1L << Math.min(this.attempts - 1, 10)));
         this.nextAttemptAt = Instant.now().plusSeconds(delaySeconds);
+        return true;
     }
     public void requeueDead() {
         if (!"DEAD".equals(this.status)) throw new IllegalStateException("Only dead notifications can be replayed");
         this.status = "PENDING"; this.attempts = 0;
-        this.nextAttemptAt = Instant.now(); this.lastErrorCode = null;
+        this.nextAttemptAt = Instant.now(); this.lastErrorCode = null; this.claimToken = null;
     }
 }
