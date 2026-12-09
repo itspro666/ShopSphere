@@ -4,7 +4,7 @@
 >
 > **Project:** Enterprise E-Commerce & Order Management Platform  
 > **Stack:** Java 21, Spring Boot, MySQL, Redis, Kafka, Spring Security/JWT, React + TypeScript, Docker, Nginx, Prometheus/Grafana.  
-> **Last roadmap baseline:** 2026-11-28  
+> **Last roadmap baseline:** 2026-12-09  
  > **Current overall status:** IN PROGRESS — Phase 1 implementation has started; no phase is complete.
 
 ---
@@ -54,11 +54,11 @@ This baseline was derived from the initial repository review. Agents must re-che
 - Docker Compose, Nginx gateway, Prometheus/Grafana foundations are present.
 
 ### Gaps / risks identified for planned work
-- Customer checkout currently exposes Cash on Delivery (COD); online Razorpay checkout is not wired through the customer frontend lifecycle.
+- Customer checkout now includes COD and provider-gated Razorpay handoff with backend verification. Saved-address management, invoice delivery, and complete customer-facing recovery/confirmation flows remain incomplete.
 - Late payment success after order cancellation needs a defined refund/compensation and reconciliation path.
 - Password reset/change does not yet provide complete existing-session invalidation.
 - Outbox relay holds database transaction/lock time while waiting for broker acknowledgement; robust lease/claim, retry/backoff and dead-letter operations need review.
-- Admin areas for orders, inventory, customers, analytics and settings are incomplete or placeholders.
+- Read-only admin order queue/detail with status/payment filters, inventory health/low-stock visibility, and basic catalogue dashboard metrics now exist. Fulfilment mutations, stock adjustments/audit history, customer administration, sales analytics, and settings remain incomplete.
 - Catalogue search needs bounded pagination and richer indexed filters/search fields.
 - Customer features such as saved addresses, wishlist, reviews, coupons, shipment tracking, returns/refunds and notifications are incomplete or absent.
 - AI shopping assistant lacks a complete customer-facing experience.
@@ -177,7 +177,7 @@ This baseline was derived from the initial repository review. Agents must re-che
 
 ## Phase 2 — Complete Customer Checkout and Purchase Experience
 
-**Status: NOT STARTED**  
+**Status: IN PROGRESS**  
 **Priority: P1**  
 **Goal:** Deliver a complete and trustworthy customer purchase flow using the hardened payment foundation from Phase 1.
 
@@ -202,13 +202,15 @@ This baseline was derived from the initial repository review. Agents must re-che
 - [ ] Saved addresses and verified-contact rules work consistently.
 - [ ] Checkout and payment integration tests pass.
 
-**Evidence / Notes:** _Not started._
+**Evidence / Notes:**
+- The React checkout now supports COD and a provider-mode-gated Razorpay path. It refreshes the authenticated profile before checkout, enforces the verified delivery-phone requirement, binds the checkout attempt to an idempotency key/fingerprint, receives backend-created provider order details, and submits payment details to the server verification endpoint. Order Service validates checkout options and replays matching idempotent requests. These are source-level findings, not proof of a live provider transaction or full end-to-end acceptance.
+- Remaining work includes saved-address CRUD/default selection, complete customer-facing payment recovery and status UX, invoice/confirmation delivery, and accessibility/responsive acceptance. Phase 2 remains IN PROGRESS.
 
 ---
 
 ## Phase 3 — Admin Order Management and Fulfilment
 
-**Status: NOT STARTED**  
+**Status: IN PROGRESS**  
 **Priority: P1**  
 **Goal:** Give administrators a complete, auditable order operations workflow.
 
@@ -229,13 +231,14 @@ This baseline was derived from the initial repository review. Agents must re-che
 - [ ] Every privileged action is authorized and audited.
 - [ ] Customer order status reflects authoritative backend state.
 
-**Evidence / Notes:** _Not started._
+**Evidence / Notes:**
+- Added an ADMIN-protected, paginated read-only order queue with status and payment-method filters, plus a detail view for customer, delivery snapshot, line items, totals, payment method, and failure/cancellation context. The latest regression test verifies the filter parameters reach the service. No fulfilment/status mutation, shipment tracking, notes, or full audit workflow is implemented in this increment. Phase 3 remains IN PROGRESS.
 
 ---
 
 ## Phase 4 — Inventory Management and Product Operations
 
-**Status: NOT STARTED**  
+**Status: IN PROGRESS**  
 **Priority: P1**  
 **Goal:** Complete safe stock operations and improve catalogue administration.
 
@@ -256,7 +259,8 @@ This baseline was derived from the initial repository review. Agents must re-che
 - [ ] Reservation/stock lifecycle remains correct under concurrent requests and event retries.
 - [ ] Bulk product operations provide safe preview and actionable errors.
 
-**Evidence / Notes:** _Not started._
+**Evidence / Notes:**
+- Added a read-only inventory health screen showing total units, low-stock product count, active/inactive product counts, and the Product Service low-stock watchlist. It explicitly does not adjust stock. Stock adjustment with reason/actor, movement history, reconciliation, and safer bulk-import preview/retry remain outstanding. Phase 4 remains IN PROGRESS.
 
 ---
 
@@ -286,7 +290,7 @@ This baseline was derived from the initial repository review. Agents must re-che
 
 ## Phase 6 — Admin Dashboard and Business Analytics
 
-**Status: NOT STARTED**  
+**Status: IN PROGRESS**  
 **Priority: P2**  
 **Goal:** Provide reliable operational and business visibility.
 
@@ -304,7 +308,8 @@ This baseline was derived from the initial repository review. Agents must re-che
 - [ ] Dashboard metrics are correct, explainable, permission-controlled, and performant.
 - [ ] KPI definitions and calculation windows are documented.
 
-**Evidence / Notes:** _Not started._
+**Evidence / Notes:**
+- The admin dashboard now displays live Product Service catalogue metrics: total products, active products, active categories, and low-stock products. It does not yet provide sales/revenue, order-volume, payment, refund, or time-range analytics. KPI definitions and query/performance review remain outstanding. Phase 6 remains IN PROGRESS.
 
 ---
 
@@ -388,7 +393,7 @@ This baseline was derived from the initial repository review. Agents must re-che
 
 ## Phase 10 — Production Readiness, Observability and Release Operations
 
-**Status: NOT STARTED**  
+**Status: IN PROGRESS**  
 **Priority: P1 before production release**  
 **Goal:** Make the platform deployable, diagnosable, recoverable, and maintainable in a production environment.
 
@@ -438,7 +443,9 @@ This baseline was derived from the initial repository review. Agents must re-che
 - [ ] Backup restoration and rollback procedures have been exercised and documented.
 - [ ] Repository contains no accidental secrets, unnecessary local artifacts, or misleading setup instructions.
 
-**Evidence / Notes:** _Not started._
+**Evidence / Notes:**
+- GitHub Actions CI run [#1523](https://github.com/itspro666/ShopSphere/actions/runs/48236311286) completed successfully for commit `96876be3d3433fc71883158583001fa7ce83ec55` on 2026-12-09. The run covers Maven verification (including Docker-backed integration/security tests), frontend dependency installation/audit, lint, and production build. This is GitHub CI evidence only; it does not prove local Compose startup, applied migrations, live Razorpay/Meta/SMTP callbacks, production deployment, or backup/restore acceptance.
+- Deployment configuration validation also has a successful automated run recorded for this branch; production environment and runtime acceptance remain separate gates. Phase 10 remains IN PROGRESS.
 
 ---
 
@@ -503,12 +510,12 @@ These apply to every phase:
 
 ## 5. Current execution pointer
 
-**Next action:** Complete Phase 1 implementation by finishing the remaining authentication/admin-security review, payment/event edge-case handling, and operational documentation. Then pull the branch to the user's Windows machine and run the full verification suite locally. Do not trigger GitHub Actions or run tests/builds on GitHub; do not mark checklist items complete until local verification evidence exists.
+**Next action:** Continue with the lowest incomplete Phase 1 security/payment acceptance item on `codex/sprint-verification`. Use source review and the repository's automatic CI evidence; do not manually dispatch workflows. Keep provider, migration, production, and other environment-dependent acceptance gates explicitly open until authorized evidence exists.
 
 **Current phase:** Phase 1  
 **Current phase status:** IN PROGRESS  
 **Last completed phase:** None  
-**Last implementation branch/PR:** `feature/phase-1-security-payment-reliability` / Draft PR #2. Current Phase 1 implementation includes refund reconciliation/retry/resume, payment reconciliation, admin audit timelines, and authentication hardening. Verification remains intentionally deferred to the user's local machine.
+**Last implementation branch/PR:** `codex/sprint-verification` / Draft PR #4. Phase 1 includes session-version revocation, admin MFA controls, payment/refund reconciliation and compensation, durable outbox/retry handling, and authentication hardening. GitHub CI is green on the latest recorded commit; real-provider, migration, production, and runtime acceptance remain open.
 
 
 - Notification outbox operations increment (2026-11-29): added ADMIN-only GET `/api/admin/notifications/outbox/dead` returning up to 100 DEAD message metadata records (ID, status, attempt count, creation time, safe error code; no recipient or message body), and POST `/api/admin/notifications/outbox/{id}/replay` to requeue a DEAD message only. The entity transition rejects replay for non-DEAD records; replay resets attempt count and schedules immediate dispatch. Added a configurable 30-day SENT-record retention purge (minimum one day; default daily at 03:30). DEAD records are intentionally retained. Changes have not been built or tested.
