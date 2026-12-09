@@ -88,7 +88,7 @@ print("Gateway and frontend Nginx configuration syntax: PASS")
 # must remain disabled unless an operator explicitly opts in for a trusted environment.
 payment_config = Path("payment-service/src/main/resources/application.yml").read_text(encoding="utf-8")
 for setting in ("api-docs", "swagger-ui"):
-    expected = f'  {setting}:\\n    enabled: "${{API_DOCS_ENABLED:false}}"'
+    expected = f'  {setting}:' + chr(10) + '    enabled: "${API_DOCS_ENABLED:false}"'
     require(expected in payment_config,
             f"payment-service springdoc.{setting} must default to disabled via API_DOCS_ENABLED=false")
 print("Payment OpenAPI and Swagger UI opt-in defaults: PASS")
