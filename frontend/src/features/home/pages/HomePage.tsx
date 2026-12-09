@@ -1,19 +1,13 @@
-﻿import {
+import {
   ArrowRight,
   ArrowUpRight,
-  BadgeCheck,
-  BookOpen,
-  Gift,
-  Heart,
+  CheckCircle2,
   House,
-  Laptop,
-  RotateCcw,
+  Package,
   ShieldCheck,
   Shirt,
   ShoppingBasket,
-  Truck,
 } from 'lucide-react'
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../../auth/AuthContext'
@@ -26,70 +20,92 @@ import {
 import ProductGrid from '../../products/components/ProductGrid'
 
 import electronicsImage from '../../../assets/collection-electronics.jpg'
+import fashionImage from '../../../assets/collection-fashion.jpg'
 import groceriesImage from '../../../assets/collection-groceries.jpg'
 import homeKitchenImage from '../../../assets/collection-home-kitchen.jpg'
-import fashionImage from '../../../assets/collection-fashion.jpg'
 
-import HeroCarousel from '../components/HeroCarousel'
-
-type CategoryCard = {
+type PromoCategory = {
   name: string
+  eyebrow: string
+  headline: string
+  accent: string
   description: string
   image: string
-  className: string
-  imageClassName: string
-  textClassName: string
+  imageAlt: string
+  caption: string
+  primaryLabel: string
+  secondaryLabel: string
+  benefitOne: string
+  benefitTwo: string
+  theme: 'electronics' | 'fashion' | 'groceries' | 'home'
+  icon: typeof Package
 }
 
-const categoryCards: CategoryCard[] = [
+const promoCategories: PromoCategory[] = [
   {
     name: 'Electronics',
-    description: 'Laptops, Mobiles,\nAccessories & more',
+    eyebrow: 'Technology for every day',
+    headline: 'Find your next',
+    accent: 'good thing.',
+    description: 'Discover smarter tech, everyday gadgets and accessories that make life a little easier.',
     image: electronicsImage,
-    className: 'bg-[#252530]',
-    imageClassName: 'right-0 top-0 h-full w-[53%] object-cover object-left',
-    textClassName: 'text-white',
-  },
-  {
-    name: 'Groceries',
-    description: 'Daily essentials,\nfresh & more',
-    image: groceriesImage,
-    className: 'bg-[#183c24]',
-    imageClassName: 'right-0 top-0 h-full w-[55%] object-cover object-left',
-    textClassName: 'text-white',
-  },
-  {
-    name: 'Home & Kitchen',
-    description: 'Smart living for\nyour home',
-    image: homeKitchenImage,
-    className: 'bg-[#eadbca]',
-    imageClassName: 'right-0 top-0 h-full w-[52%] object-cover object-left',
-    textClassName: 'text-[#19171a]',
+    imageAlt: 'Laptop, headphones, smartphone, smartwatch and wireless earbuds',
+    caption: 'Latest gadgets for work, play and more.',
+    primaryLabel: 'Shop Electronics',
+    secondaryLabel: 'Explore deals',
+    benefitOne: 'Curated everyday essentials',
+    benefitTwo: 'Secure customer accounts',
+    theme: 'electronics',
+    icon: Package,
   },
   {
     name: 'Fashion',
-    description: 'Trendy styles for\neveryday',
+    eyebrow: 'Trendy styles for everyone',
+    headline: 'Style that speaks,',
+    accent: 'your way.',
+    description: 'Explore the latest fashion – clothing, footwear, accessories and more for every occasion.',
     image: fashionImage,
-    className: 'bg-[#e9c6c8]',
-    imageClassName: 'right-0 top-0 h-full w-[54%] object-cover object-left',
-    textClassName: 'text-[#19171a]',
+    imageAlt: 'Pink fashion dress, handbag, sneakers and folded clothing',
+    caption: 'New styles for every season.',
+    primaryLabel: 'Shop Fashion',
+    secondaryLabel: 'Explore deals',
+    benefitOne: 'Curated fashion collections',
+    benefitTwo: 'Secure customer accounts',
+    theme: 'fashion',
+    icon: Shirt,
   },
-]
-
-const categoryShortcuts = [
-  { name: 'Electronics', icon: Laptop },
-  { name: 'Groceries', icon: ShoppingBasket },
-  { name: 'Home & Kitchen', icon: House },
-  { name: 'Fashion', icon: Shirt },
-  { name: 'Books', icon: BookOpen },
-  { name: 'Beauty & Personal Care', icon: Heart },
-]
-
-const promises = [
-  { title: 'Fast Delivery', description: 'Across India', icon: Truck },
-  { title: 'Secure Payments', description: '100% protected', icon: ShieldCheck },
-  { title: 'Easy Returns', description: 'Hassle-free', icon: RotateCcw },
-  { title: 'Genuine Products', description: 'Verified quality', icon: BadgeCheck },
+  {
+    name: 'Groceries',
+    eyebrow: 'Fresh from the farm',
+    headline: 'Daily groceries,',
+    accent: 'always fresh.',
+    description: 'From fresh fruits & vegetables to pantry staples and household essentials – all in one place.',
+    image: groceriesImage,
+    imageAlt: 'Fresh vegetables, fruits, pantry jars and groceries',
+    caption: 'Farm-fresh picks, delivered to you.',
+    primaryLabel: 'Shop Groceries',
+    secondaryLabel: 'Explore all',
+    benefitOne: 'Fresh & quality assured',
+    benefitTwo: 'Sourced with care',
+    theme: 'groceries',
+    icon: ShoppingBasket,
+  },
+  {
+    name: 'Home & Kitchen',
+    eyebrow: 'Make your house a home',
+    headline: 'Make room for',
+    accent: 'better living.',
+    description: 'Find thoughtful home comforts, kitchen favourites and little upgrades for every space.',
+    image: homeKitchenImage,
+    imageAlt: 'Comfortable living room, home decor and kitchen appliances',
+    caption: 'Comfort, function & style – for every room.',
+    primaryLabel: 'Shop Home & Kitchen',
+    secondaryLabel: 'Explore all',
+    benefitOne: 'Curated home essentials',
+    benefitTwo: 'Secure customer accounts',
+    theme: 'home',
+    icon: House,
+  },
 ]
 
 const formatPrice = (price: number) =>
@@ -100,7 +116,6 @@ const formatPrice = (price: number) =>
   }).format(price)
 
 function HomePage() {
-  const [activeHeroCategory, setActiveHeroCategory] = useState('Electronics')
   const { user, isAuthenticated } = useAuth()
   const { data: products, isLoading, isError } = useProducts()
   const { data: categories } = useCategories()
@@ -136,72 +151,90 @@ function HomePage() {
   const phoneVerified = profileQuery.data?.phoneVerified
 
   return (
-    <div className="overflow-hidden bg-[#fbf9fd] text-[#17171c]">
-      <HeroCarousel categoryFor={actualCategory} onActiveCategoryChange={setActiveHeroCategory} />
+    <div className="overflow-hidden bg-[#fbfaff] text-[#17171c]">
+      <section
+        aria-label="Shop by featured category"
+        className="mx-auto grid max-w-[1900px] grid-cols-1 gap-3 px-3 py-3 sm:px-4 lg:grid-cols-2 lg:gap-3 lg:px-4 lg:py-3"
+      >
+        {promoCategories.map((category, index) => {
+          const Icon = category.icon
+          const categoryUrl = `/products?category=${encodeURIComponent(actualCategory(category.name))}`
 
-      {/* CATEGORY SHORTCUTS â€” icons and labels mirror the reference */}
-      <section className="mx-auto max-w-[1500px] px-5 pt-1 sm:px-8 lg:px-10">
-        <div className="grid grid-cols-3 gap-1 rounded-[1.8rem] border border-white bg-white/80 p-2.5 shadow-[0_15px_50px_rgba(40,32,58,0.07)] backdrop-blur-xl sm:grid-cols-4 lg:grid-cols-7 lg:gap-1.5">
-          {categoryShortcuts.map(({ name, icon: Icon }, index) => (
-            <Link
-              key={name}
-              to={`/products?category=${encodeURIComponent(actualCategory(name))}`}
-              className={`group flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-[1.1rem] px-2 py-2.5 text-center transition duration-300 ${name === activeHeroCategory ? 'bg-gradient-to-br from-[#777684] to-[#20202a] text-white shadow-[0_8px_18px_rgba(28,26,38,0.2)]' : 'text-[#17171c] hover:bg-[#f0edf7]'}`}
+          return (
+            <article
+              key={category.name}
+              className={`shop-hero-card shop-hero-card--${category.theme} relative isolate flex min-h-[330px] overflow-hidden rounded-[1.35rem] border border-white/80 shadow-[0_5px_14px_rgba(31,25,45,0.12)] sm:min-h-[350px] lg:min-h-[345px] xl:min-h-[360px]`}
             >
-              <Icon size={23} strokeWidth={1.8} />
-              <span className="text-[10px] font-bold leading-4 sm:text-xs">{name}</span>
-            </Link>
-          ))}
-          <Link
-            to="/products"
-            className="group flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-[1.1rem] px-2 py-2.5 text-center text-[#17171c] transition hover:bg-[#f0edf7]"
-          >
-            <Gift size={23} strokeWidth={1.8} />
-            <span className="inline-flex items-center gap-1 text-[10px] font-bold leading-4 sm:text-xs">More Categories <ArrowRight size={13} /></span>
-          </Link>
-        </div>
-      </section>
+              <div className="pointer-events-none absolute inset-0 -z-20" />
+              <div className="shop-hero-glow pointer-events-none absolute -right-8 top-[-35%] -z-10 h-[115%] w-[62%] rounded-full border border-white/50" />
+              <div className="shop-hero-copy relative z-20 flex w-[62%] flex-col items-start px-5 py-6 sm:px-6 sm:py-7 lg:w-[58%] lg:px-6 lg:py-7 xl:px-7">
+                <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] sm:text-[11px]">
+                  {category.eyebrow}
+                </p>
+                <h2 className="mt-3 text-[clamp(2rem,3vw,3.15rem)] font-semibold leading-[0.98] tracking-[-0.065em] text-[#17171c]">
+                  {category.headline}
+                  <span className="mt-0.5 block font-bold italic">{category.accent}</span>
+                </h2>
+                <p className="mt-3 max-w-[390px] text-[12px] leading-[1.55] text-[#393744] sm:text-[13px] lg:text-[12px] xl:text-[13px]">
+                  {category.description}
+                </p>
 
-      {/* CUSTOMER PROMISES */}
-      <section className="mx-auto max-w-[1420px] px-5 py-7 sm:px-8 lg:px-10 lg:py-8">
-        <div className="grid grid-cols-2 gap-5 sm:grid-cols-4">
-          {promises.map(({ title, description, icon: Icon }, index) => (
-            <div key={title} className={`flex items-center justify-center gap-3 ${index > 0 ? 'sm:border-l sm:border-[#dcd8e2] sm:pl-5' : ''}`}>
-              <Icon size={27} strokeWidth={1.7} className="shrink-0 text-[#17171c]" />
-              <div>
-                <h2 className="text-xs font-extrabold text-[#17171c] sm:text-sm">{title}</h2>
-                <p className="mt-0.5 text-[10px] leading-4 text-[#77737f] sm:text-xs">{description}</p>
+                <div className="mt-5 flex flex-wrap gap-2">
+                  <Link
+                    to={categoryUrl}
+                    className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#09090c] px-4 py-2 text-[11px] font-bold text-white shadow-[0_5px_12px_rgba(20,18,28,0.18)] transition hover:-translate-y-0.5 hover:bg-[#282631] sm:px-5"
+                  >
+                    <Icon size={15} />
+                    {category.primaryLabel}
+                    <ArrowRight size={14} />
+                  </Link>
+                  <Link
+                    to={categoryUrl}
+                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/90 bg-white/90 px-4 py-2 text-[11px] font-bold text-[#17171c] shadow-sm transition hover:-translate-y-0.5 hover:bg-white sm:px-5"
+                  >
+                    {category.secondaryLabel}
+                    <ArrowRight size={14} />
+                  </Link>
+                </div>
+
+                <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-5 text-[10px] font-semibold text-[#3f3c48] sm:text-[11px]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CheckCircle2 size={15} className="shrink-0 text-emerald-600" />
+                    {category.benefitOne}
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <ShieldCheck size={15} className="shrink-0 text-violet-700" />
+                    {category.benefitTwo}
+                  </span>
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      </section>
 
-      {/* IMAGE-LED FEATURED COLLECTIONS */}
-      <section className="mx-auto max-w-[1500px] px-5 pb-12 sm:px-8 lg:px-10 lg:pb-14">
-        <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-          <h2 className="text-[28px] font-extrabold tracking-[-0.055em] text-[#111114] sm:text-[32px]">Featured Collections</h2>
-          <Link to="/products" className="inline-flex items-center gap-2 text-xs font-bold text-violet-700 transition hover:gap-3 sm:text-sm">View all collections <ArrowRight size={16} /></Link>
-        </div>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {categoryCards.map((card) => (
-            <Link
-              key={card.name}
-              to={`/products?category=${encodeURIComponent(actualCategory(card.name))}`}
-              className={`group relative isolate flex min-h-[158px] overflow-hidden rounded-[1.35rem] ${card.className} p-5 shadow-[0_10px_24px_rgba(34,28,47,0.12)] transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_35px_rgba(34,28,47,0.18)]`}
-            >
-              <img src={card.image} alt="" aria-hidden="true" className={`absolute z-0 transition duration-500 group-hover:scale-105 ${card.imageClassName}`} />
-              <div className={`relative z-10 max-w-[58%] ${card.textClassName}`}>
-                <h3 className="text-[17px] font-extrabold leading-5 tracking-[-0.035em]">{card.name}</h3>
-                <p className="mt-1.5 whitespace-pre-line text-[11px] leading-[1.35rem] opacity-90">{card.description}</p>
-                <span className="mt-3 inline-flex h-7 w-7 items-center justify-center rounded-full bg-white text-[#20202a] transition group-hover:translate-x-1"><ArrowRight size={15} /></span>
+              <div className="shop-hero-art pointer-events-none absolute inset-y-0 right-0 z-0 w-[58%] sm:w-[60%] lg:w-[62%]">
+                <img
+                  src={category.image}
+                  alt={category.imageAlt}
+                  className="h-full w-full object-cover object-center"
+                />
               </div>
-            </Link>
-          ))}
-        </div>
+
+              <div className="pointer-events-none absolute bottom-4 right-[17%] z-20 hidden max-w-[45%] rounded-full border border-white/80 bg-white/90 px-4 py-2 text-center text-[10px] font-semibold text-[#4d4956] shadow-md backdrop-blur sm:block">
+                {category.caption}
+              </div>
+
+              <div className="pointer-events-none absolute bottom-4 right-4 z-20 flex items-center gap-1.5 rounded-full border border-white/80 bg-white/80 px-2.5 py-2 shadow-md backdrop-blur" aria-hidden="true">
+                {[0, 1, 2, 3].map((dot) => (
+                  <span
+                    key={dot}
+                    className={`h-2.5 rounded-full ${dot === index ? 'w-5 bg-[#17171c]' : 'w-2.5 bg-[#c5c1cc]'}`}
+                  />
+                ))}
+              </div>
+            </article>
+          )
+        })}
       </section>
 
-      {/* LIVE PRODUCTS AND EXISTING ACCOUNT/VERIFICATION FEATURES */}
+      {/* LIVE PRODUCTS */}
       <section className="bg-white py-12 sm:py-14">
         <div className="mx-auto max-w-[1500px] px-5 sm:px-8 lg:px-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
@@ -213,7 +246,7 @@ function HomePage() {
             <Link to="/products" className="inline-flex items-center gap-2 text-sm font-bold text-violet-700 hover:gap-3">Shop the catalogue <ArrowRight size={16} /></Link>
           </div>
 
-          {isLoading && <div className="py-16 text-center text-sm text-[#77737f]">Loading featured productsâ€¦</div>}
+          {isLoading && <div className="py-16 text-center text-sm text-[#77737f]">Loading featured products…</div>}
           {isError && <div className="mt-8 rounded-2xl bg-[#f7f5fa] p-8 text-center text-sm text-[#77737f]">The catalogue is temporarily unavailable. Please visit the shop again shortly.</div>}
           {!isLoading && !isError && featuredProducts.length > 0 && <div className="mt-8"><ProductGrid products={featuredProducts} /></div>}
           {!isLoading && !isError && featuredProducts.length === 0 && <div className="mt-8 rounded-2xl bg-[#f7f5fa] p-8 text-center text-sm text-[#77737f]">New products will appear here when they are added to the catalogue.</div>}
@@ -229,24 +262,22 @@ function HomePage() {
               <p className="mt-2 max-w-2xl text-sm leading-6 text-white/60">ShopSphere keeps your catalogue, account and order experience connected in one place.</p>
             </div>
             <Link
-                to={isAuthenticated ? '/account' : '/register'}
-                className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#20202a] transition hover:bg-violet-100"
+              to={isAuthenticated ? '/account' : '/register'}
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#20202a] transition hover:bg-violet-100"
             >
-              <span className="text-[#20202a]">
-                {isAuthenticated ? 'Manage your account' : 'Create your account'}
-              </span>
-              <ArrowUpRight size={16} className="text-[#20202a]" />
+              <span>{isAuthenticated ? 'Manage your account' : 'Create your account'}</span>
+              <ArrowUpRight size={16} />
             </Link>
           </div>
           {isAuthenticated && (
-              <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/10 pt-5 text-xs text-white/65">
-                <span>Email: {profileQuery.isLoading ? 'Checkingâ€¦' : profileQuery.isError ? 'Status unavailable' : emailVerified ? 'Verified' : 'Not verified'}</span>
-                <span>Phone: {profileQuery.isLoading ? 'Checkingâ€¦' : profileQuery.isError ? 'Status unavailable' : phoneVerified ? 'Verified' : 'Not verified'}</span>
-                <span>Catalogue: {isLoading ? 'Loadingâ€¦' : `${availableProducts.length} in-stock products`}</span>
-              </div>
+            <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/10 pt-5 text-xs text-white/65">
+              <span>Email: {profileQuery.isLoading ? 'Checking…' : profileQuery.isError ? 'Status unavailable' : emailVerified ? 'Verified' : 'Not verified'}</span>
+              <span>Phone: {profileQuery.isLoading ? 'Checking…' : profileQuery.isError ? 'Status unavailable' : phoneVerified ? 'Verified' : 'Not verified'}</span>
+              <span>Catalogue: {isLoading ? 'Loading…' : `${availableProducts.length} in-stock products`}</span>
+            </div>
           )}
           {!isAuthenticated && minimumPrice !== null && maximumPrice !== null && (
-              <p className="mt-5 border-t border-white/10 pt-4 text-xs text-white/60">Current catalogue prices: {formatPrice(minimumPrice)} â€“ {formatPrice(maximumPrice)}</p>
+            <p className="mt-5 border-t border-white/10 pt-4 text-xs text-white/60">Current catalogue prices: {formatPrice(minimumPrice)} – {formatPrice(maximumPrice)}</p>
           )}
         </div>
       </section>
