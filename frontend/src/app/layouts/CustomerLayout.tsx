@@ -80,7 +80,7 @@ function CustomerLayout() {
             onClick={closeMobileMenu}
             className="shrink-0 text-[1.55rem] font-black tracking-[-0.075em] text-white sm:text-[1.7rem]"
           >
-            ShopSphere<span className="text-violet-600">.</span>
+            ShopSphere<span className="text-violet-400">.</span>
           </Link>
 
           <nav className="hidden items-center gap-1 xl:flex" aria-label="Main navigation">
@@ -101,7 +101,7 @@ function CustomerLayout() {
               )
             })}
             {isAuthenticated && (
-              <Link to="/orders" className="rounded-full px-3.5 py-2 text-[12px] font-semibold text-white/65 transition hover:bg-[#f5f3f8] hover:text-violet-700">
+              <Link to="/orders" className="rounded-full px-3.5 py-2 text-[12px] font-semibold text-white/65 transition hover:bg-white/10 hover:text-white">
                 My Orders
               </Link>
             )}
@@ -143,7 +143,7 @@ function CustomerLayout() {
           <button
             type="button"
             onClick={() => setMobileMenuOpen((open) => !open)}
-            className="grid h-10 w-10 place-items-center rounded-full border border-[#e9e6ee] text-[#20202a] transition hover:bg-[#f1eef6] md:hidden"
+            className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white transition hover:bg-white/10 md:hidden"
             aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
             aria-expanded={mobileMenuOpen}
           >
@@ -163,7 +163,7 @@ function CustomerLayout() {
                 <>
                   <Link to="/orders" onClick={closeMobileMenu} className="flex items-center gap-2 rounded-xl px-3 py-3 hover:bg-white/10"><Package size={16} /> My Orders</Link>
                   <Link to="/account" onClick={closeMobileMenu} className="flex items-center gap-2 rounded-xl px-3 py-3 hover:bg-white/10"><UserRound size={16} /> My Account</Link>
-                  {user?.role === 'ADMIN' && <Link to="/admin" onClick={closeMobileMenu} className="rounded-xl px-3 py-3 font-bold text-emerald-700 hover:bg-emerald-50">Admin Panel</Link>}
+                  {user?.role === 'ADMIN' && <Link to="/admin" onClick={closeMobileMenu} className="rounded-xl px-3 py-3 font-bold text-emerald-200 hover:bg-emerald-400/15">Admin Panel</Link>}
                   <button type="button" onClick={handleLogout} className="flex items-center gap-2 rounded-xl px-3 py-3 text-left hover:bg-white/10"><LogOut size={16} /> Sign out</button>
                 </>
               ) : (
