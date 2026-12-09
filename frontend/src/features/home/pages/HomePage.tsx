@@ -167,28 +167,28 @@ function HomePage() {
   const phoneVerified = profileQuery.data?.phoneVerified
 
   return (
-    <div className="overflow-hidden bg-[#fbfaff] text-[#17171c]">
+    <div className="overflow-hidden bg-[#10091d] text-[#f8f2ff]">
       <section
         aria-label="Featured shopping categories"
-        className="mx-auto max-w-[1900px] px-3 py-3 sm:px-4 lg:px-4 lg:py-3"
+        className="mx-auto max-w-[1900px] px-3 py-5 sm:px-5 lg:px-7 lg:py-7"
       >
         <article
           key={activeHero.name}
-          className={`shop-hero-card shop-hero-card--${activeHero.theme} shop-hero-card--single relative isolate flex min-h-[390px] overflow-hidden rounded-[1.35rem] border border-white/80 shadow-[0_5px_18px_rgba(31,25,45,0.13)] sm:min-h-[420px] lg:min-h-[440px] xl:min-h-[470px]`}
+          className={`shop-hero-card shop-hero-card--${activeHero.theme} shop-hero-card--single relative isolate flex min-h-[430px] overflow-hidden rounded-[2rem] border border-violet-300/20 shadow-[0_30px_100px_rgba(0,0,0,0.42)] sm:min-h-[480px] lg:min-h-[540px] xl:min-h-[590px]`}
         >
           <div className="pointer-events-none absolute inset-0 -z-20" />
           <div className="shop-hero-glow pointer-events-none absolute -right-8 top-[-35%] -z-10 h-[115%] w-[62%] rounded-full border border-white/50" />
           <div className="shop-hero-copy relative z-20 flex w-[62%] flex-col items-start px-5 py-7 sm:px-8 sm:py-9 lg:w-[50%] lg:px-10 lg:py-10 xl:px-12">
             <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] sm:text-xs">{activeHero.eyebrow}</p>
-            <h1 className="mt-4 text-[clamp(2.35rem,5vw,5rem)] font-semibold leading-[0.96] tracking-[-0.065em] text-[#17171c]">
+            <h1 className="mt-4 text-[clamp(2.35rem,5vw,5rem)] font-semibold leading-[0.96] tracking-[-0.065em] text-white">
               {activeHero.headline}
               <span className="mt-1 block font-bold italic">{activeHero.accent}</span>
             </h1>
-            <p className="mt-4 max-w-[500px] text-xs leading-[1.65] text-[#393744] sm:text-sm sm:leading-6 lg:text-base">{activeHero.description}</p>
+            <p className="mt-4 max-w-[500px] text-xs leading-[1.65] text-white/70 sm:text-sm sm:leading-6 lg:text-base">{activeHero.description}</p>
             <div className="mt-6 flex flex-wrap gap-2.5">
               <Link
                 to={`/products?category=${encodeURIComponent(actualCategory(activeHero.name))}`}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#09090c] px-5 py-3 text-xs font-bold !text-white shadow-[0_5px_12px_rgba(20,18,28,0.18)] transition hover:-translate-y-0.5 hover:bg-[#282631] sm:px-6 sm:text-sm"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full storefront-primary-button px-5 py-3 text-xs font-bold !text-white transition hover:-translate-y-0.5 sm:px-6 sm:text-sm"
               >
                 <activeHero.icon size={17} />
                 {activeHero.primaryLabel}
@@ -196,13 +196,13 @@ function HomePage() {
               </Link>
               <Link
                 to={`/products?category=${encodeURIComponent(actualCategory(activeHero.name))}`}
-                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/90 bg-white/90 px-5 py-3 text-xs font-bold text-[#17171c] shadow-sm transition hover:-translate-y-0.5 hover:bg-white sm:px-6 sm:text-sm"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-white/10 px-5 py-3 text-xs font-bold text-white shadow-sm backdrop-blur-xl transition hover:-translate-y-0.5 hover:bg-white/15 sm:px-6 sm:text-sm"
               >
                 {activeHero.secondaryLabel}
                 <ArrowRight size={15} />
               </Link>
             </div>
-            <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 pt-7 text-[10px] font-semibold text-[#3f3c48] sm:text-xs">
+            <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 pt-7 text-[10px] font-semibold text-white/65 sm:text-xs">
               <span className="inline-flex items-center gap-1.5"><CheckCircle2 size={16} className="shrink-0 text-emerald-600" />{activeHero.benefitOne}</span>
               <span className="inline-flex items-center gap-1.5"><ShieldCheck size={16} className="shrink-0 text-violet-700" />{activeHero.benefitTwo}</span>
             </div>
@@ -210,8 +210,8 @@ function HomePage() {
           <div className="shop-hero-art shop-hero-art--single pointer-events-none absolute inset-y-0 right-0 z-0 w-[58%] sm:w-[62%] lg:w-[65%]">
             <img src={activeHero.image} alt={activeHero.imageAlt} className="h-full w-full object-cover object-center" />
           </div>
-          <div className="pointer-events-none absolute bottom-5 right-[17%] z-20 hidden max-w-[45%] rounded-full border border-white/80 bg-white/90 px-5 py-2.5 text-center text-[11px] font-semibold text-[#4d4956] shadow-md backdrop-blur sm:block">{activeHero.caption}</div>
-          <div className="absolute bottom-4 right-4 z-30 flex items-center gap-1.5 rounded-full border border-white/80 bg-white/85 px-2.5 py-2 shadow-md backdrop-blur sm:bottom-5 sm:right-5">
+          <div className="pointer-events-none absolute bottom-5 right-[17%] z-20 hidden max-w-[45%] rounded-full border border-white/15 bg-[#1c1030]/80 px-5 py-2.5 text-center text-[11px] font-semibold text-white/85 shadow-md backdrop-blur sm:block">{activeHero.caption}</div>
+          <div className="absolute bottom-4 right-4 z-30 flex items-center gap-1.5 rounded-full border border-white/15 bg-[#1c1030]/80 px-2.5 py-2 shadow-md backdrop-blur sm:bottom-5 sm:right-5">
             {promoCategories.map((category, index) => (
               <button
                 key={category.name}
@@ -219,40 +219,40 @@ function HomePage() {
                 aria-label={`Show ${category.name} banner`}
                 aria-pressed={activeHeroIndex === index}
                 onClick={() => setActiveHeroIndex(index)}
-                className={`h-2.5 rounded-full transition-all duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-violet-700 ${activeHeroIndex === index ? 'w-7 bg-[#17171c]' : 'w-2.5 bg-[#c5c1cc] hover:bg-[#77717f]'}`}
+                className={`h-2.5 rounded-full transition-all duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-violet-700 ${activeHeroIndex === index ? 'w-7 bg-white' : 'w-2.5 bg-white/35 hover:bg-white/70'}`}
               />
             ))}
           </div>
-          <button type="button" aria-label="Previous category" onClick={showPreviousHero} className="absolute left-3 top-1/2 z-30 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/80 bg-white/85 text-[#24212b] shadow-lg backdrop-blur transition hover:scale-105 hover:bg-white sm:left-5 sm:h-12 sm:w-12">
+          <button type="button" aria-label="Previous category" onClick={showPreviousHero} className="absolute left-3 top-1/2 z-30 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-[#1c1030]/80 text-white shadow-lg backdrop-blur transition hover:scale-105 hover:bg-violet-500 sm:left-5 sm:h-12 sm:w-12">
             <ChevronLeft size={21} />
           </button>
-          <button type="button" aria-label="Next category" onClick={showNextHero} className="absolute right-3 top-1/2 z-30 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/80 bg-white/85 text-[#24212b] shadow-lg backdrop-blur transition hover:scale-105 hover:bg-white sm:right-5 sm:h-12 sm:w-12">
+          <button type="button" aria-label="Next category" onClick={showNextHero} className="absolute right-3 top-1/2 z-30 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/20 bg-[#1c1030]/80 text-white shadow-lg backdrop-blur transition hover:scale-105 hover:bg-violet-500 sm:right-5 sm:h-12 sm:w-12">
             <ChevronRight size={21} />
           </button>
         </article>
       </section>
 
       {/* LIVE PRODUCTS */}
-      <section className="bg-white py-12 sm:py-14">
+      <section className="bg-[#160d25] py-14 sm:py-16">
         <div className="mx-auto max-w-[1500px] px-5 sm:px-8 lg:px-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-[10px] font-extrabold uppercase tracking-[0.24em] text-violet-700">From the live catalogue</p>
-              <h2 className="mt-2 text-3xl font-bold tracking-[-0.045em] text-[#20202a] sm:text-4xl">Popular picks</h2>
-              <p className="mt-2 text-sm text-[#77737f]">A few good things worth discovering.</p>
+              <h2 className="mt-2 text-3xl font-bold tracking-[-0.045em] text-white sm:text-4xl">Popular picks</h2>
+              <p className="mt-2 text-sm text-white/55">A few good things worth discovering.</p>
             </div>
             <Link to="/products" className="inline-flex items-center gap-2 text-sm font-bold text-violet-700 hover:gap-3">Shop the catalogue <ArrowRight size={16} /></Link>
           </div>
 
-          {isLoading && <div className="py-16 text-center text-sm text-[#77737f]">Loading featured products…</div>}
-          {isError && <div className="mt-8 rounded-2xl bg-[#f7f5fa] p-8 text-center text-sm text-[#77737f]">The catalogue is temporarily unavailable. Please visit the shop again shortly.</div>}
+          {isLoading && <div className="py-16 text-center text-sm text-white/55">Loading featured products…</div>}
+          {isError && <div className="mt-8 rounded-2xl bg-[#f7f5fa] p-8 text-center text-sm text-white/55">The catalogue is temporarily unavailable. Please visit the shop again shortly.</div>}
           {!isLoading && !isError && featuredProducts.length > 0 && <div className="mt-8"><ProductGrid products={featuredProducts} /></div>}
-          {!isLoading && !isError && featuredProducts.length === 0 && <div className="mt-8 rounded-2xl bg-[#f7f5fa] p-8 text-center text-sm text-[#77737f]">New products will appear here when they are added to the catalogue.</div>}
+          {!isLoading && !isError && featuredProducts.length === 0 && <div className="mt-8 rounded-2xl bg-[#f7f5fa] p-8 text-center text-sm text-white/55">New products will appear here when they are added to the catalogue.</div>}
         </div>
       </section>
 
       <section className="mx-auto max-w-[1420px] px-5 py-12 sm:px-8 lg:px-10">
-        <div className="rounded-[2rem] bg-[#20202a] px-6 py-7 text-white shadow-[0_20px_55px_rgba(30,25,43,0.15)] sm:px-9 sm:py-9">
+        <div className="rounded-[2rem] storefront-panel px-6 py-7 text-white shadow-[0_20px_65px_rgba(0,0,0,0.3)] sm:px-9 sm:py-9">
           <div className="grid gap-7 md:grid-cols-[1fr_auto] md:items-center">
             <div>
               <p className="text-[10px] font-extrabold uppercase tracking-[0.24em] text-violet-200">A better way to shop</p>
@@ -261,7 +261,7 @@ function HomePage() {
             </div>
             <Link
               to={isAuthenticated ? '/account' : '/register'}
-              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#20202a] transition hover:bg-violet-100"
+              className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full storefront-primary-button px-6 py-3 text-sm font-bold transition"
             >
               <span>{isAuthenticated ? 'Manage your account' : 'Create your account'}</span>
               <ArrowUpRight size={16} />
