@@ -59,8 +59,9 @@
   mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.12) 10%, #000 28%);
 }
 .shop-hero-card--single .shop-hero-art img {
-  object-fit: cover;
-  object-position: center;
+  object-fit: contain;
+  object-position: center right;
+  padding: 18px 24px 18px 0;
 }
 @keyframes shopHeroEnter {
   from { opacity: .72; transform: translateY(5px); }
