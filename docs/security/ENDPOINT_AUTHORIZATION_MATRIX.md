@@ -42,7 +42,8 @@ This matrix records the intended access boundary visible in the current service 
 |---|---|---|
 | `/api/cart/**` | Authenticated | All cart operations derive the account ID from the verified JWT principal. |
 | `/api/orders/**` | Authenticated | Create, checkout, history, detail, and cancellation are scoped to the authenticated user in the service layer. |
-| `/actuator/health/**`, `/actuator/info`, `/actuator/prometheus`, `/actuator/metrics/**`, API docs | Public in current configuration | Other actuator routes are not explicitly permitted by the service matcher. Confirm intended metrics exposure and restrict it at the gateway/network in production. |
+| `/actuator/health/**`, `/actuator/info`, `/actuator/prometheus`, `/actuator/metrics/**` | Public in current configuration | Other actuator routes are not explicitly permitted by the service matcher. Confirm intended metrics exposure and restrict it at the gateway/network in production. |
+| OpenAPI JSON and Swagger UI | Disabled by default; operator opt-in via `API_DOCS_ENABLED=true` | Both `springdoc.api-docs.enabled` and `springdoc.swagger-ui.enabled` default to false. Deployment CI asserts these defaults; enable only in a trusted development environment. |
 
 No separate Order Service customer-facing admin controller was found in the reviewed source tree.
 
@@ -97,3 +98,8 @@ The service security configurations do not permit the blanket `/actuator/**` pat
 ## Payment API documentation default (2026-12-09)
 
 Payment Service OpenAPI JSON and Swagger UI are disabled by default through `API_DOCS_ENABLED=false`. Enabling either documentation surface requires an explicit operator opt-in in a trusted environment. The security matcher retains its local-development allow rules, but the production-safe application default prevents those endpoints from being instantiated unless opted in. Deployment CI checks both defaults in the service configuration.
+
+
+### Payment API documentation configuration correction (2026-12-09)
+
+The Payment Service OpenAPI JSON and Swagger UI are not public by default. Both discovery surfaces are disabled unless `API_DOCS_ENABLED=true` is explicitly supplied. The deployment topology validator checks these exact defaults. This is a configuration and CI assertion; production ingress policy must still be verified separately.
