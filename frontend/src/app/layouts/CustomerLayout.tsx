@@ -51,12 +51,12 @@ function CustomerLayout() {
       aria-current={isActive('/cart') ? 'page' : undefined}
       className="group inline-flex h-10 items-center gap-2.5 rounded-full border border-stone-200 bg-white px-4 text-sm font-bold text-[#17151d] shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
     >
-      <ShoppingBag size={17} className="text-white" />
+      <ShoppingBag size={17} className="text-[#24212b]" />
       <span className="hidden sm:inline">Cart</span>
       <span className="grid h-6 min-w-6 place-items-center rounded-full bg-violet-600 px-1 text-[11px] font-extrabold text-white">
         {itemCount > 99 ? '99+' : itemCount}
       </span>
-      <ArrowRight size={14} className="text-white transition-transform group-hover:translate-x-0.5" />
+      <ArrowRight size={14} className="text-[#24212b] transition-transform group-hover:translate-x-0.5" />
     </Link>
   )
 
@@ -101,7 +101,7 @@ function CustomerLayout() {
               )
             })}
             {isAuthenticated && (
-              <Link to="/orders" className="rounded-full px-3.5 py-2 text-[12px] font-semibold text-white/65 transition hover:bg-white/10 hover:text-white">
+              <Link to="/orders" className="rounded-full px-3.5 py-2 text-[12px] font-semibold text-[#45414d] transition hover:bg-stone-100 hover:text-[#17151d]">
                 My Orders
               </Link>
             )}
@@ -162,9 +162,9 @@ function CustomerLayout() {
               {isAuthenticated ? (
                 <>
                   <Link to="/orders" onClick={closeMobileMenu} className="flex items-center gap-2 rounded-xl px-3 py-3 text-stone-700 hover:bg-stone-100"><Package size={16} /> My Orders</Link>
-                  <Link to="/account" onClick={closeMobileMenu} className="flex items-center gap-2 rounded-xl px-3 py-3 hover:bg-white/10"><UserRound size={16} /> My Account</Link>
+                  <Link to="/account" onClick={closeMobileMenu} className="flex items-center gap-2 rounded-xl px-3 py-3 text-stone-700 hover:bg-stone-100"><UserRound size={16} /> My Account</Link>
                   {user?.role === 'ADMIN' && <Link to="/admin" onClick={closeMobileMenu} className="rounded-xl px-3 py-3 font-bold text-emerald-200 hover:bg-emerald-400/15">Admin Panel</Link>}
-                  <button type="button" onClick={handleLogout} className="flex items-center gap-2 rounded-xl px-3 py-3 text-left hover:bg-white/10"><LogOut size={16} /> Sign out</button>
+                  <button type="button" onClick={handleLogout} className="flex items-center gap-2 rounded-xl px-3 py-3 text-left text-stone-700 hover:bg-stone-100"><LogOut size={16} /> Sign out</button>
                 </>
               ) : (
                 <Link to="/login" onClick={closeMobileMenu} className="rounded-xl px-3 py-3 text-stone-700 hover:bg-stone-100">Sign in / Register</Link>
@@ -187,9 +187,10 @@ function CustomerLayout() {
             <h2 className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-violet-300">Explore</h2>
             <div className="mt-4 flex flex-col gap-3 text-sm text-white/65">
               <Link to="/products" className="transition hover:text-white">Shop all products</Link>
-              <Link to="/products?category=Electronics" className="transition hover:text-white">Electronics</Link>
-              <Link to="/products?category=Groceries" className="transition hover:text-white">Groceries</Link>
-              <Link to="/products?category=Home%20%26%20Kitchen" className="transition hover:text-white">Home & Kitchen</Link>
+              <Link to="/electronics" className="transition hover:text-white">Electronics</Link>
+              <Link to="/groceries" className="transition hover:text-white">Groceries</Link>
+              <Link to="/home-kitchen" className="transition hover:text-white">Home & Kitchen</Link>
+              <Link to="/fashion" className="transition hover:text-white">Fashion</Link>
             </div>
           </div>
           <div>
