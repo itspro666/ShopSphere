@@ -720,3 +720,7 @@ These apply to every phase:
 - Expanded the Redis Testcontainers integration coverage to use independent Redis clients representing the Product, Order, and Payment service instances, sharing the same token-version store.
 - Added an authentication-filter regression test that accepts the issued token before revocation, expects HTTP 401 from every service filter after the shared version increment, and accepts a newly issued token afterward.
 - This is automated test source only. It has not been executed in this work session; Docker/Testcontainers availability and the existing CI result must not be represented as a local test run. Redis restart/persistence and password-change transaction acceptance remain outstanding. Phase 1 remains IN PROGRESS.
+
+### Administrator TOTP replay-guard regression coverage (2026-12-09)
+- Added focused tests for the Redis atomic replay claim, exact three-minute claim TTL, duplicate-step rejection, null/unconfirmed claim rejection, and Redis-unavailable fail-closed behavior.
+- Test source has not been executed in this work session. CI is the next verification gate; Redis durability/restart and end-to-end MFA transaction acceptance remain pending. Phase 1 remains IN PROGRESS.
