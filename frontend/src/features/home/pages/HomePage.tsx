@@ -13,6 +13,7 @@
   ShoppingBasket,
   Truck,
 } from 'lucide-react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../../auth/AuthContext'
@@ -99,6 +100,7 @@ const formatPrice = (price: number) =>
   }).format(price)
 
 function HomePage() {
+  const [activeHeroCategory, setActiveHeroCategory] = useState('Electronics')
   const { user, isAuthenticated } = useAuth()
   const { data: products, isLoading, isError } = useProducts()
   const { data: categories } = useCategories()
@@ -135,7 +137,7 @@ function HomePage() {
 
   return (
     <div className="overflow-hidden bg-[#fbf9fd] text-[#17171c]">
-      <HeroCarousel categoryFor={actualCategory} />
+      <HeroCarousel categoryFor={actualCategory} onActiveCategoryChange={setActiveHeroCategory} />
 
       {/* CATEGORY SHORTCUTS â€” icons and labels mirror the reference */}
       <section className="mx-auto max-w-[1500px] px-5 pt-1 sm:px-8 lg:px-10">
@@ -144,7 +146,7 @@ function HomePage() {
             <Link
               key={name}
               to={`/products?category=${encodeURIComponent(actualCategory(name))}`}
-              className={`group flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-[1.1rem] px-2 py-2.5 text-center transition duration-300 ${index === 0 ? 'bg-gradient-to-br from-[#777684] to-[#20202a] text-white shadow-[0_8px_18px_rgba(28,26,38,0.2)]' : 'text-[#17171c] hover:bg-[#f0edf7]'}`}
+              className={`group flex min-h-[76px] flex-col items-center justify-center gap-2 rounded-[1.1rem] px-2 py-2.5 text-center transition duration-300 ${name === activeHeroCategory ? 'bg-gradient-to-br from-[#777684] to-[#20202a] text-white shadow-[0_8px_18px_rgba(28,26,38,0.2)]' : 'text-[#17171c] hover:bg-[#f0edf7]'}`}
             >
               <Icon size={23} strokeWidth={1.8} />
               <span className="text-[10px] font-bold leading-4 sm:text-xs">{name}</span>
