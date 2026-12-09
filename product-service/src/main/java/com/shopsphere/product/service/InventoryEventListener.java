@@ -5,7 +5,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.shopsphere.common.events.EventEnvelope;
 import com.shopsphere.common.events.KafkaTopics;
 import com.shopsphere.common.outbox.OutboxService;
-import com.shopsphere.common.outbox.ProcessedEvent;
 import com.shopsphere.common.outbox.ProcessedEventRepository;
 import com.shopsphere.product.domain.InventoryReservation;
 import com.shopsphere.product.domain.Product;
@@ -19,6 +18,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 
 @Component
 public class InventoryEventListener {
@@ -44,7 +44,12 @@ public class InventoryEventListener {
     @Transactional
     public void onOrderEvent(String raw) throws Exception {
         EventEnvelope event = mapper.readValue(raw, EventEnvelope.class);
-        if (processed.existsById(event.eventId())) return;
+        validateEnvelope(event);
+        validateAggregateReference(event);
+        // Claim atomically in this transaction before applying inventory changes.
+        // A competing delivery blocks on the processed-event primary key and observes
+        // zero rows after the first transaction commits.
+        if (processed.claim(event.eventId()) == 0) return;
 
         switch (event.type()) {
             case "OrderPlaced" -> reserve(event);
@@ -52,7 +57,31 @@ public class InventoryEventListener {
             case "OrderCancelled" -> finish(event, true);
             default -> { }
         }
-        processed.save(new ProcessedEvent(event.eventId()));
+    }
+
+    private void validateEnvelope(EventEnvelope event) {
+        if (event == null || event.eventId() == null || event.eventId().isBlank()
+                || event.eventId().length() > 36 || event.aggregateId() == null
+                || event.aggregateId().isBlank() || event.aggregateId().length() > 100
+                || event.type() == null || event.type().isBlank() || event.type().length() > 80
+                || event.payload() == null || !event.payload().isObject()) {
+            throw new IllegalArgumentException("Order event envelope is missing a valid ID, type, aggregate, or object payload");
+        }
+        event.requireSupportedSchemaVersion();
+    }
+
+    private void validateAggregateReference(EventEnvelope event) {
+        if (!"OrderPlaced".equals(event.type())
+                && !"OrderConfirmed".equals(event.type())
+                && !"OrderCancelled".equals(event.type())) {
+            return;
+        }
+        String payloadOrderId = event.payload().path("orderId").asText("");
+        if (payloadOrderId.isBlank() || payloadOrderId.length() > 36
+                || !event.aggregateId().equals(payloadOrderId)) {
+            throw new IllegalArgumentException(
+                    "Order event aggregate ID must exactly match its payload orderId");
+        }
     }
 
     private void reserve(EventEnvelope event) {
@@ -60,23 +89,41 @@ public class InventoryEventListener {
         if (reservations.findByOrderId(orderId).isPresent()) return;
 
         JsonNode items = event.payload().path("items");
-        List<JsonNode> orderedItems = new ArrayList<>();
-        items.forEach(orderedItems::add);
-        orderedItems.sort(Comparator.comparing(item -> item.path("productId").asText()));
+        Map<String, Integer> requestedQuantities = new TreeMap<>();
+        String failure = null;
+        if (!items.isArray() || items.isEmpty()) {
+            failure = "Order contains no valid inventory items";
+        } else {
+            for (JsonNode item : items) {
+                String productId = item.path("productId").asText("").trim();
+                int quantity = item.path("quantity").asInt(0);
+                if (productId.isBlank() || quantity < 1) {
+                    failure = "Order contains an invalid product or quantity";
+                    break;
+                }
+                try {
+                    requestedQuantities.merge(productId, quantity, Math::addExact);
+                } catch (ArithmeticException overflow) {
+                    failure = "Requested quantity is too large for product: " + productId;
+                    break;
+                }
+            }
+        }
 
         List<Product> lockedProducts = new ArrayList<>();
         List<Integer> quantities = new ArrayList<>();
-        String failure = null;
-        for (JsonNode item : orderedItems) {
-            String productId = item.path("productId").asText();
-            int quantity = item.path("quantity").asInt();
-            Product product = products.findLockedById(productId).orElse(null);
-            if (product == null || !product.isActive() || quantity < 1 || product.getAvailableStock() < quantity) {
-                failure = "Product unavailable or insufficient stock: " + productId;
-                break;
+        if (failure == null) {
+            for (Map.Entry<String, Integer> requested : requestedQuantities.entrySet()) {
+                String productId = requested.getKey();
+                int quantity = requested.getValue();
+                Product product = products.findLockedById(productId).orElse(null);
+                if (product == null || !product.isActive() || product.getAvailableStock() < quantity) {
+                    failure = "Product unavailable or insufficient stock: " + productId;
+                    break;
+                }
+                lockedProducts.add(product);
+                quantities.add(quantity);
             }
-            lockedProducts.add(product);
-            quantities.add(quantity);
         }
 
         if (failure != null) {
@@ -105,10 +152,29 @@ public class InventoryEventListener {
 
     private void finish(EventEnvelope event, boolean release) {
         InventoryReservation reservation = reservations.findLockedByOrderId(event.aggregateId()).orElse(null);
-        if (reservation == null) return;
+        // A cancellation after InventoryRejected legitimately has no reservation.
+        // Confirmation, however, is only valid after InventoryReserved and must not
+        // silently confirm an order whose stock reservation is missing.
+        if (reservation == null) {
+            if (release) return;
+            throw new IllegalStateException("Cannot confirm order without an inventory reservation: " + event.aggregateId());
+        }
+
         String status = reservation.getStatus();
-        if (!InventoryReservation.RESERVED.equals(status) &&
-                !InventoryReservation.EXPIRY_PENDING.equals(status)) return;
+        if (InventoryReservation.CONFIRMED.equals(status)) {
+            if (release) {
+                throw new IllegalStateException("Cannot release inventory after its reservation was confirmed");
+            }
+            return;
+        }
+        if (InventoryReservation.RELEASED.equals(status)) {
+            if (release) return;
+            throw new IllegalStateException("Cannot confirm an inventory reservation that was already released");
+        }
+        if (!InventoryReservation.RESERVED.equals(status)
+                && !InventoryReservation.EXPIRY_PENDING.equals(status)) {
+            throw new IllegalStateException("Inventory reservation has an unsupported state: " + status);
+        }
 
         if (release) {
             var orderedItems = reservation.getItems().stream()

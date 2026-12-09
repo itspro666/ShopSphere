@@ -54,6 +54,9 @@ spring:
       mail.smtp.starttls.required: true
 app:
   environment: "${APP_ENV:development}"
+  security:
+    # Trust CF-Connecting-IP only when the service is reachable exclusively through the Cloudflare-backed gateway.
+    auth-rate-limit-trust-cf-connecting-ip: "${AUTH_RATE_LIMIT_TRUST_CLOUDFLARE_IP:false}"
   admin-bootstrap:
     enabled: ${ADMIN_BOOTSTRAP_ENABLED:false}
     email: "${ADMIN_BOOTSTRAP_EMAIL:}"
@@ -74,6 +77,8 @@ app:
     account-sid: "${TWILIO_ACCOUNT_SID:}"
     auth-token: "${TWILIO_AUTH_TOKEN:}"
     from: "${TWILIO_FROM:}"
+  admin-mfa:
+    encryption-key: "${ADMIN_MFA_ENCRYPTION_KEY:}"
   otp:
     hmac-secret: "${OTP_HMAC_SECRET}"
   oauth2:
@@ -86,6 +91,11 @@ app:
     facebook:
       client-id: "${FACEBOOK_CLIENT_ID:}"
       client-secret: "${FACEBOOK_CLIENT_SECRET:}"
+  whatsapp:
+    business-phone: "${WHATSAPP_BUSINESS_PHONE:}"
+    phone-number-id: "${WHATSAPP_PHONE_NUMBER_ID:}"
+    webhook-verify-token: "${WHATSAPP_WEBHOOK_VERIFY_TOKEN:}"
+    app-secret: "${WHATSAPP_APP_SECRET:}"
 management:
   endpoints:
     web:

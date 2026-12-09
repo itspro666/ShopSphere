@@ -8,14 +8,22 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
+import java.util.Collection;
+import java.util.List;
 
 public interface PaymentRepository extends JpaRepository<PaymentRecord, String> {
 
     Optional<PaymentRecord> findByOrderId(String orderId);
 
+    List<PaymentRecord> findTop100ByRefundStatusInOrderByCreatedAtDesc(Collection<String> statuses);
+
     Optional<PaymentRecord> findByOrderIdAndUserId(String orderId, String userId);
 
     Optional<PaymentRecord> findByProviderOrderId(String providerOrderId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from PaymentRecord p where p.orderId = :orderId")
+    Optional<PaymentRecord> findLockedByOrderId(@Param("orderId") String orderId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from PaymentRecord p where p.orderId = :orderId and p.userId = :userId")
@@ -23,6 +31,10 @@ public interface PaymentRepository extends JpaRepository<PaymentRecord, String> 
             @Param("orderId") String orderId,
             @Param("userId") String userId
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select p from PaymentRecord p where p.providerPaymentId = :providerPaymentId")
+    Optional<PaymentRecord> findLockedByProviderPaymentId(@Param("providerPaymentId") String providerPaymentId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select p from PaymentRecord p where p.providerOrderId = :providerOrderId")

@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.access.prepost.PreAuthorize;
 
 @RestController
 @RequestMapping("/api/orders")
@@ -54,6 +55,17 @@ public class OrderController {
             @Valid @RequestBody CheckoutRequest request
     ) {
         return service.checkout(request.paymentMethod(), request.delivery(), request.deliveryAddress(), key, authorization);
+    }
+
+    @GetMapping("/admin")
+    @PreAuthorize("hasRole('ADMIN')")
+    public OrderHistoryPage adminHistory(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String paymentMethod
+    ) {
+        return service.adminHistory(page, size, status, paymentMethod);
     }
 
     @GetMapping

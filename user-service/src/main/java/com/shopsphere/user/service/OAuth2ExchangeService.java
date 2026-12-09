@@ -1,7 +1,7 @@
 package com.shopsphere.user.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.shopsphere.user.api.AuthDtos.AuthResponse;
+import com.shopsphere.user.api.AuthDtos.LoginResult;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -15,7 +15,7 @@ public class OAuth2ExchangeService {
         this.mapper = mapper;
     }
 
-    public AuthResponse exchange(String code) {
+    public LoginResult exchange(String code) {
         if (code == null || !code.matches("[A-Za-z0-9_-]{40,50}")) {
             throw new IllegalArgumentException("Invalid or expired sign-in code.");
         }
@@ -25,7 +25,7 @@ public class OAuth2ExchangeService {
             throw new IllegalArgumentException("Invalid or expired sign-in code.");
         }
         try {
-            return mapper.readValue(payload, AuthResponse.class);
+            return mapper.readValue(payload, LoginResult.class);
         } catch (Exception exception) {
             throw new IllegalStateException("Unable to complete social sign-in.", exception);
         }

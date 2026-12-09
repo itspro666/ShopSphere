@@ -4,6 +4,7 @@ import CustomerLayout from '../layouts/CustomerLayout'
 import AdminLayout from '../layouts/AdminLayout'
 
 import HomePage from '../../features/home/pages/HomePage'
+import CategoryLandingPage from '../../features/home/pages/CategoryLandingPage'
 import ProductsPage from '../../features/products/pages/ProductsPage'
 import ProductDetailPage from '../../features/products/pages/ProductDetailPage'
 import CartPage from '../../features/cart/pages/CartPage'
@@ -16,19 +17,28 @@ import RegisterPage from '../../features/auth/pages/RegisterPage'
 import LoginPage from '../../features/auth/pages/LoginPage'
 import ForgotPasswordPage from '../../features/auth/pages/ForgotPasswordPage'
 import OAuthCallbackPage from '../../features/auth/pages/OAuthCallbackPage'
+import AdminMfaPage from '../../features/auth/pages/AdminMfaPage'
 
 import ProtectedRoute from '../../features/auth/ProtectedRoute'
 import AdminDashboardPage from '../../features/admin/pages/AdminDashboardPage'
 import AdminProductsPage from '../../features/admin/pages/AdminProductsPage'
+import AdminOrdersPage from '../../features/admin/pages/AdminOrdersPage'
+import AdminInventoryPage from '../../features/admin/pages/AdminInventoryPage'
+import AdminSecurityPage from '../../features/admin/pages/AdminSecurityPage'
 import AdminModulePlaceholder from '../../features/admin/pages/AdminModulePlaceholder'
 import AccountScopedPage from '../providers/AccountScopedPage'
 
 export const router = createBrowserRouter([
+  { path: '/admin-mfa', element: <AdminMfaPage /> },
   {
     path: '/',
     element: <CustomerLayout />,
     children: [
       { index: true, element: <HomePage /> },
+      { path: 'electronics', element: <CategoryLandingPage category="electronics" /> },
+      { path: 'fashion', element: <CategoryLandingPage category="fashion" /> },
+      { path: 'groceries', element: <CategoryLandingPage category="groceries" /> },
+      { path: 'home-kitchen', element: <CategoryLandingPage category="home-kitchen" /> },
       { path: 'products', element: <ProductsPage /> },
       { path: 'products/:id', element: <ProductDetailPage /> },
       { path: 'cart', element: <CartPage /> },
@@ -56,24 +66,9 @@ export const router = createBrowserRouter([
         children: [
           { index: true, element: <AdminDashboardPage /> },
           { path: 'products', element: <AdminProductsPage /> },
-          {
-            path: 'inventory',
-            element: (
-              <AdminModulePlaceholder
-                title="Inventory"
-                description="Stock visibility and inventory operations."
-              />
-            ),
-          },
-          {
-            path: 'orders',
-            element: (
-              <AdminModulePlaceholder
-                title="Orders"
-                description="Order processing and fulfilment operations."
-              />
-            ),
-          },
+          { path: 'security', element: <AdminSecurityPage /> },
+          { path: 'inventory', element: <AdminInventoryPage /> },
+          { path: 'orders', element: <AdminOrdersPage /> },
           {
             path: 'users',
             element: (

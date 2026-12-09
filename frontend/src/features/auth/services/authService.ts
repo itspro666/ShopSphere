@@ -8,6 +8,12 @@ import type {
     ResetPasswordRequest,
     ChangePasswordRequest,
     AuthResponse,
+    LoginResult,
+    AdminMfaTicketRequest,
+    AdminMfaCodeRequest,
+    AdminMfaEnrollmentStart,
+    AdminMfaCompletion,
+    AdminMfaRecoveryCodes,
     ApiMessage,
     OAuthProviderAvailability,
     OAuthExchangeRequest,
@@ -38,8 +44,8 @@ export const authService = {
 
     async login(
         request: LoginRequest,
-    ): Promise<AuthResponse> {
-        const response = await api.post<AuthResponse>(
+    ): Promise<LoginResult> {
+        const response = await api.post<LoginResult>(
             '/api/auth/login',
             request,
         )
@@ -74,8 +80,28 @@ export const authService = {
         return response.data
     },
 
-    async exchangeOAuthCode(request: OAuthExchangeRequest): Promise<AuthResponse> {
-        const response = await api.post<AuthResponse>('/api/auth/oauth/exchange', request)
+    async exchangeOAuthCode(request: OAuthExchangeRequest): Promise<LoginResult> {
+        const response = await api.post<LoginResult>('/api/auth/oauth/exchange', request)
+        return response.data
+    },
+
+    async startAdminMfaEnrollment(request: AdminMfaTicketRequest): Promise<AdminMfaEnrollmentStart> {
+        const response = await api.post<AdminMfaEnrollmentStart>('/api/auth/admin-mfa/enroll/start', request)
+        return response.data
+    },
+
+    async confirmAdminMfaEnrollment(request: AdminMfaCodeRequest): Promise<AdminMfaCompletion> {
+        const response = await api.post<AdminMfaCompletion>('/api/auth/admin-mfa/enroll/confirm', request)
+        return response.data
+    },
+
+    async completeAdminMfaChallenge(request: AdminMfaCodeRequest): Promise<AdminMfaCompletion> {
+        const response = await api.post<AdminMfaCompletion>('/api/auth/admin-mfa/challenge', request)
+        return response.data
+    },
+
+    async regenerateAdminRecoveryCodes(): Promise<AdminMfaRecoveryCodes> {
+        const response = await api.post<AdminMfaRecoveryCodes>('/api/auth/admin-mfa/recovery-codes/regenerate')
         return response.data
     },
 

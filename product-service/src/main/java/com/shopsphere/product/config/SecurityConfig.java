@@ -59,6 +59,10 @@ public class SecurityConfig {
                                 "/api/ai/health"
                         ).permitAll()
 
+                        // Protect administrative catalogue routes before broader public GET matchers.
+                        .requestMatchers("/api/products/admin", "/api/products/admin/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/products").hasRole("ADMIN")
+
                         // Public product browsing and immutable, server-hosted catalogue images.
                         .requestMatchers(HttpMethod.GET, "/media/**").permitAll()
                         .requestMatchers(
