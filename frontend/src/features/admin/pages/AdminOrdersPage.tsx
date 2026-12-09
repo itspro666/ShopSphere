@@ -18,6 +18,8 @@ function AdminOrdersPage() {
   const [data, setData] = useState<AdminOrderPage | null>(null)
   const [selected, setSelected] = useState<AdminOrder | null>(null)
   const [page, setPage] = useState(0)
+  const [status, setStatus] = useState('')
+  const [paymentMethod, setPaymentMethod] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
@@ -25,13 +27,16 @@ function AdminOrdersPage() {
     setLoading(true)
     setError('')
     try {
-      setData(await adminService.getOrders(page, 20))
+      setData(await adminService.getOrders(page, 20, {
+        status: status || undefined,
+        paymentMethod: paymentMethod || undefined,
+      }))
     } catch {
       setError('Could not load orders. Confirm your ADMIN session and the Order Service health.')
     } finally {
       setLoading(false)
     }
-  }, [page])
+  }, [page, status, paymentMethod])
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void load() }, 0)
@@ -51,6 +56,30 @@ function AdminOrdersPage() {
 
       {error && <div className="admin-result error" role="alert"><AlertCircle size={14} style={{ verticalAlign: 'middle', marginRight: 7 }} />{error}</div>}
       <section className="admin-panel">
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'end', gap: 12, marginBottom: 16 }}>
+          <label style={{ display: 'grid', gap: 6, color: '#a9b9cb', fontSize: 12 }}>
+            ORDER STATUS
+            <select aria-label="Filter orders by status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(0) }}
+              style={{ minWidth: 190, padding: '9px 10px', borderRadius: 8, border: '1px solid #2a3b52', background: '#101b2b', color: '#e5edf7' }}>
+              <option value="">All statuses</option>
+              <option value="PENDING_INVENTORY">Checking inventory</option>
+              <option value="PAYMENT_PENDING">Payment pending</option>
+              <option value="AWAITING_PAYMENT">Awaiting payment</option>
+              <option value="CONFIRMED">Confirmed</option>
+              <option value="CANCELLED">Cancelled</option>
+            </select>
+          </label>
+          <label style={{ display: 'grid', gap: 6, color: '#a9b9cb', fontSize: 12 }}>
+            PAYMENT METHOD
+            <select aria-label="Filter orders by payment method" value={paymentMethod} onChange={(event) => { setPaymentMethod(event.target.value); setPage(0) }}
+              style={{ minWidth: 160, padding: '9px 10px', borderRadius: 8, border: '1px solid #2a3b52', background: '#101b2b', color: '#e5edf7' }}>
+              <option value="">All methods</option>
+              <option value="COD">Cash on delivery</option>
+              <option value="RAZORPAY">Razorpay</option>
+            </select>
+          </label>
+          {(status || paymentMethod) && <button className="admin-secondary-btn" onClick={() => { setStatus(''); setPaymentMethod(''); setPage(0) }}>Clear filters</button>}
+        </div>
         <div className="admin-panel-head">
           <div><div className="admin-panel-title">Order queue</div><div className="admin-panel-caption">{data ? `${data.totalElements.toLocaleString('en-IN')} records · newest first` : 'Live records from order-service'}</div></div>
           <span className="admin-stock-pill ok"><ShieldCheck size={12} /> READ-ONLY</span>

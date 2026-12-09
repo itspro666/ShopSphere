@@ -147,10 +147,14 @@ public class OrderService {
     }
 
     @Transactional(readOnly = true)
-    public OrderHistoryPage adminHistory(int page, int size) {
+    public OrderHistoryPage adminHistory(int page, int size, String status, String paymentMethod) {
         if (page < 0) throw new IllegalArgumentException("Page must be zero or greater");
         if (size < 1) throw new IllegalArgumentException("Page size must be at least 1");
-        Page<CustomerOrder> orders = repo.findAllByOrderByCreatedAtDescIdDesc(
+        String normalizedStatus = normalizeAdminStatus(status);
+        String normalizedPaymentMethod = normalizeAdminPaymentMethod(paymentMethod);
+        Page<CustomerOrder> orders = repo.findAdminOrders(
+                normalizedStatus,
+                normalizedPaymentMethod,
                 PageRequest.of(page, Math.min(size, MAX_HISTORY_PAGE_SIZE)));
         return new OrderHistoryPage(
                 orders.getContent().stream().map(this::view).toList(),
@@ -160,6 +164,25 @@ public class OrderService {
                 orders.getTotalPages(),
                 orders.isLast()
         );
+    }
+
+    private String normalizeAdminStatus(String status) {
+        if (status == null || status.isBlank()) return null;
+        String normalized = status.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!Set.of("PENDING_INVENTORY", "PAYMENT_PENDING", "AWAITING_PAYMENT", "CONFIRMED", "CANCELLED")
+                .contains(normalized)) {
+            throw new IllegalArgumentException("Unsupported order status filter");
+        }
+        return normalized;
+    }
+
+    private String normalizeAdminPaymentMethod(String paymentMethod) {
+        if (paymentMethod == null || paymentMethod.isBlank()) return null;
+        String normalized = paymentMethod.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!Set.of("COD", "RAZORPAY").contains(normalized)) {
+            throw new IllegalArgumentException("Unsupported payment method filter");
+        }
+        return normalized;
     }
 
     @Transactional(readOnly = true)
@@ -341,6 +364,8 @@ public class OrderService {
     private OrderView view(CustomerOrder order) {
         return new OrderView(
                 order.getId(),
+                order.getUserId(),
+                order.getUserEmail(),
                 order.getStatus(),
                 order.getPaymentMethod(),
                 order.getTotalAmount(),

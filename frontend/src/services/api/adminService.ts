@@ -135,6 +135,11 @@ export interface AdminOrder {
   } | null
 }
 
+export interface AdminOrderFilters {
+  status?: string
+  paymentMethod?: string
+}
+
 export interface AdminOrderPage {
   content: AdminOrder[]
   page: number
@@ -145,8 +150,10 @@ export interface AdminOrderPage {
 }
 
 export const adminService = {
-  async getOrders(page = 0, size = 20): Promise<AdminOrderPage> {
-    const response = await api.get<AdminOrderPage>('/api/orders/admin', { params: { page, size } })
+  async getOrders(page = 0, size = 20, filters: AdminOrderFilters = {}): Promise<AdminOrderPage> {
+    const response = await api.get<AdminOrderPage>('/api/orders/admin', {
+      params: { page, size, ...filters },
+    })
     return response.data
   },
   async getProducts(params: AdminProductQuery = {}): Promise<AdminProductPage> {

@@ -61,9 +61,11 @@ public class OrderController {
     @PreAuthorize("hasRole('ADMIN')")
     public OrderHistoryPage adminHistory(
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String paymentMethod
     ) {
-        return service.adminHistory(page, size);
+        return service.adminHistory(page, size, status, paymentMethod);
     }
 
     @GetMapping
