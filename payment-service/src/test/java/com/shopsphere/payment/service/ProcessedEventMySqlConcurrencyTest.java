@@ -5,6 +5,9 @@ import com.shopsphere.common.events.KafkaTopics;
 import com.shopsphere.common.outbox.OutboxService;
 import com.shopsphere.common.outbox.ProcessedEventRepository;
 import com.shopsphere.payment.domain.PaymentRecord;
+import com.shopsphere.payment.domain.NotificationOutboxMessage;
+import com.shopsphere.payment.repo.NotificationOutboxRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
 import com.shopsphere.payment.repo.PaymentRepository;
 import com.shopsphere.payment.repo.RefundReconciliationAuditRepository;
 import org.junit.jupiter.api.Test;
@@ -63,12 +66,63 @@ class ProcessedEventMySqlConcurrencyTest {
     private PaymentRepository payments;
 
     @Autowired
+    private NotificationOutboxRepository notificationOutbox;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
     private PlatformTransactionManager transactionManager;
 
     private TransactionTemplate newIndependentTransaction() {
         TransactionTemplate transactions = new TransactionTemplate(transactionManager);
         transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         return transactions;
+    }
+
+
+    @Test
+    void expiredNotificationClaimCannotBeFinalizedByThePreviousWorker() {
+        String id = UUID.randomUUID().toString();
+        NotificationOutboxMessage notification = new NotificationOutboxMessage(
+                "customer@example.com", "Order confirmed", "Order details");
+        notificationOutbox.saveAndFlush(notification);
+
+        TransactionTemplate transactions = newIndependentTransaction();
+        String firstToken = transactions.execute(status ->
+                notificationOutbox.lockNextDue().orElseThrow().claim());
+
+        assertNotNull(firstToken);
+        jdbcTemplate.update("""
+                UPDATE notification_outbox
+                SET next_attempt_at = CURRENT_TIMESTAMP(6) - INTERVAL 1 SECOND
+                WHERE id = ?
+                """, notification.getId());
+
+        String secondToken = transactions.execute(status ->
+                notificationOutbox.lockNextDue().orElseThrow().claim());
+        assertNotNull(secondToken);
+        assertNotEquals(firstToken, secondToken);
+
+        Boolean staleFinalized = transactions.execute(status ->
+                notificationOutbox.findLockedById(notification.getId()).orElseThrow()
+                        .markSent(firstToken));
+        assertFalse(staleFinalized);
+
+        NotificationOutboxMessage stillSending = transactions.execute(status ->
+                notificationOutbox.findLockedById(notification.getId()).orElseThrow());
+        assertEquals("SENDING", stillSending.getStatus());
+        assertEquals(secondToken, stillSending.getClaimToken());
+
+        Boolean currentFinalized = transactions.execute(status ->
+                notificationOutbox.findLockedById(notification.getId()).orElseThrow()
+                        .markSent(secondToken));
+        assertTrue(currentFinalized);
+
+        NotificationOutboxMessage sent = transactions.execute(status ->
+                notificationOutbox.findLockedById(notification.getId()).orElseThrow());
+        assertEquals("SENT", sent.getStatus());
+        assertNull(sent.getClaimToken());
     }
 
     @Test

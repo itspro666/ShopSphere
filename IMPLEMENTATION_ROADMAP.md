@@ -739,3 +739,7 @@ These apply to every phase:
 - Added a persisted per-attempt claim token and fenced SENT/RETRY/DEAD transitions against the currently stored token. A worker whose 10-minute lease expired cannot finalize or fail a row after another dispatcher has reclaimed it.
 - Added unit tests for stale completion and stale failure attempts. A new Flyway migration adds the nullable token column; existing SENDING rows remain reclaimable because their next-attempt lease remains authoritative.
 - This prevents stale database finalization but does not provide exactly-once email delivery. Provider-side duplicate behavior remains an operational limitation.
+
+### Notification claim-fencing integration coverage (2026-12-09)
+- Extended the MySQL Testcontainers concurrency suite to persist a notification claim, expire its lease, reclaim it with a second token, and prove that the first worker cannot mark the newer attempt SENT. The current token can finalize successfully and is cleared after completion.
+- This is a database-backed test of token persistence and stale-worker fencing, beyond the domain unit tests. It remains subject to the current branch CI result; it does not simulate SMTP provider delivery or prove exactly-once email behavior.
