@@ -26,11 +26,7 @@ import {
 } from '../../../services/api/phoneVerificationService'
 import ProductGrid from '../../products/components/ProductGrid'
 
-import heroProducts from '../../../assets/hero-products.jpg'
-import electronicsImage from '../../../assets/collection-electronics.jpg'
-import groceriesImage from '../../../assets/collection-groceries.jpg'
-import homeKitchenImage from '../../../assets/collection-home-kitchen.jpg'
-import fashionImage from '../../../assets/collection-fashion.jpg'
+import HeroCarousel from '../components/HeroCarousel'
 
 type CategoryCard = {
   name: string
@@ -136,66 +132,7 @@ function HomePage() {
 
   return (
     <div className="overflow-hidden bg-[#fbf9fd] text-[#17171c]">
-      {/* HERO â€” same layout, typography, gradients and product composition as the approved reference */}
-      <section className="relative isolate overflow-hidden bg-[radial-gradient(ellipse_at_65%_42%,rgba(205,177,245,0.38),transparent_37%),radial-gradient(ellipse_at_18%_90%,rgba(255,218,226,0.48),transparent_34%),linear-gradient(112deg,#fbf9fd_0%,#f1eafa_53%,#fff5f2_100%)]">
-        <div className="pointer-events-none absolute -right-28 top-8 -z-10 h-[39rem] w-[39rem] rounded-full border border-white/80" />
-        <div className="pointer-events-none absolute right-[8%] top-20 -z-10 h-[30rem] w-[30rem] rounded-full border border-white/70" />
-
-        <div className="mx-auto grid max-w-[1500px] items-center gap-2 px-5 pb-7 pt-12 sm:px-8 sm:pt-14 lg:min-h-[405px] lg:grid-cols-[0.78fr_1.22fr] lg:px-10 lg:pb-5 lg:pt-8">
-          <div className="relative z-10 max-w-[610px]">
-            <p className="text-[11px] font-extrabold uppercase tracking-[0.28em] text-[#4e4b5b]">
-              The everyday marketplace
-            </p>
-            <h1 className="mt-4 text-[clamp(3.25rem,6.2vw,5.25rem)] font-semibold leading-[0.96] tracking-[-0.075em] text-[#20202a]">
-              Find your next
-              <span className="mt-1 block bg-gradient-to-r from-violet-600 via-fuchsia-600 to-rose-500 bg-clip-text font-bold italic text-transparent">
-                good thing.
-              </span>
-            </h1>
-            <p className="mt-5 max-w-[560px] text-base leading-7 text-[#555361] sm:text-[17px] sm:leading-7">
-              Shop the latest in technology, groceries, home essentials, personal care and more â€” all in one place.
-            </p>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <Link
-                to="/products"
-                className="group inline-flex min-h-[50px] items-center gap-3 rounded-full bg-[#09090c] px-7 py-3.5 text-sm font-bold text-white shadow-[0_12px_28px_rgba(25,22,35,0.2)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#24232d]"
-              >
-                <PackageCheck size={17} className="text-white" />
-                Shop all products
-                <ArrowRight size={17} className="text-white transition-transform group-hover:translate-x-1" />
-              </Link>
-              <Link
-                to={`/products?category=${encodeURIComponent(actualCategory('Groceries'))}`}
-                className="inline-flex min-h-[50px] items-center gap-2 rounded-full border border-white/90 bg-white/85 px-7 py-3.5 text-sm font-bold text-[#17171c] shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-white"
-              >
-                Explore deals <ArrowRight size={16} />
-              </Link>
-            </div>
-            <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-2 text-xs font-medium text-[#625f6c]">
-              <span className="inline-flex items-center gap-2"><CheckCircle2 size={15} className="text-emerald-600" /> Curated everyday essentials</span>
-              <span className="inline-flex items-center gap-2"><ShieldCheck size={15} className="text-violet-600" /> Secure customer accounts</span>
-            </div>
-          </div>
-
-          <div className="relative mx-auto flex min-h-[285px] w-full max-w-[850px] items-center justify-center sm:min-h-[350px] lg:min-h-[405px]">
-            <img
-              src={heroProducts}
-              alt="Premium laptop and wireless headphones"
-              className="relative z-10 h-full max-h-[405px] w-full object-contain object-center"
-            />
-            
-            <div className="absolute bottom-[1%] left-[25%] z-20 rounded-full border border-white/80 bg-white/80 px-5 py-2.5 text-[11px] font-semibold text-[#575362] shadow-lg backdrop-blur-xl">
-              Everyday finds, thoughtfully brought together
-            </div>
-            <div className="absolute bottom-[13%] right-[4%] z-20 hidden items-center gap-2 sm:flex" aria-label="Featured slides">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#17171c]" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#b9b5c3]" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#b9b5c3]" />
-              <span className="h-2.5 w-2.5 rounded-full bg-[#b9b5c3]" />
-            </div>
-          </div>
-        </div>
-      </section>
+      <HeroCarousel categoryFor={actualCategory} />
 
       {/* CATEGORY SHORTCUTS â€” icons and labels mirror the reference */}
       <section className="mx-auto max-w-[1500px] px-5 pt-1 sm:px-8 lg:px-10">
