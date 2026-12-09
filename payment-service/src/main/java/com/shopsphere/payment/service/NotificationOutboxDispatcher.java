@@ -38,7 +38,7 @@ public class NotificationOutboxDispatcher {
                 // Network I/O is deliberately outside the database transaction.
                 notifier.notify(claimed.getRecipient(), claimed.getSubject(), claimed.getBody());
                 transaction.executeWithoutResult(status -> repository.findLockedById(claimed.getId())
-                        .ifPresent(NotificationOutboxMessage::markSent));
+                        .ifPresent(message -> message.markSent(claimed.getClaimToken())));
             } catch (Exception ex) {
                 String safeCode = ex.getClass().getSimpleName();
                 transaction.executeWithoutResult(status -> repository.findLockedById(claimed.getId())
