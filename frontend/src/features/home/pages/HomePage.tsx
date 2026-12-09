@@ -1,5 +1,8 @@
+import { useEffect, useState } from 'react'
 import {
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   ArrowUpRight,
   CheckCircle2,
   House,
@@ -118,6 +121,20 @@ const formatPrice = (price: number) =>
 
 function HomePage() {
   const { user, isAuthenticated } = useAuth()
+  const [activeHeroIndex, setActiveHeroIndex] = useState(0)
+  const [isHeroPaused, setIsHeroPaused] = useState(false)
+  const activeHero = promoCategories[activeHeroIndex]
+
+  useEffect(() => {
+    if (isHeroPaused) return
+    const intervalId = window.setInterval(() => {
+      setActiveHeroIndex((current) => (current + 1) % promoCategories.length)
+    }, 6000)
+    return () => window.clearInterval(intervalId)
+  }, [isHeroPaused])
+
+  const showPreviousHero = () => setActiveHeroIndex((current) => (current - 1 + promoCategories.length) % promoCategories.length)
+  const showNextHero = () => setActiveHeroIndex((current) => (current + 1) % promoCategories.length)
   const { data: products, isLoading, isError } = useProducts()
   const { data: categories } = useCategories()
 
@@ -154,85 +171,69 @@ function HomePage() {
   return (
     <div className="overflow-hidden bg-[#fbfaff] text-[#17171c]">
       <section
-        aria-label="Shop by featured category"
-        className="mx-auto grid max-w-[1900px] grid-cols-1 gap-3 px-3 py-3 sm:px-4 lg:grid-cols-2 lg:gap-3 lg:px-4 lg:py-3"
+        aria-label="Featured shopping categories"
+        className="mx-auto max-w-[1900px] px-3 py-3 sm:px-4 lg:px-4 lg:py-3"
+        onMouseEnter={() => setIsHeroPaused(true)}
+        onMouseLeave={() => setIsHeroPaused(false)}
       >
-        {promoCategories.map((category, index) => {
-          const Icon = category.icon
-          const categoryUrl = `/products?category=${encodeURIComponent(actualCategory(category.name))}`
-
-          return (
-            <article
-              key={category.name}
-              className={`shop-hero-card shop-hero-card--${category.theme} relative isolate flex min-h-[330px] overflow-hidden rounded-[1.35rem] border border-white/80 shadow-[0_5px_14px_rgba(31,25,45,0.12)] sm:min-h-[350px] lg:min-h-[345px] xl:min-h-[360px]`}
-            >
-              <div className="pointer-events-none absolute inset-0 -z-20" />
-              <div className="shop-hero-glow pointer-events-none absolute -right-8 top-[-35%] -z-10 h-[115%] w-[62%] rounded-full border border-white/50" />
-              <div className="shop-hero-copy relative z-20 flex w-[62%] flex-col items-start px-5 py-6 sm:px-6 sm:py-7 lg:w-[58%] lg:px-6 lg:py-7 xl:px-7">
-                <p className="text-[10px] font-extrabold uppercase tracking-[0.2em] sm:text-[11px]">
-                  {category.eyebrow}
-                </p>
-                <h2 className="mt-3 text-[clamp(2rem,3vw,3.15rem)] font-semibold leading-[0.98] tracking-[-0.065em] text-[#17171c]">
-                  {category.headline}
-                  <span className="mt-0.5 block font-bold italic">{category.accent}</span>
-                </h2>
-                <p className="mt-3 max-w-[390px] text-[12px] leading-[1.55] text-[#393744] sm:text-[13px] lg:text-[12px] xl:text-[13px]">
-                  {category.description}
-                </p>
-
-                <div className="mt-5 flex flex-wrap gap-2">
-                  <Link
-                    to={categoryUrl}
-                    className="inline-flex min-h-10 items-center gap-2 rounded-full bg-[#09090c] px-4 py-2 text-[11px] font-bold text-white shadow-[0_5px_12px_rgba(20,18,28,0.18)] transition hover:-translate-y-0.5 hover:bg-[#282631] sm:px-5"
-                  >
-                    <Icon size={15} />
-                    {category.primaryLabel}
-                    <ArrowRight size={14} />
-                  </Link>
-                  <Link
-                    to={categoryUrl}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-white/90 bg-white/90 px-4 py-2 text-[11px] font-bold text-[#17171c] shadow-sm transition hover:-translate-y-0.5 hover:bg-white sm:px-5"
-                  >
-                    {category.secondaryLabel}
-                    <ArrowRight size={14} />
-                  </Link>
-                </div>
-
-                <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-5 text-[10px] font-semibold text-[#3f3c48] sm:text-[11px]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <CheckCircle2 size={15} className="shrink-0 text-emerald-600" />
-                    {category.benefitOne}
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <ShieldCheck size={15} className="shrink-0 text-violet-700" />
-                    {category.benefitTwo}
-                  </span>
-                </div>
-              </div>
-
-              <div className="shop-hero-art pointer-events-none absolute inset-y-0 right-0 z-0 w-[58%] sm:w-[60%] lg:w-[62%]">
-                <img
-                  src={category.image}
-                  alt={category.imageAlt}
-                  className="h-full w-full object-cover object-center"
-                />
-              </div>
-
-              <div className="pointer-events-none absolute bottom-4 right-[17%] z-20 hidden max-w-[45%] rounded-full border border-white/80 bg-white/90 px-4 py-2 text-center text-[10px] font-semibold text-[#4d4956] shadow-md backdrop-blur sm:block">
-                {category.caption}
-              </div>
-
-              <div className="pointer-events-none absolute bottom-4 right-4 z-20 flex items-center gap-1.5 rounded-full border border-white/80 bg-white/80 px-2.5 py-2 shadow-md backdrop-blur" aria-hidden="true">
-                {[0, 1, 2, 3].map((dot) => (
-                  <span
-                    key={dot}
-                    className={`h-2.5 rounded-full ${dot === index ? 'w-5 bg-[#17171c]' : 'w-2.5 bg-[#c5c1cc]'}`}
-                  />
-                ))}
-              </div>
-            </article>
-          )
-        })}
+        <article
+          key={activeHero.name}
+          className={`shop-hero-card shop-hero-card--${activeHero.theme} shop-hero-card--single relative isolate flex min-h-[390px] overflow-hidden rounded-[1.35rem] border border-white/80 shadow-[0_5px_18px_rgba(31,25,45,0.13)] sm:min-h-[420px] lg:min-h-[440px] xl:min-h-[470px]`}
+        >
+          <div className="pointer-events-none absolute inset-0 -z-20" />
+          <div className="shop-hero-glow pointer-events-none absolute -right-8 top-[-35%] -z-10 h-[115%] w-[62%] rounded-full border border-white/50" />
+          <div className="shop-hero-copy relative z-20 flex w-[62%] flex-col items-start px-5 py-7 sm:px-8 sm:py-9 lg:w-[50%] lg:px-10 lg:py-10 xl:px-12">
+            <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] sm:text-xs">{activeHero.eyebrow}</p>
+            <h1 className="mt-4 text-[clamp(2.35rem,5vw,5rem)] font-semibold leading-[0.96] tracking-[-0.065em] text-[#17171c]">
+              {activeHero.headline}
+              <span className="mt-1 block font-bold italic">{activeHero.accent}</span>
+            </h1>
+            <p className="mt-4 max-w-[500px] text-xs leading-[1.65] text-[#393744] sm:text-sm sm:leading-6 lg:text-base">{activeHero.description}</p>
+            <div className="mt-6 flex flex-wrap gap-2.5">
+              <Link
+                to={`/products?category=${encodeURIComponent(actualCategory(activeHero.name))}`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#09090c] px-5 py-3 text-xs font-bold !text-white shadow-[0_5px_12px_rgba(20,18,28,0.18)] transition hover:-translate-y-0.5 hover:bg-[#282631] sm:px-6 sm:text-sm"
+              >
+                <activeHero.icon size={17} />
+                {activeHero.primaryLabel}
+                <ArrowRight size={15} />
+              </Link>
+              <Link
+                to={`/products?category=${encodeURIComponent(actualCategory(activeHero.name))}`}
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/90 bg-white/90 px-5 py-3 text-xs font-bold text-[#17171c] shadow-sm transition hover:-translate-y-0.5 hover:bg-white sm:px-6 sm:text-sm"
+              >
+                {activeHero.secondaryLabel}
+                <ArrowRight size={15} />
+              </Link>
+            </div>
+            <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-2 pt-7 text-[10px] font-semibold text-[#3f3c48] sm:text-xs">
+              <span className="inline-flex items-center gap-1.5"><CheckCircle2 size={16} className="shrink-0 text-emerald-600" />{activeHero.benefitOne}</span>
+              <span className="inline-flex items-center gap-1.5"><ShieldCheck size={16} className="shrink-0 text-violet-700" />{activeHero.benefitTwo}</span>
+            </div>
+          </div>
+          <div className="shop-hero-art shop-hero-art--single pointer-events-none absolute inset-y-0 right-0 z-0 w-[58%] sm:w-[62%] lg:w-[65%]">
+            <img src={activeHero.image} alt={activeHero.imageAlt} className="h-full w-full object-cover object-center" />
+          </div>
+          <div className="pointer-events-none absolute bottom-5 right-[17%] z-20 hidden max-w-[45%] rounded-full border border-white/80 bg-white/90 px-5 py-2.5 text-center text-[11px] font-semibold text-[#4d4956] shadow-md backdrop-blur sm:block">{activeHero.caption}</div>
+          <div className="absolute bottom-4 right-4 z-30 flex items-center gap-1.5 rounded-full border border-white/80 bg-white/85 px-2.5 py-2 shadow-md backdrop-blur sm:bottom-5 sm:right-5">
+            {promoCategories.map((category, index) => (
+              <button
+                key={category.name}
+                type="button"
+                aria-label={`Show ${category.name} banner`}
+                aria-pressed={activeHeroIndex === index}
+                onClick={() => setActiveHeroIndex(index)}
+                className={`h-2.5 rounded-full transition-all duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-violet-700 ${activeHeroIndex === index ? 'w-7 bg-[#17171c]' : 'w-2.5 bg-[#c5c1cc] hover:bg-[#77717f]'}`}
+              />
+            ))}
+          </div>
+          <button type="button" aria-label="Previous category" onClick={showPreviousHero} className="absolute left-3 top-1/2 z-30 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/80 bg-white/85 text-[#24212b] shadow-lg backdrop-blur transition hover:scale-105 hover:bg-white sm:left-5 sm:h-12 sm:w-12">
+            <ChevronLeft size={21} />
+          </button>
+          <button type="button" aria-label="Next category" onClick={showNextHero} className="absolute right-3 top-1/2 z-30 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border border-white/80 bg-white/85 text-[#24212b] shadow-lg backdrop-blur transition hover:scale-105 hover:bg-white sm:right-5 sm:h-12 sm:w-12">
+            <ChevronRight size={21} />
+          </button>
+        </article>
       </section>
 
       {/* LIVE PRODUCTS */}
