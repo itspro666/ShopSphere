@@ -97,7 +97,7 @@ function HeroCarousel({ categoryFor }: HeroCarouselProps) {
     touchStartX.current = event.touches[0]?.clientX ?? null
   }
 
-  const handleTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+  const handleTouchEnd = (event: TouchEvent<HTMLDivElement>) => {
     if (touchStartX.current === null) return
     const distance = (event.changedTouches[0]?.clientX ?? touchStartX.current) - touchStartX.current
     if (Math.abs(distance) > 45) {
