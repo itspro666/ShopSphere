@@ -1,0 +1,50 @@
+.shop-hero-card--electronics {
+  background:
+    radial-gradient(ellipse at 76% 44%, rgba(202, 174, 248, 0.72), transparent 47%),
+    linear-gradient(112deg, #fbf9ff 0%, #eee5fb 58%, #f8eaff 100%);
+}
+.shop-hero-card--fashion {
+  background:
+    radial-gradient(ellipse at 76% 42%, rgba(255, 184, 202, 0.72), transparent 48%),
+    linear-gradient(112deg, #fff8fa 0%, #f8e5ec 58%, #ffedf0 100%);
+}
+.shop-hero-card--groceries {
+  background:
+    radial-gradient(ellipse at 76% 42%, rgba(180, 220, 155, 0.78), transparent 48%),
+    linear-gradient(112deg, #f9fcf2 0%, #e9f3df 58%, #f7f7e7 100%);
+}
+.shop-hero-card--home {
+  background:
+    radial-gradient(ellipse at 76% 42%, rgba(231, 196, 158, 0.76), transparent 48%),
+    linear-gradient(112deg, #fffaf4 0%, #f5e7d9 58%, #fff2e7 100%);
+}
+.shop-hero-card--electronics .shop-hero-copy > p:first-child { color: #26105e; }
+.shop-hero-card--fashion .shop-hero-copy > p:first-child { color: #6e174a; }
+.shop-hero-card--groceries .shop-hero-copy > p:first-child { color: #145b25; }
+.shop-hero-card--home .shop-hero-copy > p:first-child { color: #78310d; }
+.shop-hero-card--electronics h2 span { color: #7b19df; }
+.shop-hero-card--fashion h2 span { color: #8315d5; }
+.shop-hero-card--groceries h2 span { color: #15933a; }
+.shop-hero-card--home h2 span { color: #c65a16; }
+.shop-hero-art {
+  -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.18) 9%, #000 26%);
+  mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.18) 9%, #000 26%);
+}
+.shop-hero-art img {
+  object-fit: cover;
+  object-position: center;
+}
+@media (max-width: 639px) {
+  .shop-hero-card {
+    min-height: 390px;
+  }
+  .shop-hero-copy {
+    width: 76%;
+  }
+  .shop-hero-art {
+    width: 68%;
+    opacity: .8;
+    -webkit-mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.2) 22%, #000 58%);
+    mask-image: linear-gradient(to right, transparent 0%, rgba(0,0,0,.2) 22%, #000 58%);
+  }
+}
