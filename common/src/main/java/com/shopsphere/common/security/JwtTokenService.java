@@ -8,6 +8,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Date;
 import java.util.HashSet;
@@ -180,10 +181,33 @@ public class JwtTokenService {
             );
         }
 
-        if (!(versionClaim instanceof Number versionNumber)
-                || versionNumber.longValue() < 0L) {
+        if (!(versionClaim instanceof Number versionNumber)) {
             throw new IllegalArgumentException(
                     "Access token has an invalid token version"
+            );
+        }
+
+        final long tokenVersion;
+        try {
+            // Reject fractional, overflowing, NaN, and otherwise non-integral JSON numbers.
+            tokenVersion = new BigDecimal(versionNumber.toString()).longValueExact();
+        } catch (NumberFormatException | ArithmeticException invalidVersion) {
+            throw new IllegalArgumentException(
+                    "Access token has an invalid token version",
+                    invalidVersion
+            );
+        }
+        if (tokenVersion < 0L) {
+            throw new IllegalArgumentException(
+                    "Access token has an invalid token version"
+            );
+        }
+
+        Date issuedAt = claims.getIssuedAt();
+        Date expiration = claims.getExpiration();
+        if (issuedAt == null || expiration == null || !expiration.after(issuedAt)) {
+            throw new IllegalArgumentException(
+                    "Access token is missing valid issuance or expiry timestamps"
             );
         }
 
@@ -211,8 +235,6 @@ public class JwtTokenService {
                     "Access token has invalid role claims"
             );
         }
-
-        long tokenVersion = versionNumber.longValue();
 
         if (tokenVersion != currentTokenVersion(userId)) {
             throw new IllegalArgumentException(
