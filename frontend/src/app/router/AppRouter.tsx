@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate } from 'react-router-dom'
 import CustomerLayout from '../layouts/CustomerLayout'
 import AdminLayout from '../layouts/AdminLayout'
 
+import HomePage from '../../features/home/pages/HomePage'
 import CategoryLandingPage from '../../features/home/pages/CategoryLandingPage'
 import ProductsPage from '../../features/products/pages/ProductsPage'
 import ProductDetailPage from '../../features/products/pages/ProductDetailPage'
@@ -33,7 +34,7 @@ export const router = createBrowserRouter([
     path: '/',
     element: <CustomerLayout />,
     children: [
-      { index: true, element: <CategoryLandingPage category="electronics" /> },
+      { index: true, element: <HomePage /> },
       { path: 'electronics', element: <CategoryLandingPage category="electronics" /> },
       { path: 'fashion', element: <CategoryLandingPage category="fashion" /> },
       { path: 'groceries', element: <CategoryLandingPage category="groceries" /> },
