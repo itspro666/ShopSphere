@@ -139,4 +139,42 @@ class PaymentAdminSecurityTest {
         verify(payments).resumeRefund("order-1");
     }
 
+
+    @Test
+    void everyAdministrativePaymentRouteRejectsAnonymousRequestsBeforeServiceInvocation() throws Exception {
+        var requests = java.util.List.of(
+                get("/api/admin/payments/order-1/reconciliation-audit"),
+                post("/api/admin/payments/order-1/reconcile"),
+                get("/api/admin/payments/refunds"),
+                get("/api/admin/payments/refunds/order-1/audit"),
+                post("/api/admin/payments/refunds/order-1/reconcile"),
+                post("/api/admin/payments/refunds/order-1/retry"),
+                post("/api/admin/payments/refunds/order-1/resume")
+        );
+
+        for (var request : requests) {
+            mvc.perform(request).andExpect(status().isUnauthorized());
+        }
+        verifyNoInteractions(payments);
+    }
+
+    @Test
+    @WithMockUser(roles = "CUSTOMER")
+    void everyAdministrativePaymentRouteRejectsCustomersBeforeServiceInvocation() throws Exception {
+        var requests = java.util.List.of(
+                get("/api/admin/payments/order-1/reconciliation-audit"),
+                post("/api/admin/payments/order-1/reconcile"),
+                get("/api/admin/payments/refunds"),
+                get("/api/admin/payments/refunds/order-1/audit"),
+                post("/api/admin/payments/refunds/order-1/reconcile"),
+                post("/api/admin/payments/refunds/order-1/retry"),
+                post("/api/admin/payments/refunds/order-1/resume")
+        );
+
+        for (var request : requests) {
+            mvc.perform(request).andExpect(status().isForbidden());
+        }
+        verifyNoInteractions(payments);
+    }
+
 }
