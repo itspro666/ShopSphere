@@ -715,3 +715,8 @@ These apply to every phase:
 - Added `docs/security/SESSION_LIFECYCLE.md` documenting access-token claims, the per-user version key, fail-closed behavior, lack of refresh tokens, Redis durability/restore requirements, acceptance checks, and an interview explanation. Linked it from the network security guide, root README, and interview guide.
 - Production caveat: synchronous fsync adds write latency; production Redis must provide equivalent durable acknowledged writes and non-eviction. If Redis state is lost or restored stale, rotate the shared JWT signing key across every validating service before accepting traffic again.
 - No application API or database migration change. Compose validation, Redis restart/persistence checks, Redis outage tests, cross-service revocation checks, builds, tests, and GitHub Actions were not run. Phase 1 remains IN PROGRESS; session-revocation acceptance criteria remain unchecked.
+
+### Cross-service JWT revocation filter coverage (2026-12-09)
+- Expanded the Redis Testcontainers integration coverage to use independent Redis clients representing the Product, Order, and Payment service instances, sharing the same token-version store.
+- Added an authentication-filter regression test that accepts the issued token before revocation, expects HTTP 401 from every service filter after the shared version increment, and accepts a newly issued token afterward.
+- This is automated test source only. It has not been executed in this work session; Docker/Testcontainers availability and the existing CI result must not be represented as a local test run. Redis restart/persistence and password-change transaction acceptance remain outstanding. Phase 1 remains IN PROGRESS.

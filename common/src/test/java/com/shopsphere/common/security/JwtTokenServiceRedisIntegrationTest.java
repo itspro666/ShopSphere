@@ -1,15 +1,20 @@
 package com.shopsphere.common.security;
 
+import jakarta.servlet.FilterChain;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -25,22 +30,31 @@ class JwtTokenServiceRedisIntegrationTest {
             .withCommand("redis-server", "--appendonly", "yes", "--appendfsync", "always");
 
     private LettuceConnectionFactory issuerConnection;
-    private LettuceConnectionFactory verifierConnection;
+    private final List<LettuceConnectionFactory> serviceConnections = new ArrayList<>();
     private JwtTokenService issuer;
-    private JwtTokenService verifier;
+    private List<JwtTokenService> serviceVerifiers;
 
     @BeforeEach
     void connectIndependentServiceClientsToSharedRedis() {
         issuerConnection = connectionFactory();
-        verifierConnection = connectionFactory();
         issuer = tokenService(issuerConnection);
-        verifier = tokenService(verifierConnection);
+
+        // Product, Order, and Payment each use their own Redis client, as separate
+        // application instances do, while sharing the same session-version store.
+        serviceVerifiers = new ArrayList<>();
+        for (int i = 0; i < 3; i++) {
+            LettuceConnectionFactory connection = connectionFactory();
+            serviceConnections.add(connection);
+            serviceVerifiers.add(tokenService(connection));
+        }
     }
 
     @AfterEach
     void closeRedisConnections() {
         if (issuerConnection != null) issuerConnection.destroy();
-        if (verifierConnection != null) verifierConnection.destroy();
+        serviceConnections.forEach(LettuceConnectionFactory::destroy);
+        serviceConnections.clear();
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -48,15 +62,63 @@ class JwtTokenServiceRedisIntegrationTest {
         String userId = "redis-integration-user";
         String oldToken = issuer.issue(userId, "customer@example.com", false, List.of("CUSTOMER"));
 
-        assertEquals(userId, verifier.verify(oldToken).userId());
+        serviceVerifiers.forEach(verifier ->
+                assertEquals(userId, verifier.verify(oldToken).userId()));
 
         issuer.revokeAllSessions(userId);
 
-        assertThrows(IllegalArgumentException.class, () -> verifier.verify(oldToken),
-                "a second service instance must reject a token immediately after shared version increment");
+        serviceVerifiers.forEach(verifier ->
+                assertThrows(IllegalArgumentException.class, () -> verifier.verify(oldToken),
+                        "every service instance must reject a token after the shared version increment"));
 
         String newToken = issuer.issue(userId, "customer@example.com", false, List.of("CUSTOMER"));
-        assertEquals(userId, verifier.verify(newToken).userId());
+        serviceVerifiers.forEach(verifier ->
+                assertEquals(userId, verifier.verify(newToken).userId()));
+    }
+
+    @Test
+    void authenticationFiltersRejectRevokedTokensAcrossIndependentServices() throws Exception {
+        String userId = "redis-filter-integration-user";
+        String oldToken = issuer.issue(userId, "customer@example.com", false, List.of("CUSTOMER"));
+        List<JwtAuthenticationFilter> filters = serviceVerifiers.stream()
+                .map(JwtAuthenticationFilter::new)
+                .toList();
+
+        for (JwtAuthenticationFilter filter : filters) {
+            assertFilterStatus(filter, oldToken, 200);
+        }
+
+        issuer.revokeAllSessions(userId);
+
+        for (JwtAuthenticationFilter filter : filters) {
+            assertFilterStatus(filter, oldToken, 401);
+        }
+
+        String newToken = issuer.issue(userId, "customer@example.com", false, List.of("CUSTOMER"));
+        for (JwtAuthenticationFilter filter : filters) {
+            assertFilterStatus(filter, newToken, 200);
+        }
+    }
+
+    private static void assertFilterStatus(JwtAuthenticationFilter filter, String token, int expectedStatus)
+            throws Exception {
+        SecurityContextHolder.clearContext();
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.addHeader("Authorization", "Bearer " + token);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        FilterChain chain = (servletRequest, servletResponse) -> { };
+
+        try {
+            filter.doFilter(request, response, chain);
+            assertEquals(expectedStatus, response.getStatus());
+            if (expectedStatus == 200) {
+                assertNotNull(SecurityContextHolder.getContext().getAuthentication());
+            } else {
+                assertNull(SecurityContextHolder.getContext().getAuthentication());
+            }
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 
     private static LettuceConnectionFactory connectionFactory() {
