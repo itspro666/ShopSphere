@@ -27,7 +27,7 @@ class JwtTokenServiceRedisIntegrationTest {
     @Container
     static final GenericContainer<?> REDIS = new GenericContainer<>(DockerImageName.parse("redis:7.4-alpine"))
             .withExposedPorts(6379)
-            .withCommand("redis-server", "--appendonly", "yes", "--appendfsync", "always");
+            .withCommand("redis-server", "--appendonly", "yes", "--appendfsync", "always", "--maxmemory-policy", "noeviction");
 
     private LettuceConnectionFactory issuerConnection;
     private final List<LettuceConnectionFactory> serviceConnections = new ArrayList<>();

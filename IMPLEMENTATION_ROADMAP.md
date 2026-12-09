@@ -724,3 +724,8 @@ These apply to every phase:
 ### Administrator TOTP replay-guard regression coverage (2026-12-09)
 - Added focused tests for the Redis atomic replay claim, exact three-minute claim TTL, duplicate-step rejection, null/unconfirmed claim rejection, and Redis-unavailable fail-closed behavior.
 - Test source has not been executed in this work session. CI is the next verification gate; Redis durability/restart and end-to-end MFA transaction acceptance remain pending. Phase 1 remains IN PROGRESS.
+
+### Security regression CI evidence (2026-12-09)
+- GitHub Actions on commit `cf7cfb22d79d089c3c4fb6a8889c73f984fb8acc` completed successfully for both push and pull-request events. Maven verification ran with Docker available: `JwtTokenServiceRedisIntegrationTest` 2/2 passed; `AdminMfaReplayGuardTest` 4/4 passed; `AuthServicePasswordRevocationTest` 4/4 passed. The Product, Order, Payment, and User Maven modules completed with zero test failures.
+- The Compose/Nginx and least-privilege workflow validation also passed. These results establish CI execution of the added cross-service filter/revocation and MFA replay-guard tests, not a full live multi-service deployment test or Redis restart/restore acceptance.
+- Aligned the Redis Testcontainers command with the Compose security policy by explicitly enabling `noeviction` alongside AOF and `appendfsync always`. Phase 1 remains IN PROGRESS pending restart/restore, Redis-outage transaction, and full environment acceptance.
