@@ -4,11 +4,9 @@ import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../../auth/AuthContext'
 import { useProducts } from '../../products/hooks/useProducts'
 import { useCategories } from '../../products/hooks/useCategories'
-import {
-  accountProfileQueryKey,
-  phoneVerificationService,
-} from '../../../services/api/phoneVerificationService'
+import { accountProfileQueryKey, phoneVerificationService } from '../../../services/api/phoneVerificationService'
 import ProductGrid from '../../products/components/ProductGrid'
+import './HomePage.css'
 
 const categoryLinks = [
   { label: 'Electronics', to: '/electronics', tone: 'home-category-link--electronics' },
@@ -48,18 +46,14 @@ function HomePage() {
         </div>
         <div className="home-welcome-orbit home-welcome-orbit--one" />
         <div className="home-welcome-orbit home-welcome-orbit--two" />
-        <div className="home-welcome-decoration" aria-hidden="true">
-          <span>SHOP</span><span>DISCOVER</span><span>ENJOY</span>
-        </div>
+        <div className="home-welcome-decoration" aria-hidden="true"><span>SHOP</span><span>DISCOVER</span><span>ENJOY</span></div>
       </section>
 
       <section className="mx-auto max-w-[1500px] px-5 py-10 sm:px-8 lg:px-10">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-violet-700">Find your corner</p>
-            <h2 className="mt-2 text-3xl font-extrabold tracking-[-0.055em] text-[#191720]">Shop by category</h2>
-            <p className="mt-2 text-sm text-stone-500">Four dedicated storefronts, each with its own collection.</p>
-          </div>
+        <div>
+          <p className="text-[10px] font-extrabold uppercase tracking-[0.22em] text-violet-700">Find your corner</p>
+          <h2 className="mt-2 text-3xl font-extrabold tracking-[-0.055em] text-[#191720]">Shop by category</h2>
+          <p className="mt-2 text-sm text-stone-500">Four dedicated storefronts, each with its own collection.</p>
         </div>
         <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
           {categoryLinks.map((item) => (
