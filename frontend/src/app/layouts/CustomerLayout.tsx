@@ -49,7 +49,7 @@ function CustomerLayout() {
       onClick={closeMobileMenu}
       aria-label={`Shopping cart, ${itemCount} items`}
       aria-current={isActive('/cart') ? 'page' : undefined}
-      className="group inline-flex h-10 items-center gap-2.5 rounded-full border border-[#e9e6ee] bg-white px-4 text-sm font-bold text-[#20202a] shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300 hover:bg-[#faf8ff] hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
+      className="group inline-flex h-10 items-center gap-2.5 rounded-full border border-white/15 bg-white/[0.08] px-4 text-sm font-bold text-white shadow-sm transition hover:-translate-y-0.5 hover:border-violet-300/50 hover:bg-white/15 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2"
     >
       <ShoppingBag size={17} className="text-[#20202a]" />
       <span className="hidden sm:inline">Cart</span>
@@ -61,8 +61,8 @@ function CustomerLayout() {
   )
 
   return (
-    <div className="min-h-screen bg-[#fbfafc] text-[#20202a]">
-      <div className="bg-[#20202a] px-4 py-2 text-center text-[10px] font-medium tracking-wide text-white/90 sm:text-xs">
+    <div className="min-h-screen bg-[#10091d] text-[#f8f2ff]">
+      <div className="bg-gradient-to-r from-[#55208f] via-[#7c2bd3] to-[#a13be7] px-4 py-2 text-center text-[10px] font-semibold tracking-wide text-white/95 sm:text-xs">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-center gap-x-4 gap-y-1">
           <span className="inline-flex items-center gap-2"><Truck size={13} /> Free delivery on orders above â‚¹999</span>
           <span className="hidden text-white/35 sm:inline">|</span>
@@ -73,12 +73,12 @@ function CustomerLayout() {
         </div>
       </div>
 
-      <header className="sticky top-0 z-40 border-b border-[#e9e6ee] bg-white/85 shadow-[0_3px_20px_rgba(34,28,47,0.035)] backdrop-blur-2xl">
+      <header className="sticky top-0 z-40 border-b border-white/10 bg-[#120b20]/95 shadow-[0_8px_34px_rgba(0,0,0,0.24)] backdrop-blur-2xl">
         <div className="mx-auto flex min-h-[68px] max-w-[1500px] items-center justify-between gap-4 px-5 sm:px-8 lg:px-10">
           <Link
             to="/"
             onClick={closeMobileMenu}
-            className="shrink-0 text-[1.55rem] font-black tracking-[-0.075em] text-[#17171c] sm:text-[1.7rem]"
+            className="shrink-0 text-[1.55rem] font-black tracking-[-0.075em] text-white sm:text-[1.7rem]"
           >
             ShopSphere<span className="text-violet-600">.</span>
           </Link>
@@ -92,8 +92,8 @@ function CustomerLayout() {
                   to={item.to}
                   className={`rounded-full px-3.5 py-2 text-[12px] font-semibold transition ${
                     active
-                      ? 'bg-[#eeebf3] text-[#20202a]'
-                      : 'text-[#55525e] hover:bg-[#f5f3f8] hover:text-violet-700'
+                      ? 'bg-violet-500/20 text-white ring-1 ring-violet-300/25'
+                      : 'text-white/65 hover:bg-white/10 hover:text-white'
                   }`}
                 >
                   {item.label}
@@ -101,7 +101,7 @@ function CustomerLayout() {
               )
             })}
             {isAuthenticated && (
-              <Link to="/orders" className="rounded-full px-3.5 py-2 text-[12px] font-semibold text-[#55525e] transition hover:bg-[#f5f3f8] hover:text-violet-700">
+              <Link to="/orders" className="rounded-full px-3.5 py-2 text-[12px] font-semibold text-white/65 transition hover:bg-[#f5f3f8] hover:text-violet-700">
                 My Orders
               </Link>
             )}
@@ -111,9 +111,9 @@ function CustomerLayout() {
             <Link
               to="/products"
               aria-label="Search products"
-              className="inline-flex h-10 items-center gap-3 rounded-full border border-[#e9e6ee] bg-[#f7f6f9] px-4 text-xs text-[#77737f] transition hover:border-violet-300 hover:bg-white"
+              className="inline-flex h-10 items-center gap-3 rounded-full border border-white/15 bg-white/[0.06] px-4 text-xs text-white/55 transition hover:border-violet-300/50 hover:bg-white/10"
             >
-              <Search size={16} className="text-[#282631]" />
+              <Search size={16} className="text-violet-200" />
               <span className="hidden 2xl:inline">Search products and more...</span>
             </Link>
 
@@ -122,7 +122,7 @@ function CustomerLayout() {
                 <Link to="/account" aria-label="My account" className="grid h-10 w-10 place-items-center rounded-full text-[#302e38] transition hover:bg-[#f1eef6] hover:text-violet-700">
                   <UserRound size={19} />
                 </Link>
-                <span className="hidden max-w-28 truncate text-xs font-semibold text-[#55525e] 2xl:inline">{user?.name || 'Account'}</span>
+                <span className="hidden max-w-28 truncate text-xs font-semibold text-white/65 2xl:inline">{user?.name || 'Account'}</span>
                 {user?.role === 'ADMIN' && (
                   <Link to="/admin" className="rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100">
                     Admin
@@ -133,7 +133,7 @@ function CustomerLayout() {
                 </button>
               </>
             ) : (
-              <Link to="/login" className="rounded-full px-3 py-2 text-sm font-semibold text-[#302e38] transition hover:bg-[#f1eef6] hover:text-violet-700">
+              <Link to="/login" className="rounded-full px-3 py-2 text-sm font-semibold text-white/85 transition hover:bg-white/10 hover:text-white">
                 Sign in
               </Link>
             )}
@@ -152,7 +152,7 @@ function CustomerLayout() {
         </div>
 
         {mobileMenuOpen && (
-          <div className="border-t border-[#ece9f0] bg-white/95 px-5 py-5 backdrop-blur-xl md:hidden">
+          <div className="border-t border-violet-300/15 bg-[#160d25]/98 px-5 py-5 backdrop-blur-xl md:hidden">
             <nav className="mx-auto flex max-w-[1500px] flex-col gap-1 text-sm font-semibold">
               {navItems.map((item) => (
                 <Link key={item.label} to={item.to} onClick={closeMobileMenu} className="rounded-xl px-3 py-3 text-[#3d3a46] transition hover:bg-[#f4f1f8] hover:text-violet-700">
@@ -177,7 +177,7 @@ function CustomerLayout() {
 
       <main><Outlet /></main>
 
-      <footer className="mt-8 bg-[#20202a] text-white">
+      <footer className="mt-8 bg-[#0b0713] text-white">
         <div className="mx-auto grid max-w-[1500px] gap-10 px-5 py-12 sm:px-8 md:grid-cols-[1.5fr_1fr_1fr] lg:px-10">
           <div>
             <Link to="/" className="text-2xl font-black tracking-[-0.075em]">ShopSphere<span className="text-violet-400">.</span></Link>
@@ -202,7 +202,7 @@ function CustomerLayout() {
             </div>
           </div>
         </div>
-        <div className="border-t border-white/10">
+        <div className="border-t border-violet-300/15">
           <div className="mx-auto flex max-w-[1500px] flex-col gap-2 px-5 py-5 text-[11px] text-white/40 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
             <p>Â© {new Date().getFullYear()} ShopSphere. All rights reserved.</p>
             <p>Product availability and prices are confirmed at order time.</p>
