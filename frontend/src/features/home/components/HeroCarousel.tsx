@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { TouchEvent } from 'react'
 import { ArrowRight, CheckCircle2, PackageCheck, ShieldCheck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
@@ -92,7 +93,7 @@ function HeroCarousel({ categoryFor }: HeroCarouselProps) {
     setActiveIndex((current) => (current + 1) % slides.length)
   }
 
-  const handleTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+  const handleTouchStart = (event: TouchEvent<HTMLDivElement>) => {
     touchStartX.current = event.touches[0]?.clientX ?? null
   }
 
