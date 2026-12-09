@@ -8,6 +8,7 @@ import {
   Shirt,
   ShoppingBasket,
 } from 'lucide-react'
+import './HomePage.css'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../../auth/AuthContext'
