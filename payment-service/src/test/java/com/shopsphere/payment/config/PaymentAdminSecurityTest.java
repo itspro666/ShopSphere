@@ -177,4 +177,12 @@ class PaymentAdminSecurityTest {
         verifyNoInteractions(payments);
     }
 
+
+    @Test
+    void nonHealthActuatorEndpointsAreNotAnonymous() throws Exception {
+        mvc.perform(get("/actuator/env"))
+                .andExpect(status().isUnauthorized());
+        verifyNoInteractions(payments);
+    }
+
 }
