@@ -24,12 +24,12 @@ public class ShopSphereOAuth2UserService extends DefaultOAuth2UserService {
         String email = string(attributes.get("email"));
         String name = string(attributes.get("name"));
 
-        // Meta's Graph API only returns the email field when the email permission
-        // is granted and the account has an email address available to the app.
-        // Google OIDC is handled by ShopSphereOidcUserService with its explicit
-        // email_verified claim.
-        boolean emailVerified = "facebook".equalsIgnoreCase(provider)
-                && email != null && !email.isBlank();
+        // Meta's Graph API email field is not an explicit, trustworthy
+        // email_verified assertion. Do not use it to auto-link a first-time
+        // Facebook identity to an existing ShopSphere account. SocialAccountService
+        // still permits an already-linked provider subject; new Facebook links
+        // require a separate verified-email/account-linking flow.
+        boolean emailVerified = false;
 
         accounts.resolve(provider, subject, name, email, emailVerified);
         return user;

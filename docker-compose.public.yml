@@ -7,6 +7,8 @@
 
 services:
   frontend:
+    networks:
+      - frontend_gateway
     build:
       context: ./frontend
       dockerfile: Dockerfile

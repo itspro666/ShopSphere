@@ -1,264 +1,156 @@
-# ShopSphere — Microservices Interview Project (V3)
+# ShopSphere
+### Enterprise E-Commerce & Order Management Platform
 
-A backend-first, independently deployable Spring Boot microservices platform. This V3 is a substantial replacement for the earlier single-module starter. It is designed for an interview portfolio and local development on Java 21 / Windows 11.
+ShopSphere is a backend-first e-commerce platform built with **Java 21, Spring Boot, MySQL, Redis, and Apache Kafka**. It uses a service-oriented architecture to separate identity, catalogue and inventory, order orchestration, and payment workflows.
 
-> Important: this is a production-style learning implementation, not a claim of production certification. Run the build and end-to-end checks on your machine before presenting it as verified. Payment keys, SMTP credentials, SMS provider and Gemini API key are external services and are not included.
+The project demonstrates practical backend engineering: authentication and authorization, transactional data handling, asynchronous messaging, idempotent event processing, payment-provider verification, and failure recovery.
+
+> **Project status:** Active development. Phase 1 (security and payment reliability) is in progress. This repository is an evolving portfolio project, not a production-certified or fully launched commerce platform. See [IMPLEMENTATION_ROADMAP.md](IMPLEMENTATION_ROADMAP.md) for current scope and completion criteria.
+
+**Repository:** [github.com/itspro666/ShopSphere](https://github.com/itspro666/ShopSphere)
+
+---
+
+## At a glance
+
+| Area | Technology / responsibility |
+|---|---|
+| Backend | Java 21, Spring Boot 3, Maven |
+| Security | Spring Security, JWT, BCrypt, OTP workflows, OAuth2/OIDC |
+| Data | MySQL 8, Spring Data JPA, Hibernate, Flyway |
+| Distributed workflows | Apache Kafka, transactional outbox, event deduplication |
+| Caching and coordination | Redis |
+| Payments | Razorpay integration (test-mode configuration); local mock provider |
+| Frontend | React, TypeScript, Vite |
+| Edge and operations | Nginx API gateway, Docker Compose, Prometheus, Grafana |
 
 ## Architecture
 
 ```text
-React storefront / Swagger
-             |
-     Nginx API Gateway :8080
-             |
-  +----------+-----------+----------------+----------------+
-  |                      |                |                |
-User Service           Product          Order           Payment &
-:8081                  Service          Service         Notification
-Identity/OTP/JWT       :8082            :8083           :8084
-  |                      |                |                |
-user DB                product DB       order DB        payment DB
-  +----------------------+----------------+----------------+
+                 React / API clients
                          |
-                    Kafka (KRaft)
+                  Nginx API Gateway
                          |
-             Redis (cart + catalog cache)
+       +-----------------+------------------+
+       |                 |                  |
+  User Service     Product Service     Order Service
+  Identity/JWT     Catalogue/Stock     Cart/Checkout
+       |                 |                  |
+    User DB          Product DB           Order DB
+       |                 |                  |
+       +-----------------+------------------+
+                         |
+                  Kafka event stream
+                         |
+                  Payment Service
+                Payments/Notifications
+                         |
+                    Payment DB
+
+       Redis: cache, cart, rate limits and coordination
+       common: shared security, event and outbox components
 ```
 
-Each service is a separate Spring Boot executable and has its own Flyway migrations and database schema. The `common` module contains shared JWT verification, event envelopes and transactional outbox infrastructure; it is a library, not a running service.
+The repository contains four deployable Spring Boot services and a shared `common` library:
 
-### React storefront (frontend)
+- **User Service** — registration and login, email/phone verification, password recovery, OAuth2/OIDC identity integration, JWT issuance, and administrator security controls.
+- **Product Service** — product catalogue, search, administration, inventory reservation/release, and a catalogue-grounded AI shopping assistant with a local fallback.
+- **Order Service** — cart and checkout coordination, server-side pricing, order lifecycle, idempotency, and saga orchestration.
+- **Payment Service** — Razorpay order integration, server-side payment verification, signed webhook processing, payment state handling, refund workflow foundations, and order notifications.
+- **Common** — shared JWT support, versioned event envelopes, transactional outbox publishing, and processed-event deduplication.
 
-The `frontend/` directory contains the React + TypeScript + Vite customer storefront. It includes responsive category discovery, catalogue search/filter/sort, product detail pages and a browser-persisted cart. Product data remains owned by the product service; the storefront does not trust client-side prices or stock as order authority. See `frontend/README.md` for local development and validation commands. The cart-to-checkout handoff remains intentionally disabled until the order API accepts and persists a delivery address and the Razorpay initiation/status contract is wired to the browser.
+Each service owns its application code and Flyway migration history. The local Compose environment uses separate service schemas within a MySQL deployment; this is a development topology, not a claim of four independent production database clusters.
 
-### Services and implemented capabilities
+## Engineering highlights
 
-| Service | Implemented capabilities |
-|---|---|
-| `user-service` | Registration by email OTP, login, BCrypt password hashing, 15-minute JWT, separate forgot-password OTP and authenticated password change, optional phone OTP verification, roles |
-| `product-service` | Public product catalogue/search/details and image URLs, ADMIN-only product creation, stock reservation and release, Redis-backed short catalogue cache, Gemini-grounded AI shopping assistant with local fallback |
-| `order-service` | Redis cart, server-side product price lookup, delivery phone-verification gate, `Idempotency-Key`, order status endpoint, saga coordinator |
-| `payment-service` | Razorpay Orders API adapter, server-side checkout signature verification, provider payment status/amount/currency validation, captured/failed webhook signature verification, development-only mock provider, order notification email/log adapter |
-| `common` | JWT filter, transaction outbox, Kafka relay, event envelope, idempotent-consumer record, Kafka retry + dead-letter publishing |
+- **Event-driven order orchestration:** order, inventory, and payment services coordinate through Kafka events rather than relying on one cross-service database transaction.
+- **Transactional outbox:** business state changes and outgoing event records are persisted together, with asynchronous publication and consumer-side deduplication.
+- **Versioned event contracts:** event envelopes carry schema version 1; consumers reject explicitly unsupported versions while retaining compatibility with older events that omit the version.
+- **Idempotent workflows:** checkout requests and event consumers use deduplication and coordination safeguards to reduce duplicate side effects.
+- **Server-authoritative payments:** client callbacks do not decide payment success; the backend validates provider signatures and checks provider payment status, amount, currency, and order association.
+- **Failure compensation:** the payment/order workflow includes handling for late payment success after order cancellation, with a refund-request path rather than reopening a cancelled order.
+- **Security controls:** JWT session-version invalidation, OTP expiry and attempt controls, OAuth identity validation, administrator MFA foundations, and authentication abuse protection are represented in the implementation.
+- **Operational documentation:** payment lifecycle, recovery, network security, WhatsApp verification, and administrator MFA rollout notes are maintained under `docs/`.
 
-## Order saga / Kafka flow
+## Repository layout
 
-1. `POST /api/orders` or `POST /api/orders/checkout` creates `PENDING_INVENTORY` and stores `OrderPlaced` in the same database transaction in the order outbox.
-2. The product service consumes `OrderPlaced`, locks product rows, reserves all requested stock atomically and publishes `InventoryReserved` or `InventoryRejected`.
-3. The order service consumes the inventory result. On success it stores `PaymentRequested` in its outbox.
-4. The payment service consumes `PaymentRequested`. COD becomes `COD_PENDING` and is authorized for order confirmation. Razorpay mode creates a provider order and publishes `PaymentInitiated` with the Razorpay order id and public key id.
-5. The client polls `GET /api/orders/{id}`. When the state is `AWAITING_PAYMENT`, it launches Razorpay Checkout (future frontend) and posts checkout fields to `POST /api/payments/verify`.
-6. Payment service verifies the signature with the server-side secret and fetches payment details from Razorpay. Only a matching `captured` payment causes `PaymentSucceeded`.
-7. Order service confirms the order and publishes `OrderConfirmed`; product service finalizes the reservation. On payment failure/cancellation it publishes `OrderCancelled`, and product service releases reserved stock.
+```text
+common/          Shared security, event contracts and outbox
+user-service/    Identity, authentication and user management
+product-service/ Catalogue, AI assistant and inventory
+order-service/   Cart, checkout and order orchestration
+payment-service/ Payment provider and notification workflows
+frontend/        React + TypeScript storefront
+gateway/         Nginx routing and edge configuration
+database/        Database assets
+observability/   Prometheus and Grafana configuration
+docs/            Architecture, operations and interview references
+scripts/         Development and maintenance scripts
+```
 
-The outbox gives at-least-once event publication. Consumers persist processed event IDs in the same transaction as their state change. Duplicate events therefore do not normally repeat the business mutation. A process crash after broker publish but before marking an outbox row can cause a duplicate message; consumers are designed to deduplicate it. Kafka listener failures are retried and then sent to `<topic>.DLT`.
+## Local development
 
-## Prerequisites
+### Prerequisites
 
 - JDK 21
 - Maven 3.9+
 - Docker Desktop with Docker Compose v2
-- Ports 8080–8084, 3307, 6379, 9092 available
+- Node.js/npm for frontend development
 
-On a 16 GB RAM laptop, the Java containers are capped at 768 MB each and Kafka at 1 GB; enable Prometheus/Grafana only when needed.
+### Configuration
 
-## Run on Windows 11 (PowerShell)
+1. Clone the repository and create a private local `.env` file from `.env.example`.
+2. Replace all development-only values with locally generated credentials. Never commit `.env`, provider credentials, signing keys, or personal data.
+3. Use the mock payment provider only for local workflow development. It simulates a payment and does not move money.
+4. Configure external services (SMTP, SMS, OAuth providers, Razorpay, or Gemini) only if you intend to exercise those integrations.
 
-1. Extract this ZIP to a new folder such as `D:\ShopSphere-V3`. Do not overwrite your old `D:\user-service` project or the earlier interview ZIP.
-2. Keep your existing local `.env` file and its values. This source archive intentionally excludes `.env`, `.env.*`, and other environment files. When updating an existing checkout, copy your existing local `.env` into the project root yourself; do not commit or share it. For a fresh setup, create `.env` privately using the variable names referenced in `docker-compose.yml` and your own generated secrets/provider credentials.
+### Start the platform
 
-3. Keep `PAYMENT_PROVIDER=mock` only for the first local run. The mock is a simulation and must never be described as a real charge. `MOCK_PAYMENT_ENABLED=true` is a local-only switch; set it to `false` outside local development. Never use sample secrets in a shared or deployed environment.
-4. Build and test all modules from the repository root. Do not continue unless Maven reports `BUILD SUCCESS`:
+From the repository root:
 
-```bash
+```powershell
+docker compose up --build -d
+docker compose ps
+```
+
+Service and gateway configuration is defined in `docker-compose.yml`. Check that file and each service's `application.yml` for current ports and health endpoints before running local clients. API documentation is exposed by the services where configured.
+
+To build the Java modules locally when you are ready to validate the current branch:
+
+```powershell
 mvn clean verify
 ```
 
-5. Build and start the infrastructure and four services:
+Frontend setup and scripts are documented in [frontend/README.md](frontend/README.md), if present.
 
-```bash
-docker compose up --build -d
-```
+> Build, test, provider sandbox, and end-to-end verification are separate activities. Do not infer that a feature is verified merely because its source code or tests exist. Current verification status is recorded in [VERIFICATION.md](VERIFICATION.md) and the implementation roadmap.
 
-The Dockerfile packages the executable JARs created by the previous Maven step. This avoids downloading the same Maven dependencies again inside each Docker image. If `mvn clean verify` fails, fix that failure first; Docker needs the JARs under each service's `target` directory.
+## Interview preparation
 
-6. Follow startup:
+- [Project interview guide](docs/INTERVIEW_GUIDE.md) — architecture walkthrough, key engineering decisions, sample explanation, and honest limitations.
+- [Resume-ready project entry](docs/RESUME_PROJECT_ENTRY.md) — concise experience/project wording for a Java Backend Developer resume.
+- [Payment lifecycle](docs/operations/PAYMENT_LIFECYCLE.md) — order, payment, webhook, and refund state flow.
+- [Session lifecycle](docs/security/SESSION_LIFECYCLE.md) — JWT expiry, Redis token-version revocation, and durability requirements.
+- [Endpoint authorization matrix](docs/security/ENDPOINT_AUTHORIZATION_MATRIX.md) — source-reviewed public, authenticated, and ADMIN route boundaries across services.
+- [Administrator MFA key rotation](docs/security/ADMIN_MFA_KEY_ROTATION.md) — versioned AES-GCM keyring configuration, rotation, and key-retirement gates.
+- [Implementation roadmap](IMPLEMENTATION_ROADMAP.md) — active phases, remaining work, and acceptance criteria.
 
-```powershell
-docker compose ps
-docker compose logs -f user-service product-service order-service payment-service
-```
+## Current scope and limitations
 
-7. Swagger URLs:
+ShopSphere is still being developed. In particular:
 
-- Gateway: `http://localhost:8080`
-- User: `http://localhost:8081/swagger-ui.html`
-- Product / AI: `http://localhost:8082/swagger-ui.html`
-- Order / cart: `http://localhost:8083/swagger-ui.html`
-- Payment: `http://localhost:8084/swagger-ui.html`
+- Phase 1 security and payment reliability work has not been declared complete.
+- Browser checkout and the full customer purchase experience should not be represented as launch-ready until the remaining frontend/API integration is completed and verified.
+- Razorpay requires merchant test credentials and webhook configuration; the mock provider is simulation-only.
+- Production deployment still requires environment-specific secrets, TLS, managed infrastructure, backup/recovery, monitoring, provider onboarding, and security review.
+- Automated test source exists, but test/build results must be checked against the current branch and recorded verification evidence before making claims about passing status.
 
-The API gateway routes requests through `http://localhost:8080`. The direct service ports are exposed for learning/debugging.
+The goal is to demonstrate sound engineering decisions and a realistic path from a working backend foundation toward a complete commerce application—without overstating production readiness.
 
-## First-run setup and test flow
+---
 
-### 1. Create a customer
+## Author
 
-`POST http://localhost:8080/api/auth/register/request-otp`
+**Md Faijan Ali**  
+B.Tech — Computer Science and Engineering (Artificial Intelligence & Machine Learning)
 
-```json
-{
-  "name": "Demo Customer",
-  "email": "customer@example.com",
-  "password": "ShopSphere@123",
-  "phone": "+919876543210"
-}
-```
-
-Default `MAIL_MODE=console` and `SMS_PROVIDER=console` are local adapters. They print OTP codes to the `user-service` logs. This is intentionally not a production delivery mode:
-
-```powershell
-docker compose logs -f user-service
-```
-
-Verify email:
-
-`POST /api/auth/register/verify-otp`
-
-```json
-{"email":"customer@example.com","otp":"123456"}
-```
-
-The response includes a JWT access token. Use `Authorization: Bearer <token>` for protected APIs. JWT expires in 15 minutes. Phone verification returns a refreshed JWT with `phoneVerified=true`.
-
-### 2. Verify phone (required for delivery)
-
-`POST /api/auth/phone/request-otp`
-
-```json
-{"phone":"+919876543210"}
-```
-
-Then `POST /api/auth/phone/verify-otp`:
-
-```json
-{"otp":"123456"}
-```
-
-Phone number is optional at registration. Delivery checkout is blocked until a supplied phone is verified. In local console mode the SMS code is visible in service logs only.
-
-### 3. Promote a test account to ADMIN and seed products
-
-For local portfolio setup only, run in PowerShell:
-
-```powershell
-docker compose exec mysql mysql -uuser_service -plocalUserDb_change_me shopsphere_userdb -e "UPDATE users SET role='ADMIN' WHERE email='customer@example.com';"
-```
-
-If your PowerShell does not have the `.env` variable loaded into its process, use the password value configured in `.env` for this local command. Log in again after promoting the account so the JWT contains the ADMIN role.
-
-Seed catalogue products:
-
-```powershell
-Get-Content .\scripts\seed-products.sql | docker compose exec -T mysql mysql -uproduct_service -p"localProductDb_change_me" shopsphere_productdb
-```
-
-If you changed `PRODUCT_DB_PASSWORD`, use that password instead. Create additional products with `POST /api/products` as ADMIN.
-
-### 4. AI shopping assistant
-
-`POST /api/ai/ask` (JWT required)
-
-```json
-{"question":"Suggest affordable audio products under 3000 rupees"}
-```
-
-Without `GEMINI_API_KEY`, the service returns a local catalogue fallback. With a valid key it sends only a bounded catalogue snapshot and the user's question to the configurable Gemini model. The assistant is instructed to ground claims in catalogue data and not invent stock or prices. External Gemini use is subject to Google's API availability, terms and quotas.
-
-### 5. Cart and order
-
-Add a cart item:
-
-`POST /api/cart/items`
-
-```json
-{"productId":"<product-id-from-catalogue>","quantity":1}
-```
-
-Checkout cart:
-
-`POST /api/orders/checkout` with header `Idempotency-Key: checkout-demo-001`
-
-```json
-{"paymentMethod":"COD","delivery":true}
-```
-
-For a delivery order the JWT must have `phoneVerified=true`. To create an order without delivery, set `delivery:false`. You can also create an order directly with `POST /api/orders` and an `items` array.
-
-Poll `GET /api/orders/{orderId}` until it moves through `PENDING_INVENTORY` → `PAYMENT_PENDING` → `CONFIRMED` (COD) or `AWAITING_PAYMENT` (Razorpay).
-
-### 6. Mock payment vs Razorpay test mode
-
-**Local mock:** keep `PAYMENT_PROVIDER=mock`. It creates a fake provider order only for local integration practice. When the order reaches `AWAITING_PAYMENT`, call `POST /api/payments/mock/complete`:
-
-```json
-{"orderId":"<order-id>"}
-```
-
-This deliberately marked development-only endpoint simulates success. It does not contact a bank or move money.
-
-**Razorpay test mode:** set `PAYMENT_PROVIDER=razorpay` and fill `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET` from your Razorpay test-mode dashboard. Recreate the payment service:
-
-```powershell
-docker compose up -d --build payment-service
-```
-
-A same-origin test harness is available at `http://localhost:8080/demo-checkout.html`. Paste the customer JWT and an `AWAITING_PAYMENT` order ID; it loads Razorpay Checkout using the `providerOrderId` and `paymentKeyId` returned by the order status API. A React frontend can replace this harness later. This test harness loads Razorpay Checkout from Razorpay over the internet. Post `orderId`, `razorpayOrderId`, `razorpayPaymentId`, and `razorpaySignature` to `/api/payments/verify`. Configure the Razorpay webhook endpoint to `https://<your-public-host>/api/webhooks/razorpay`, subscribe to `payment.captured` and `payment.failed`, and use the exact webhook secret configured in `.env`. Never expose the key secret or webhook secret to a browser. Do not use live payment keys for a student demo.
-
-Payment confirmation requires a matching server-side provider response with captured status, expected amount, currency and provider-order reference. Webhooks are also signature-checked and idempotently applied.
-
-## Forgot password and password change
-
-- Forgot password: `POST /api/auth/password/forgot/request-otp`, then `POST /api/auth/password/forgot/reset` with email, OTP and new password.
-- Authenticated change: `POST /api/auth/password/change` with current and new passwords.
-- OTP purposes `EMAIL_VERIFICATION`, `PASSWORD_RESET`, and `PHONE_VERIFICATION` are separate. OTPs are HMAC-hashed, expire in 5 minutes, are single-use, limited to five attempts, and have a 60-second resend cooldown.
-- Passwords require 8–128 characters with uppercase, lowercase, digit and special character; whitespace is rejected.
-
-## Optional SMS, SMTP and observability
-
-- Gmail: set `MAIL_MODE=smtp`, `MAIL_FROM`, `MAIL_USERNAME`, and a Gmail App Password in `MAIL_APP_PASSWORD`. Never use the normal Gmail account password. SMTP sends registration, password-reset and order-notification emails.
-- SMS: set `SMS_PROVIDER=twilio` and the Twilio account SID, auth token and verified sender number. SMS may incur charges; console mode is not a real SMS provider.
-- AI: set `GEMINI_API_KEY` and optionally `GEMINI_MODEL`.
-- Metrics stack: `docker compose --profile observability up -d prometheus grafana`; Prometheus is at `http://localhost:9090`, Grafana at `http://localhost:3000`.
-
-## Important engineering notes / known boundaries
-
-- The four deployable services have separate schemas and DB principals. For a real production deployment use separate managed database instances or isolated network/security boundaries, rotated secrets, TLS, backups and least-privilege DB grants. MySQL 8.4 defaults to `caching_sha2_password`; the Compose service does not pass the removed `default_authentication_plugin` option.
-- JWT is shared-secret HS256 for this portfolio. Production should consider asymmetric signing/rotation, refresh-token rotation, revocation strategy and a dedicated identity provider.
-- The local compose database uses one MySQL container hosting four separate service schemas. This is convenient for development, not equivalent to four independent production database clusters.
-- The outbox publisher uses a bounded `FOR UPDATE SKIP LOCKED` batch inside a database transaction and publishes at least once; the current implementation waits for broker acknowledgements before committing that batch. This keeps the implementation simple for the local portfolio but holds DB locks during broker acknowledgement, so production should use a claim/lease design with short DB transactions. Monitor outbox age/attempt counts and DLQ volume; build operator replay tooling before production.
-- Event consumers rely on per-service `processed_events` deduplication. Cross-service Kafka/DB transactions are not claimed to be exactly-once. SMTP is an external side effect in the notification consumer and can be duplicated after a crash between sending and DB commit; a dedicated durable email outbox and provider-level idempotency are required before production.
-- Order saga uses compensating inventory release. A real store also needs expiry/cleanup of abandoned reservations and payment reconciliation jobs.
-- Razorpay integration is ready for test-mode credentials and server-side checkout/webhook verification. Product browsing and cart UI are available in the React storefront, but a complete browser checkout still needs delivery-address persistence, Razorpay Checkout handoff, order polling and payment-result UX. The project does not include live credentials, merchant onboarding, refund workflow, dispute workflow or settlement reconciliation.
-- SMS is an abstraction with console and Twilio adapters. Twilio is an external paid/credited provider; credentials are intentionally absent.
-- The payment-service ORDER_EVENTS consumer handles payment requests and order notifications in one consumer group, so both paths share a consistent deduplication boundary. It sends SMTP email when configured; in console mode it logs a masked recipient and does not send email.
-- Admin bootstrap is a manual local SQL action for learning. Production requires audited RBAC administration and MFA.
-- Tests cover cryptographic helpers and key domain behavior; still run full `mvn clean verify`, Docker smoke tests, concurrency tests and security review before an interview demo or deployment.
-
-## Interview explanation
-
-Use the story: *database-per-service microservices + JWT resource-server validation + transactional outbox + Kafka saga choreography + idempotent consumers + compensating inventory transactions + provider-verified payment + optional grounded AI assistant.* Explain at-least-once delivery and why consumers are idempotent; do not call it exactly-once processing. Demonstrate COD or local mock payment first, then Razorpay test mode only after provider setup.
-
-## References used for design research
-
-- Spring Boot 3.5 system requirements and current supported Java/toolchain matrix: https://docs.spring.io/spring-boot/3.5/system-requirements.html
-- Example microservice ecommerce patterns (outbox, saga, Kafka, AI and observability): https://github.com/eaaslan/springboot-ecommerce
-- Kafka event retry / dead-letter handling: https://docs.spring.io/spring-kafka/reference/kafka/annotation-error-handling.html
-- Razorpay Orders API and signature requirements: https://github.com/razorpay/markdown-docs/blob/master/api/orders/create.md and https://tfs.np.razorpay.in/docs/payments/third-party-validation/standard-integration
-- Gemini generateContent API overview: https://ai.google.dev/gemini-api/docs/generate-content
-
-## Storefront design references
-
-The customer UI was informed by open-source commerce storefront patterns: Saleor's Storefront (product detail, category/collection browsing, cart and responsive navigation) and a React/Next.js e-commerce example (catalogue search, category filtering, stock feedback and cart quantity controls). ShopSphere keeps its existing React + Vite + Spring microservices stack; no third-party storefront source code was copied into this project.
-
-- https://github.com/saleor/storefront
-- https://github.com/sheelasaivenkatareddy/Ecommerce

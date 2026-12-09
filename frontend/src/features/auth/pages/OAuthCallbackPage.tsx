@@ -7,7 +7,7 @@ import { useAuth } from '../AuthContext'
 
 export default function OAuthCallbackPage() {
     const navigate = useNavigate()
-    const { login } = useAuth()
+    const { login, logout } = useAuth()
     const exchangeStarted = useRef(false)
     const [error, setError] = useState(() => new URLSearchParams(window.location.hash.slice(1)).get('code') ? '' : 'The social sign-in could not be completed. Please try again.')
 
@@ -21,15 +21,32 @@ export default function OAuthCallbackPage() {
 
         if (!code) return
 
+        // The one-time exchange is public; remove any stale bearer token before calling it.
+        logout()
         authService.exchangeOAuthCode({ code })
-            .then(response => {
-                login(response)
-                navigate(response.role === 'ADMIN' ? '/admin' : '/', { replace: true })
+            .then(result => {
+                if (result.status === 'AUTHENTICATED' && result.auth) {
+                    login(result.auth)
+                    navigate(result.auth.role === 'ADMIN' ? '/admin' : '/', { replace: true })
+                    return
+                }
+                if (result.mfaTicket && (result.status === 'ADMIN_MFA_REQUIRED'
+                    || result.status === 'ADMIN_MFA_ENROLLMENT_REQUIRED')) {
+                    navigate('/admin-mfa', {
+                        replace: true,
+                        state: {
+                            ticket: result.mfaTicket,
+                            mode: result.status === 'ADMIN_MFA_ENROLLMENT_REQUIRED' ? 'ENROLLMENT' : 'CHALLENGE',
+                        },
+                    })
+                    return
+                }
+                setError('The administrator sign-in response was incomplete. Please try again.')
             })
             .catch(() => {
                 setError('The sign-in code is invalid or expired. Please try again.')
             })
-    }, [login, navigate])
+    }, [login, logout, navigate])
 
     return (
         <AuthShell variant="login" eyebrow="SECURE SIGN-IN" title="Finishing sign-in."

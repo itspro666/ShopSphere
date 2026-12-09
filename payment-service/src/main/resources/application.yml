@@ -9,7 +9,7 @@ spring:
   datasource:
     url: "${DB_URL:jdbc:mysql://localhost:3307/shopsphere_paymentdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}"
     username: "${DB_USERNAME:payment_service}"
-    password: "${DB_PASSWORD:localPaymentDb_change_me}"
+    password: "${DB_PASSWORD}"
   jpa:
     open-in-view: false
     hibernate:
@@ -46,6 +46,7 @@ spring:
       mail.smtp.starttls.enable: true
       mail.smtp.starttls.required: true
 app:
+  environment: "${APP_ENV}"
   jwt:
     secret: "${JWT_SECRET}"
     issuer: shopsphere
@@ -54,7 +55,7 @@ app:
     poll-ms: 1000
   payment:
     mock-enabled: "${MOCK_PAYMENT_ENABLED:false}"
-    provider: "${PAYMENT_PROVIDER:mock}"
+    provider: "${PAYMENT_PROVIDER}"
     mock-key-id: "${MOCK_PAYMENT_KEY_ID:mock_key}"
     razorpay:
       key-id: "${RAZORPAY_KEY_ID:}"
@@ -75,7 +76,12 @@ management:
         enabled: true
       show-details: never
 springdoc:
+  # API documentation is opt-in. Keep both discovery surfaces disabled by default;
+  # operators may enable them explicitly in a trusted development environment.
+  api-docs:
+    enabled: "${API_DOCS_ENABLED:false}"
   swagger-ui:
+    enabled: "${API_DOCS_ENABLED:false}"
     path: /swagger-ui.html
 logging:
   level:

@@ -7,17 +7,19 @@ services:
   # ==========================================
   mysql:
     image: mysql:8.4
+    networks:
+      - backend_data
 
     command:
       - "--character-set-server=utf8mb4"
       - "--collation-server=utf8mb4_0900_ai_ci"
 
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-localRootPassword_change_me}
-      USER_DB_PASSWORD: ${USER_DB_PASSWORD:-localUserDb_change_me}
-      PRODUCT_DB_PASSWORD: ${PRODUCT_DB_PASSWORD:-localProductDb_change_me}
-      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:-localOrderDb_change_me}
-      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-localPaymentDb_change_me}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Configure MYSQL_ROOT_PASSWORD}
+      USER_DB_PASSWORD: ${USER_DB_PASSWORD:?Configure USER_DB_PASSWORD}
+      PRODUCT_DB_PASSWORD: ${PRODUCT_DB_PASSWORD:?Configure PRODUCT_DB_PASSWORD}
+      ORDER_DB_PASSWORD: ${ORDER_DB_PASSWORD:?Configure ORDER_DB_PASSWORD}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Configure PAYMENT_DB_PASSWORD}
 
     ports:
       - "127.0.0.1:3307:3306"
@@ -42,11 +44,21 @@ services:
   # ==========================================
   redis:
     image: redis:7.4-alpine
+    networks:
+      - backend_data
 
     command:
       - redis-server
       - "--appendonly"
       - "yes"
+      # Session-version increments must be durably acknowledged before password
+      # reset/change transactions commit. The stronger fsync policy trades
+      # write latency for revocation durability in this local Compose profile.
+      - "--appendfsync"
+      - "always"
+      # Never evict security/session-version keys under memory pressure.
+      - "--maxmemory-policy"
+      - "noeviction"
 
     ports:
       - "127.0.0.1:6380:6379"
@@ -71,6 +83,8 @@ services:
   # ==========================================
   kafka:
     image: apache/kafka:4.0.2
+    networks:
+      - backend_data
 
     mem_limit: 1g
 
@@ -124,6 +138,9 @@ services:
   # USER SERVICE
   # ==========================================
   user-service:
+    networks:
+      - backend_data
+      - gateway_user
     build:
       context: ./user-service
       dockerfile: Dockerfile
@@ -131,24 +148,34 @@ services:
     mem_limit: 768m
 
     environment:
-      APP_ENV: ${APP_ENV:-development}
+      APP_ENV: ${APP_ENV:?Configure APP_ENV explicitly}
+      # user-service is isolated behind gateway_user; gateway preserves the Cloudflare visitor IP.
+      AUTH_RATE_LIMIT_TRUST_CLOUDFLARE_IP: "true"
 
       SERVER_PORT: 8081
 
       DB_URL: jdbc:mysql://mysql:3306/shopsphere_userdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
 
       DB_USERNAME: user_service
-      DB_PASSWORD: ${USER_DB_PASSWORD:-localUserDb_change_me}
+      DB_PASSWORD: ${USER_DB_PASSWORD:?Configure USER_DB_PASSWORD}
 
       JWT_SECRET: ${JWT_SECRET:?Copy .env.example to .env and configure JWT_SECRET}
 
       OTP_HMAC_SECRET: ${OTP_HMAC_SECRET:?Configure OTP_HMAC_SECRET}
+      ADMIN_MFA_ENCRYPTION_KEYS: ${ADMIN_MFA_ENCRYPTION_KEYS:-}
+      ADMIN_MFA_ACTIVE_KEY_VERSION: ${ADMIN_MFA_ACTIVE_KEY_VERSION:-1}
+      ADMIN_MFA_ENCRYPTION_KEY: ${ADMIN_MFA_ENCRYPTION_KEY:-}
 
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
 
       FACEBOOK_CLIENT_ID: ${FACEBOOK_CLIENT_ID:-}
       FACEBOOK_CLIENT_SECRET: ${FACEBOOK_CLIENT_SECRET:-}
+
+      WHATSAPP_BUSINESS_PHONE: ${WHATSAPP_BUSINESS_PHONE:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_WEBHOOK_VERIFY_TOKEN: ${WHATSAPP_WEBHOOK_VERIFY_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
 
       OAUTH2_REDIRECT_BASE_URL: ${OAUTH2_REDIRECT_BASE_URL:-http://localhost:8080}
 
@@ -195,6 +222,10 @@ services:
   # PRODUCT SERVICE
   # ==========================================
   product-service:
+    networks:
+      - backend_data
+      - gateway_product
+      - order_product
     build:
       context: .
       args:
@@ -208,7 +239,7 @@ services:
       DB_URL: jdbc:mysql://mysql:3306/shopsphere_productdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
 
       DB_USERNAME: product_service
-      DB_PASSWORD: ${PRODUCT_DB_PASSWORD:-localProductDb_change_me}
+      DB_PASSWORD: ${PRODUCT_DB_PASSWORD:?Configure PRODUCT_DB_PASSWORD}
 
       JWT_SECRET: ${JWT_SECRET:?Configure JWT_SECRET}
 
@@ -250,6 +281,10 @@ services:
   # ORDER SERVICE
   # ==========================================
   order-service:
+    networks:
+      - backend_data
+      - gateway_order
+      - order_product
     build:
       context: .
       args:
@@ -263,7 +298,7 @@ services:
       DB_URL: jdbc:mysql://mysql:3306/shopsphere_orderdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
 
       DB_USERNAME: order_service
-      DB_PASSWORD: ${ORDER_DB_PASSWORD:-localOrderDb_change_me}
+      DB_PASSWORD: ${ORDER_DB_PASSWORD:?Configure ORDER_DB_PASSWORD}
 
       JWT_SECRET: ${JWT_SECRET:?Configure JWT_SECRET}
 
@@ -296,6 +331,9 @@ services:
   # PAYMENT SERVICE
   # ==========================================
   payment-service:
+    networks:
+      - backend_data
+      - gateway_payment
     build:
       context: .
       args:
@@ -304,12 +342,13 @@ services:
     mem_limit: 768m
 
     environment:
+      APP_ENV: ${APP_ENV:?Configure APP_ENV explicitly}
       SERVER_PORT: 8084
 
       DB_URL: jdbc:mysql://mysql:3306/shopsphere_paymentdb?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
 
       DB_USERNAME: payment_service
-      DB_PASSWORD: ${PAYMENT_DB_PASSWORD:-localPaymentDb_change_me}
+      DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?Configure PAYMENT_DB_PASSWORD}
 
       JWT_SECRET: ${JWT_SECRET:?Configure JWT_SECRET}
 
@@ -317,7 +356,7 @@ services:
 
       REDIS_HOST: redis
 
-      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-mock}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:?Configure PAYMENT_PROVIDER explicitly}
 
       MOCK_PAYMENT_ENABLED: ${MOCK_PAYMENT_ENABLED:-false}
       MOCK_PAYMENT_KEY_ID: ${MOCK_PAYMENT_KEY_ID:-mock_key}
@@ -350,6 +389,12 @@ services:
   # NGINX API GATEWAY
   # ==========================================
   gateway:
+    networks:
+      - frontend_gateway
+      - gateway_user
+      - gateway_product
+      - gateway_order
+      - gateway_payment
     image: nginx:1.27-alpine
 
     ports:
@@ -372,6 +417,9 @@ services:
   # PROMETHEUS
   # ==========================================
   prometheus:
+    networks:
+      - backend_data
+      - observability
     image: prom/prometheus:v3.5.0
 
     profiles:
@@ -388,6 +436,8 @@ services:
   # GRAFANA
   # ==========================================
   grafana:
+    networks:
+      - observability
     image: grafana/grafana:12.1.0
 
     profiles:
@@ -399,6 +449,30 @@ services:
     volumes:
       - grafana_data:/var/lib/grafana
 
+
+
+# ==========================================
+# NETWORK SEGMENTATION
+# ==========================================
+networks:
+  frontend_gateway:
+    driver: bridge
+  backend_data:
+    driver: bridge
+    internal: true
+  gateway_user:
+    driver: bridge
+  gateway_product:
+    driver: bridge
+  gateway_order:
+    driver: bridge
+  gateway_payment:
+    driver: bridge
+  order_product:
+    driver: bridge
+    internal: true
+  observability:
+    driver: bridge
 
 # ==========================================
 # PERSISTENT VOLUMES

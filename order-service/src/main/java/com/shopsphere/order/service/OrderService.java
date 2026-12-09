@@ -84,6 +84,12 @@ public class OrderService {
                 return replayed;
             }
             // A retry after a committed checkout normally sees an already-cleared cart.
+            // The original cart items are no longer available to rebuild the full fingerprint,
+            // but the checkout options are still supplied by the caller and must match the
+            // immutable order snapshot before the idempotent response is replayed.
+            if (!matchesCheckoutOptions(existing.get(), paymentMethod, delivery, address)) {
+                throw new IdempotencyConflictException();
+            }
             scheduleCartClear(user.userId(), existing.get().getCartRevision(), existing.get().getId());
             return view(existing.get());
         }
@@ -230,6 +236,27 @@ public class OrderService {
                 }
             }
         });
+    }
+
+    static boolean matchesCheckoutOptions(CustomerOrder existing, String paymentMethod,
+                                           Boolean delivery, AddressRequest address) {
+        if (existing == null || delivery == null) return false;
+        String normalizedMethod = paymentMethod == null
+                ? null : paymentMethod.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!Objects.equals(existing.getPaymentMethod(), normalizedMethod)) return false;
+
+        var savedAddress = existing.getDeliveryAddress();
+        if (!delivery) return address == null && savedAddress == null;
+        if (address == null || savedAddress == null) return false;
+
+        return Objects.equals(savedAddress.recipientName(), address.recipientName())
+                && Objects.equals(savedAddress.addressLine1(), address.addressLine1())
+                && Objects.equals(savedAddress.addressLine2(), address.addressLine2())
+                && Objects.equals(savedAddress.city(), address.city())
+                && Objects.equals(savedAddress.state(), address.state())
+                && Objects.equals(savedAddress.postalCode(), address.postalCode())
+                && Objects.equals(savedAddress.country(), address.country())
+                && Objects.equals(savedAddress.landmark(), address.landmark());
     }
 
     private OrderView replayOrConflict(CustomerOrder existing, String requestedFingerprint) {
