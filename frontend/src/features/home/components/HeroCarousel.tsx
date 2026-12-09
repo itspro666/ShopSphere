@@ -144,7 +144,7 @@ function HeroCarousel({ categoryFor, onActiveCategoryChange }: HeroCarouselProps
           <div className="mt-7 flex flex-wrap gap-3">
             <Link
               to={`/products?category=${encodeURIComponent(categoryFor(activeSlide.category))}`}
-              className="group inline-flex min-h-[48px] items-center gap-3 rounded-full bg-[#09090c] px-6 py-3 text-sm font-bold text-white shadow-[0_12px_28px_rgba(25,22,35,0.2)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#24232d]"
+              className="group inline-flex min-h-[48px] items-center gap-3 rounded-full bg-[#09090c] px-6 py-3 text-sm font-bold !text-white shadow-[0_12px_28px_rgba(25,22,35,0.2)] transition duration-300 hover:-translate-y-0.5 hover:bg-[#24232d]"
             >
               <PackageCheck size={17} />
               Shop {activeSlide.category}
@@ -163,12 +163,12 @@ function HeroCarousel({ categoryFor, onActiveCategoryChange }: HeroCarouselProps
           </div>
         </div>
 
-        <div className="relative mx-auto flex min-h-[245px] w-full max-w-[850px] items-center justify-center sm:min-h-[300px] lg:min-h-[350px]">
+        <div className="relative mx-auto flex min-h-[245px] w-full max-w-[850px] items-center justify-center sm:min-h-[300px] lg:min-h-[405px]">
           <img
             key={activeSlide.image}
             src={activeSlide.image}
             alt={activeSlide.imageAlt}
-            className="hero-slide-image relative z-10 h-[245px] w-full object-contain object-center sm:h-[300px] lg:h-[350px] lg:object-cover"
+            className="hero-slide-image relative z-10 h-[245px] w-full object-contain object-center sm:h-[300px] lg:h-[405px]"
           />
           <div className="absolute bottom-2 left-1/2 z-30 max-w-[85%] -translate-x-1/2 rounded-full border border-white/80 bg-white/90 px-5 py-2.5 text-center text-[11px] font-semibold text-[#575362] shadow-lg backdrop-blur-xl sm:bottom-3 sm:left-auto sm:right-[4%] sm:translate-x-0">
             {activeSlide.caption}
