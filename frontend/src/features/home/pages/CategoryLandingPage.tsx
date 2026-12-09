@@ -5,7 +5,7 @@ import { useCategories } from '../../products/hooks/useCategories'
 import ProductGrid from '../../products/components/ProductGrid'
 import './CategoryLandingPage.css'
 
-import electronicsImage from '../../../assets/collection-electronics.jpg'
+import electronicsImage from '../../../assets/hero-products.jpg'
 import fashionImage from '../../../assets/collection-fashion.jpg'
 import groceriesImage from '../../../assets/collection-groceries.jpg'
 import homeKitchenImage from '../../../assets/collection-home-kitchen.jpg'
