@@ -70,12 +70,17 @@ const slides: HeroSlide[] = [
 
 type HeroCarouselProps = {
   categoryFor: (category: string) => string
+  onActiveCategoryChange?: (category: string) => void
 }
 
-function HeroCarousel({ categoryFor }: HeroCarouselProps) {
+function HeroCarousel({ categoryFor, onActiveCategoryChange }: HeroCarouselProps) {
   const [activeIndex, setActiveIndex] = useState(0)
   const touchStartX = useRef<number | null>(null)
   const activeSlide = slides[activeIndex]
+
+  useEffect(() => {
+    onActiveCategoryChange?.(activeSlide.category)
+  }, [activeSlide.category, onActiveCategoryChange])
 
   useEffect(() => {
     const timer = window.setInterval(() => {
