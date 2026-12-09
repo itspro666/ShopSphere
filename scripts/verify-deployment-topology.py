@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate ShopSphere's local/public Compose topology and Nginx syntax."""
 import json
+from pathlib import Path
 import subprocess
 import sys
 
@@ -97,7 +98,6 @@ print("Payment OpenAPI and Swagger UI opt-in defaults: PASS")
 # Flyway versioned migrations must be uniquely ordered within each service.
 # Duplicate versions make startup validation fail and can strand deployments;
 # this source-only check is safe and does not connect to or mutate any database.
-from pathlib import Path
 import re
 
 migration_pattern = re.compile(r"^V([1-9][0-9]*)__([A-Za-z0-9][A-Za-z0-9_-]*)\.sql$")
