@@ -83,7 +83,6 @@ class ProcessedEventMySqlConcurrencyTest {
 
     @Test
     void expiredNotificationClaimCannotBeFinalizedByThePreviousWorker() {
-        String id = UUID.randomUUID().toString();
         NotificationOutboxMessage notification = new NotificationOutboxMessage(
                 "customer@example.com", "Order confirmed", "Order details");
         TransactionTemplate transactions = newIndependentTransaction();
