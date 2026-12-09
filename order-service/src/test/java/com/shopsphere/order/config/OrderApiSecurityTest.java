@@ -84,8 +84,9 @@ class OrderApiSecurityTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     void adminCanReachAdminOrderQueueHandler() throws Exception {
-        mvc.perform(get("/api/orders/admin?page=1&size=10")).andExpect(status().isOk());
-        verify(orders).adminHistory(1, 10);
+        mvc.perform(get("/api/orders/admin?page=1&size=10&status=confirmed&paymentMethod=razorpay"))
+                .andExpect(status().isOk());
+        verify(orders).adminHistory(1, 10, "confirmed", "razorpay");
     }
 
 
