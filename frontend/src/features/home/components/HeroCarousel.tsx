@@ -146,7 +146,7 @@ function HeroCarousel({ categoryFor, onActiveCategoryChange }: HeroCarouselProps
               <ArrowRight size={17} className="transition-transform group-hover:translate-x-1" />
             </Link>
             <Link
-              to="/products"
+              to={`/products?category=${encodeURIComponent(categoryFor(activeSlide.category))}`}
               className="inline-flex min-h-[50px] items-center gap-2 rounded-full border border-white/90 bg-white/85 px-7 py-3.5 text-sm font-bold text-[#17171c] shadow-sm backdrop-blur transition hover:-translate-y-0.5 hover:bg-white"
             >
               Explore all <ArrowRight size={16} />
@@ -183,6 +183,13 @@ function HeroCarousel({ categoryFor, onActiveCategoryChange }: HeroCarouselProps
           </div>
         </div>
       </div>
+
+      <Link
+        to={`/products?category=${encodeURIComponent(categoryFor(activeSlide.category))}`}
+        aria-label={`Open ${activeSlide.category} category`}
+        className="absolute inset-0 z-20"
+      />
+
     </section>
   )
 }
