@@ -84,6 +84,57 @@ run([
 print("Gateway and frontend Nginx configuration syntax: PASS")
 
 
+# Payment API discovery surfaces are opt-in. The service security matcher permits
+# these routes for local tooling, so production-safe defaults must disable both
+# the OpenAPI JSON endpoint and Swagger UI unless an operator explicitly opts in.
+payment_config = Path("payment-service/src/main/resources/application.yml").read_text(encoding="utf-8")
+for setting in ("api-docs", "swagger-ui"):
+    block = re.search(
+        rf"(?ms)^  {re.escape(setting)}:\\s*\\n((?:^    .*\\n|^\\s*\\n)*)",
+        payment_config,
+    )
+    require(block is not None,
+            f"payment-service springdoc.{setting} configuration is missing")
+    require(re.search(r'(?m)^    enabled:\\s*["\\']?\\$\\{API_DOCS_ENABLED:false\\}["\\']?\\s*
+# Duplicate versions make startup validation fail and can strand deployments;
+# this source-only check is safe and does not connect to or mutate any database.
+from pathlib import Path
+import re
+
+migration_pattern = re.compile(r"^V([1-9][0-9]*)__([A-Za-z0-9][A-Za-z0-9_-]*)\.sql$")
+# Guard the filename contract itself so escaping regressions are caught in CI.
+for valid_name in ("V1__initial_schema.sql", "V12__add_order_status.sql"):
+    require(migration_pattern.fullmatch(valid_name) is not None,
+            f"valid Flyway migration filename was rejected: {valid_name}")
+for invalid_name in ("V0__zero.sql", "V01__leading_zero.sql",
+                     "V1_initial_schema.sql", "V1__bad name.sql",
+                     "V1__initial_schema.SQL", "R__repeatable.sql"):
+    require(migration_pattern.fullmatch(invalid_name) is None,
+            f"invalid Flyway migration filename was accepted: {invalid_name}")
+migration_roots = sorted(Path(".").glob("*-service/src/main/resources/db/migration"))
+require(bool(migration_roots), "no service Flyway migration directories were found")
+for migration_root in migration_roots:
+    versions = {}
+    for migration in sorted(migration_root.iterdir()):
+        if not migration.is_file():
+            continue
+        match = migration_pattern.fullmatch(migration.name)
+        require(match is not None,
+                f"unsupported migration filename in {migration_root}: {migration.name}")
+        version = int(match.group(1))
+        require(version not in versions,
+                f"duplicate Flyway version V{version} in {migration_root}: "
+                f"{versions.get(version)} and {migration.name}")
+        versions[version] = migration.name
+    require(bool(versions), f"no versioned migrations found in {migration_root}")
+    print(f"{migration_root}: {len(versions)} unique versioned migrations "
+          f"(highest V{max(versions)})")
+print("Flyway migration filename/version uniqueness: PASS")
+, block.group(1)) is not None,
+            f"payment-service springdoc.{setting} must default to disabled via API_DOCS_ENABLED=false")
+print("Payment OpenAPI and Swagger UI opt-in defaults: PASS")
+
+
 # Flyway versioned migrations must be uniquely ordered within each service.
 # Duplicate versions make startup validation fail and can strand deployments;
 # this source-only check is safe and does not connect to or mutate any database.
