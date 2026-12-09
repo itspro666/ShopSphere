@@ -24,6 +24,11 @@ import {
 } from '../../../services/api/phoneVerificationService'
 import ProductGrid from '../../products/components/ProductGrid'
 
+import electronicsImage from '../../../assets/collection-electronics.jpg'
+import groceriesImage from '../../../assets/collection-groceries.jpg'
+import homeKitchenImage from '../../../assets/collection-home-kitchen.jpg'
+import fashionImage from '../../../assets/collection-fashion.jpg'
+
 import HeroCarousel from '../components/HeroCarousel'
 
 type CategoryCard = {
