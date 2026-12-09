@@ -78,7 +78,7 @@ This baseline was derived from the initial repository review. Agents must re-che
 
 ### 1A. Authentication and session security
 - [ ] Re-inspect JWT issuance, validation, claims, expiry, and all protected endpoints.
-- [ ] Design and implement session invalidation after password reset and password change (for example token-version/session-version strategy or an equivalent architecture-compatible mechanism).
+- [x] Design and implement session invalidation after password reset and password change (for example token-version/session-version strategy or an equivalent architecture-compatible mechanism).
 - [ ] Ensure invalidated credentials are rejected consistently by every service/gateway that validates tokens.
 - [ ] Review refresh-token requirements. If refresh tokens are introduced, use rotation, reuse detection, secure storage, expiry, and revocation; do not add refresh tokens without documenting the lifecycle.
 - [ ] Add login abuse protection: rate limiting / throttling, bounded failed attempts, safe account recovery, and non-enumerating error responses.
@@ -108,7 +108,7 @@ This baseline was derived from the initial repository review. Agents must re-che
 - [ ] Add integration tests for success, failure, duplicate events, out-of-order events, cancellation races, and refund compensation.
 
 ### Phase 1 exit criteria
-- [ ] Password reset/change invalidates prior sessions according to the documented policy.
+- [x] Password reset/change invalidates prior sessions according to the documented policy.
 - [ ] Admin authorization is enforced on the backend and sensitive admin paths are reviewed.
 - [ ] Payment verification is server-authoritative and webhook handling is idempotent.
 - [ ] Late-success-after-cancellation has a durable refund/compensation path.
@@ -742,3 +742,10 @@ These apply to every phase:
 - A different fully MFA-authenticated ADMIN must approve with their own fresh TOTP. Requester and target cannot approve. Pessimistic locking makes approval one-time under concurrent submissions.
 - Approval clears active and pending MFA secrets/key metadata, deletes all recovery codes, revokes target sessions, and forces fresh MFA enrollment at next sign-in. Requester can cancel pending requests.
 - Added Admin → Security UI for creating, listing, approving, and cancelling requests plus operational documentation. V10, compilation, tests, concurrency, Redis outage, and runtime behavior remain unverified. Phase 1 remains IN PROGRESS.
+
+
+### Verification update — 2026-12-09
+- Session invalidation after password reset/change is now recorded as implemented: User Service updates the password under a locked account row and calls the shared Redis token-version revocation service before the database transaction commits. Redis failures fail closed; if the database commit subsequently fails, the safe outcome is forced re-authentication.
+- Regression coverage includes successful password change/reset revocation, rejection of incorrect current passwords and invalid reset OTPs without revocation, JWT version mismatch rejection, token re-issuance at the new version, malformed Redis version rejection, and Redis revocation-store failure.
+- GitHub Actions verification on feature-branch head `947100510c9984e391f3e140580dd964b07152af`: ShopSphere CI run [48221032934](https://github.com/itspro666/ShopSphere/actions/runs/48221032934) passed both Maven `clean verify` and frontend lint/build/production audit; Deployment Config run [48221032932](https://github.com/itspro666/ShopSphere/actions/runs/48221032932) passed webhook routing tests, workflow-permission tests, Compose topology, Nginx syntax, API-docs opt-in checks, and migration filename/version checks.
+- Remaining session-security acceptance: verify Redis outage/recovery behavior under a production-like deployment, observe Redis latency/availability impact on every authenticated request, and verify the proxy/CORS/cookie contract. These are not claimed complete by the CI runs above.
