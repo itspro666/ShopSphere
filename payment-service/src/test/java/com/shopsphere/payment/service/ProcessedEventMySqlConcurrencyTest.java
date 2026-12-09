@@ -86,18 +86,17 @@ class ProcessedEventMySqlConcurrencyTest {
         String id = UUID.randomUUID().toString();
         NotificationOutboxMessage notification = new NotificationOutboxMessage(
                 "customer@example.com", "Order confirmed", "Order details");
-        notificationOutbox.saveAndFlush(notification);
-
         TransactionTemplate transactions = newIndependentTransaction();
+        transactions.execute(status -> notificationOutbox.saveAndFlush(notification));
         String firstToken = transactions.execute(status ->
                 notificationOutbox.lockNextDue().orElseThrow().claim());
 
         assertNotNull(firstToken);
-        jdbcTemplate.update("""
+        transactions.executeWithoutResult(status -> jdbcTemplate.update("""
                 UPDATE notification_outbox
                 SET next_attempt_at = CURRENT_TIMESTAMP(6) - INTERVAL 1 SECOND
                 WHERE id = ?
-                """, notification.getId());
+                """, notification.getId()));
 
         String secondToken = transactions.execute(status ->
                 notificationOutbox.lockNextDue().orElseThrow().claim());
