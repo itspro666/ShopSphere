@@ -122,16 +122,14 @@ const formatPrice = (price: number) =>
 function HomePage() {
   const { user, isAuthenticated } = useAuth()
   const [activeHeroIndex, setActiveHeroIndex] = useState(0)
-  const [isHeroPaused, setIsHeroPaused] = useState(false)
   const activeHero = promoCategories[activeHeroIndex]
 
   useEffect(() => {
-    if (isHeroPaused) return
     const intervalId = window.setInterval(() => {
       setActiveHeroIndex((current) => (current + 1) % promoCategories.length)
     }, 6000)
     return () => window.clearInterval(intervalId)
-  }, [isHeroPaused])
+  }, [])
 
   const showPreviousHero = () => setActiveHeroIndex((current) => (current - 1 + promoCategories.length) % promoCategories.length)
   const showNextHero = () => setActiveHeroIndex((current) => (current + 1) % promoCategories.length)
@@ -173,8 +171,6 @@ function HomePage() {
       <section
         aria-label="Featured shopping categories"
         className="mx-auto max-w-[1900px] px-3 py-3 sm:px-4 lg:px-4 lg:py-3"
-        onMouseEnter={() => setIsHeroPaused(true)}
-        onMouseLeave={() => setIsHeroPaused(false)}
       >
         <article
           key={activeHero.name}
