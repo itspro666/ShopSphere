@@ -89,6 +89,20 @@ Replay can send a duplicate email if the original provider accepted the message 
 
 Shared outbox administration is ADMIN-only and operates on the service whose database owns the event. Inspect the service's dead-letter list before replaying. Replay is explicit and may republish an event; downstream consumers must remain idempotent. Do not replay an event merely because its downstream effect is not immediately visible. Confirm the original event, aggregate, and consumer state first.
 
+
+### Delivery retry and ordering behavior
+
+- The notification dispatcher claims one due row at a time using a database row lock with `SKIP LOCKED`, then performs provider I/O outside the transaction. A claim moves the row to `SENDING` and sets a ten-minute retry deadline. If a worker stops after claiming, the due-row query includes `SENDING`, so another dispatcher can reclaim it after that deadline.
+- Failed delivery attempts use exponential backoff beginning at 30 seconds and capped at six hours. The eighth failed attempt moves the notification to `DEAD`. Replay resets the attempt counter and error metadata and makes the row immediately due. The dispatcher processes at most 20 rows per scheduled invocation.
+- Successfully sent notification records are retained for 30 days by default and purged by the daily 03:30 scheduled retention job. Configure retention to at least one day. This is a metadata-retention policy, not a delivery guarantee.
+- A crash or database failure after the email provider accepts a message but before ShopSphere records `SENT` can result in a duplicate on retry. Delivery is at-least-once, not exactly-once; provider delivery evidence should be checked before replaying a dead letter.
+
+### Shared Kafka outbox delivery behavior
+
+- The shared relay claims batches of up to five events, with a 120-second claim lease, and waits up to eight seconds for each Kafka send acknowledgement. Failed sends use exponential backoff starting at 30 seconds and capped at six hours; the eighth failed attempt is dead-lettered. An expired claim at the maximum attempt count is also moved to `DEAD`.
+- Per-topic/per-aggregate ordering is enforced: an earlier unpublished event blocks later events for that same topic and aggregate, including while the earlier event is dead-lettered. Resolve or deliberately replay the predecessor before expecting later events for that aggregate to progress.
+- Kafka publication and marking the database row as published are separate operations. A crash after Kafka accepts an event but before the database records `published_at` can cause redelivery. Consumers must use event-ID idempotency and operators must treat replay as potentially duplicating downstream delivery.
+
 ## Incident checklist
 
 1. Record ShopSphere order ID, payment ID, provider order/payment/refund IDs, current local statuses, and timestamps.
