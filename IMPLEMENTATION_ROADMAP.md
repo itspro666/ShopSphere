@@ -77,13 +77,13 @@ This baseline was derived from the initial repository review. Agents must re-che
 **Goal:** Make identity/session security and payment/order lifecycle behavior reliable before expanding customer-facing commerce features.
 
 ### 1A. Authentication and session security
-- [ ] Re-inspect JWT issuance, validation, claims, expiry, and all protected endpoints.
+- [x] Re-inspect JWT issuance, validation, claims, expiry, and all protected endpoints.
 - [ ] Design and implement session invalidation after password reset and password change (for example token-version/session-version strategy or an equivalent architecture-compatible mechanism).
 - [ ] Ensure invalidated credentials are rejected consistently by every service/gateway that validates tokens.
 - [ ] Review refresh-token requirements. If refresh tokens are introduced, use rotation, reuse detection, secure storage, expiry, and revocation; do not add refresh tokens without documenting the lifecycle.
 - [ ] Add login abuse protection: rate limiting / throttling, bounded failed attempts, safe account recovery, and non-enumerating error responses.
 - [ ] Review admin authentication and add a practical MFA path if compatible with the existing identity model.
-- [ ] Verify role/authority enforcement server-side for every administrative operation; frontend route guards are not authorization.
+- [x] Verify role/authority enforcement server-side for every administrative operation; frontend route guards are not authorization.
 - [ ] Review CORS, cookie/session handling (if applicable), password policy, OTP attempt limits, OTP expiry, resend cooldown, and one-time consumption.
 - [ ] Ensure secrets are provided only through environment/secret management and never logged. Do not inspect `.env` contents.
 
@@ -121,12 +121,13 @@ This baseline was derived from the initial repository review. Agents must re-che
 
 - Added source-level payment webhook regression cases for valid capture, capture arriving after a previously processed failure, and a delayed failure arriving after capture. These test sources are not executed by instruction. During this review, a literal escaped newline was found in the payment event listener's amount validation expression and corrected to a real source newline; no build was run, so compilation remains unverified.
 
-- Added `docs/operations/PAYMENT_LIFECYCLE.md` as the source-level end-to-end map for online Razorpay checkout, COD, payment/refund state machines, webhook behavior, inventory expiry, late-capture compensation, idempotency, event ordering, and operational recovery. It explicitly records the current lack of an event schema-version field and the verification boundaries. This satisfies the documentation artifact for the lifecycle mapping task only; code review, provider sandbox/integration verification, and all Phase 1 exit criteria remain open.
+- Added `docs/operations/PAYMENT_LIFECYCLE.md` as the source-level end-to-end map for online Razorpay checkout, COD, payment/refund state machines, webhook behavior, inventory expiry, late-capture compensation, idempotency, event ordering, and operational recovery. It documents the version-1 event envelope and the remaining compatibility-rollout and runtime-verification boundaries. This satisfies the documentation artifact for the lifecycle mapping task only; code review, provider sandbox/integration verification, and all Phase 1 exit criteria remain open.
   
 - Started JWT session-version revocation using shared Redis state. Newly issued access tokens carry a token-version claim; all services using the shared JWT verifier reject tokens whose version is stale. Password reset and password change increment the user's version, invalidating previously issued access tokens. Redis errors fail closed.  
 - Added focused unit tests for token acceptance, revocation, re-issuance, and Redis unavailability. **Tests have not yet been run**, so the related checklist item remains unchecked.  
-- No database migration is required for this Redis-backed approach. Existing tokens without a version claim are treated as version 0 for compatibility until a user's session version is incremented.  
-- Pending review: Redis availability/latency implications across all authenticated service requests, operational behavior during Redis recovery, and test execution.
+- No database migration is required for this Redis-backed approach. A missing Redis version key represents version 0 for tokens that carry the `ver` claim; JWTs missing the `ver` claim are rejected, so pre-version tokens require reauthentication. The optional legacy `adminMfa` claim remains false when absent.  
+- Commit `6351c04098662b0119d4c45edae4ca385a43d9a3` hardens the shared verifier: `iat` and `exp` must both be present, expiry must follow issuance, and `ver` must be a non-negative exact integer representable as a Java `long`. Regression tests cover fractional versions and missing/inconsistent timestamps. Automatic GitHub CI [run #48239409861](https://github.com/itspro666/ShopSphere/actions/runs/48239409861) passed Maven verification and frontend install, production audit, lint, and build; deployment configuration validation [run #48239409869](https://github.com/itspro666/ShopSphere/actions/runs/48239409869) passed.
+- Remaining acceptance: exercise password reset/change revocation across every running service, Redis restart/persistence, and Redis outage/recovery. Full runtime session-revocation acceptance remains open.
 - Implemented late-payment compensation: when Order Service receives PaymentSucceeded for an already-cancelled order, it emits RefundRequested instead of resurrecting the order. Payment Service consumes the request, locks the payment record, verifies that it is captured, and requests a full refund.
 - Added refund lifecycle columns through forward-only Flyway migration V2. A deterministic per-order refund idempotency key is persisted and reused on redelivery; provider response identifiers and amount/payment matching are checked before recording the refund as submitted.
 - Added Razorpay normal-refund integration using the documented X-Refund-Idempotency header and identical request parameters on retries. The mock provider returns a development-only simulated refund. Reference: https://razorpay.com/docs/api/refunds/normal-refunds-idempotent/
@@ -444,7 +445,7 @@ This baseline was derived from the initial repository review. Agents must re-che
 - [ ] Repository contains no accidental secrets, unnecessary local artifacts, or misleading setup instructions.
 
 **Evidence / Notes:**
-- GitHub Actions CI run [#1523](https://github.com/itspro666/ShopSphere/actions/runs/48236311286) completed successfully for commit `96876be3d3433fc71883158583001fa7ce83ec55` on 2026-12-09. The run covers Maven verification (including Docker-backed integration/security tests), frontend dependency installation/audit, lint, and production build. This is GitHub CI evidence only; it does not prove local Compose startup, applied migrations, live Razorpay/Meta/SMTP callbacks, production deployment, or backup/restore acceptance.
+- GitHub Actions CI run [#1523](https://github.com/itspro666/ShopSphere/actions/runs/48236311286) completed successfully for commit `96876be3d3433fc71883158583001fa7ce83ec55`. The newer run [#48239409861](https://github.com/itspro666/ShopSphere/actions/runs/48239409861) also passed on `6351c04098662b0119d4c45edae4ca385a43d9a3`, including Maven verification (Docker-backed integration/security tests), frontend dependency installation/audit, lint, and production build. This is GitHub CI evidence only; it does not prove local Compose startup, applied migrations, live provider callbacks, production deployment, or backup/restore acceptance.
 - Deployment configuration validation also has a successful automated run recorded for this branch; production environment and runtime acceptance remain separate gates. Phase 10 remains IN PROGRESS.
 
 ---
