@@ -1,6 +1,10 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+# Uvicorn owns the handlers; set the application logger level so app INFO
+# diagnostics (including Qdrant sync metrics) reach those handlers.
+logging.getLogger("app").setLevel(logging.INFO)
+
 from app.routes import router
 
 app = FastAPI(
