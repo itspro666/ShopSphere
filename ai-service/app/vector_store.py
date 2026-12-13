@@ -1,5 +1,6 @@
 import hashlib
 import logging
+from time import perf_counter
 from typing import Any
 
 import httpx
@@ -121,6 +122,7 @@ async def index_products(products: list[dict[str, Any]]) -> int:
         return 0
 
     base = settings.qdrant_url.rstrip("/")
+    started_at = perf_counter()
     try:
         async with httpx.AsyncClient(timeout=settings.vector_timeout_seconds) as client:
             await _ensure_collection(client)
@@ -150,11 +152,14 @@ async def index_products(products: list[dict[str, Any]]) -> int:
                     )
                     refreshed_payloads += 1
 
+            embeddings_skipped = len(products) - len(changed_indices)
             if not changed_indices:
                 logger.info(
-                    "Qdrant catalogue sync complete: embedded=0 payloads_refreshed=%d products=%d",
-                    refreshed_payloads,
+                    "Qdrant catalogue sync complete: checked=%d embedded=0 embeddings_skipped=%d payloads_refreshed=%d duration_ms=%.1f",
                     len(products),
+                    embeddings_skipped,
+                    refreshed_payloads,
+                    (perf_counter() - started_at) * 1000,
                 )
                 return 0
 
@@ -180,10 +185,12 @@ async def index_products(products: list[dict[str, Any]]) -> int:
             )
             response.raise_for_status()
             logger.info(
-                "Qdrant catalogue sync complete: embedded=%d payloads_refreshed=%d products=%d",
-                len(points),
-                refreshed_payloads,
+                "Qdrant catalogue sync complete: checked=%d embedded=%d embeddings_skipped=%d payloads_refreshed=%d duration_ms=%.1f",
                 len(products),
+                len(points),
+                embeddings_skipped,
+                refreshed_payloads,
+                (perf_counter() - started_at) * 1000,
             )
             return len(points)
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
