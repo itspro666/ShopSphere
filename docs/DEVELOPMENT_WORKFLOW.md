@@ -63,3 +63,12 @@ For routine ShopSphere frontend development, assume:
 - Backend gateway: `http://localhost:8080`
 
 Re-check the actual running processes with `docker compose ps` and the Vite terminal output instead of assuming a port is active.
+
+
+## Category storefront implementation
+
+- The homepage reads the live category list from `GET /api/products/categories` and links each category to `/category/<slug>`.
+- Category landing pages are generated from the live backend category list, with dedicated editorial copy, palette, hero treatment and discovery links for configured categories; unknown future categories receive a safe fallback theme.
+- The original `/electronics`, `/fashion`, `/groceries`, and `/home-kitchen` routes remain available for backward compatibility.
+- Product lists are loaded from the existing product API using the exact backend category name. Do not hardcode product prices, invent catalogue records, or alter cart/authentication behavior while styling these pages.
+- After pulling storefront changes, verify with `npm run lint` and `npm run build` in `frontend`, then visually inspect the Vite app at `http://localhost:5173`.
