@@ -19,6 +19,7 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
+import { useAuth } from '../../auth/AuthContext'
 import { useProducts } from '../../products/hooks/useProducts'
 import { useCategories } from '../../products/hooks/useCategories'
 import ProductGrid from '../../products/components/ProductGrid'
@@ -53,7 +54,11 @@ const categoryIcons: Record<string, LucideIcon> = {
 const slugify = (value: string) => value.toLowerCase().trim().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 function HomePage() {
+  const { user, isAuthenticated } = useAuth()
   const { data: products = [], isLoading, isError } = useProducts()
+  const hour = new Date().getHours()
+  const timeGreeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  const firstName = user?.name?.trim().split(/\s+/)[0]
   const { data: categories = [] } = useCategories()
 
   const categoryCards = categories.map((label) => {
@@ -70,6 +75,11 @@ function HomePage() {
     <main className="shopsphere-home">
       <section className="home-showcase" aria-labelledby="home-showcase-title">
         <div className="home-showcase-copy">
+          {isAuthenticated && firstName && (
+            <p className="home-personal-greeting" aria-live="polite">
+              {timeGreeting}, <span>{firstName}</span>
+            </p>
+          )}
           <p className="home-showcase-kicker"><span /> THE SHOPSPHERE EDIT</p>
           <h1 id="home-showcase-title">Everything you love,<br /><em>in one place.</em></h1>
           <p className="home-showcase-description">Shop top finds, everyday essentials and new discoveries across a marketplace made for the way you live.</p>
