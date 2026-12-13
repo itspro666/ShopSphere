@@ -1,9 +1,9 @@
 import re
-from collections import Counter
 from typing import Any
 
 from app.catalog import get_products
 from app.ollama import generate_reply
+from app.vector_store import VectorStoreUnavailable, index_products, search_products
 
 
 STOP_WORDS = {"a", "an", "the", "for", "with", "and", "or", "of", "to", "in", "on", "me", "show", "find", "search", "recommend", "suggest", "please", "best", "some", "i", "want", "need", "under", "below", "less", "than", "rupees", "rs", "inr"}
@@ -58,14 +58,26 @@ async def retrieve(query: str, limit: int = 8) -> list[dict[str, Any]]:
 
 
 async def semantic_retrieve(query: str, limit: int = 8) -> list[dict[str, Any]]:
-    """Expand natural-language intent with the local LLM, then rank real catalogue rows."""
-    expansion = await generate_reply(
-        "Return only a short comma-separated list of product/category search terms and "
-        "synonyms for this shopping intent. Do not answer the user or invent brands. "
-        f"Shopping intent: {query}",
-        [],
-        "This is query understanding for catalogue retrieval.",
-    )
-    expanded_query = f"{query} {expansion[:500]}"
+    """Retrieve by dense embeddings, with lexical fallback if vector infrastructure is unavailable."""
     products = await get_products()
-    return rank_products(expanded_query, products, limit)
+    try:
+        await index_products(products)
+        matches = await search_products(query, limit=max(limit * 3, 12))
+        # Apply authoritative stock and budget constraints after vector similarity search.
+        budget = _budget(query)
+        matches = [
+            item for item in matches
+            if item.get("availableStock", 0) > 0
+            and (budget is None or item.get("price", float("inf")) <= budget)
+        ]
+        return matches[:limit]
+    except VectorStoreUnavailable:
+        # Keep search usable during first-time model download or temporary Qdrant outages.
+        expansion = await generate_reply(
+            "Return only a short comma-separated list of product/category search terms and "
+            "synonyms for this shopping intent. Do not answer the user or invent brands. "
+            f"Shopping intent: {query}",
+            [],
+            "This is query understanding for catalogue retrieval.",
+        )
+        return rank_products(f"{query} {expansion[:500]}", products, limit)
