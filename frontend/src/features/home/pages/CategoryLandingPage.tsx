@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   Apple,
   ArrowRight,
@@ -204,7 +204,7 @@ type CategoryLandingPageProps = {
 
 function CategoryLandingPage({ category: routeCategory }: CategoryLandingPageProps) {
   const { slug } = useParams<{ slug: string }>()
-  const [heroImageFailed, setHeroImageFailed] = useState(false)
+  const [failedHeroImage, setFailedHeroImage] = useState<string | null>(null)
   const { data: categories = [], isLoading: categoriesLoading } = useCategories()
   const rawSlug = slugify(routeCategory ?? slug ?? '')
   const requestedSlug = rawSlug === 'home-kitchen' ? 'home-and-kitchen' : rawSlug
@@ -215,7 +215,7 @@ function CategoryLandingPage({ category: routeCategory }: CategoryLandingPagePro
   const { data: products = [], isLoading, isError, refetch } = useProducts({ category: actualCategory })
   const availableProducts = products.filter((product) => product.availableStock > 0)
   const heroImage = theme.image ?? products.find((product) => product.imageUrl)?.imageUrl ?? null
-  useEffect(() => setHeroImageFailed(false), [requestedSlug, heroImage])
+  const heroImageFailed = Boolean(heroImage && failedHeroImage === heroImage)
   const HeroIcon = categoryIcons[requestedSlug] ?? Package
 
   return (
@@ -250,7 +250,7 @@ function CategoryLandingPage({ category: routeCategory }: CategoryLandingPagePro
                   alt={theme.imageAlt ?? `${actualCategory} products`}
                   loading="eager"
                   decoding="async"
-                  onError={() => setHeroImageFailed(true)}
+                  onError={() => setFailedHeroImage(heroImage)}
                 />
               ) : (
                 <div className="category-artwork-fallback" role="img" aria-label={`${actualCategory} collection illustration`}>
