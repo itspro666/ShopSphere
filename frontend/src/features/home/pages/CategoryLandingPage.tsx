@@ -1,4 +1,24 @@
-import { ArrowRight, ArrowUpRight, CheckCircle2, ShieldCheck, Sparkles, Truck } from 'lucide-react'
+import { useState } from 'react'
+import {
+  Apple,
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  Camera,
+  CarFront,
+  CheckCircle2,
+  Cpu,
+  Dumbbell,
+  Gamepad2,
+  Headphones,
+  House,
+  Package,
+  ShieldCheck,
+  Shirt,
+  Sparkles,
+  Truck,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { useProducts } from '../../products/hooks/useProducts'
 import { useCategories } from '../../products/hooks/useCategories'
@@ -9,15 +29,14 @@ import electronicsImage from '../../../assets/collection-electronics.jpg'
 import fashionImage from '../../../assets/collection-fashion.jpg'
 import groceriesImage from '../../../assets/collection-groceries.jpg'
 import homeKitchenImage from '../../../assets/collection-home-kitchen.jpg'
-import booksImage from '../../../assets/hero-products.jpg'
 
 type CategoryTheme = {
   eyebrow: string
   headline: string
   accent: string
   description: string
-  image: string
-  imageAlt: string
+  image?: string
+  imageAlt?: string
   caption: string
   primary: string
   note: string
@@ -88,8 +107,6 @@ const categoryThemes: Record<string, CategoryTheme> = {
     headline: 'Turn the page',
     accent: 'to something new.',
     description: 'Find stories to get lost in, ideas to grow with and books worth keeping close, from timeless reads to new discoveries.',
-    image: booksImage,
-    imageAlt: 'Books and reading collection',
     caption: 'A new favourite is waiting.',
     primary: 'Explore books',
     note: 'For curious minds and quiet moments.',
@@ -102,8 +119,6 @@ const categoryThemes: Record<string, CategoryTheme> = {
     headline: 'A little care',
     accent: 'goes a long way.',
     description: 'Discover everyday personal-care essentials and feel-good favourites for routines that work for you.',
-    image: fashionImage,
-    imageAlt: 'Personal care and lifestyle collection',
     caption: 'Make time for your everyday.',
     primary: 'Explore personal care',
     note: 'Everyday care, considered.',
@@ -116,8 +131,6 @@ const categoryThemes: Record<string, CategoryTheme> = {
     headline: 'Find your pace.',
     accent: 'Then go further.',
     description: 'Gear up for movement, training and weekends outdoors with practical picks for every kind of active day.',
-    image: electronicsImage,
-    imageAlt: 'Sports and fitness equipment collection',
     caption: 'Made for your next move.',
     primary: 'Explore sports & fitness',
     note: 'A better day starts in motion.',
@@ -130,8 +143,6 @@ const categoryThemes: Record<string, CategoryTheme> = {
     headline: 'Make more room',
     accent: 'for play.',
     description: 'Bring home creative toys, games and little surprises for curious minds, family time and memorable moments.',
-    image: fashionImage,
-    imageAlt: 'Toys and games collection',
     caption: 'Big smiles start here.',
     primary: 'Explore toys & games',
     note: 'Good times, one game at a time.',
@@ -144,8 +155,6 @@ const categoryThemes: Record<string, CategoryTheme> = {
     headline: 'Make every trip',
     accent: 'a better one.',
     description: 'Explore useful accessories and everyday essentials for your vehicle, your commute and the open road.',
-    image: electronicsImage,
-    imageAlt: 'Automotive accessories collection',
     caption: 'Ready for the road ahead.',
     primary: 'Explore automotive',
     note: 'Useful upgrades for every journey.',
@@ -155,13 +164,25 @@ const categoryThemes: Record<string, CategoryTheme> = {
   },
 }
 
+const categoryIcons: Record<string, LucideIcon> = {
+  electronics: Cpu,
+  audio: Headphones,
+  books: BookOpen,
+  fashion: Shirt,
+  groceries: Apple,
+  'home-and-kitchen': House,
+  'personal-care': Sparkles,
+  'sports-and-fitness': Dumbbell,
+  'toys-games': Gamepad2,
+  automotive: CarFront,
+  accessories: Camera,
+}
+
 const fallbackTheme: CategoryTheme = {
   eyebrow: 'THE SHOPSPHERE COLLECTION',
   headline: 'Discover something',
   accent: 'worth keeping.',
   description: 'Explore useful finds, everyday favourites and new discoveries from across the ShopSphere marketplace.',
-  image: booksImage,
-  imageAlt: 'Curated ShopSphere product collection',
   caption: 'Something good is waiting.',
   primary: 'Explore collection',
   note: 'Good finds for every day.',
@@ -183,6 +204,7 @@ type CategoryLandingPageProps = {
 
 function CategoryLandingPage({ category: routeCategory }: CategoryLandingPageProps) {
   const { slug } = useParams<{ slug: string }>()
+  const [heroImageFailed, setHeroImageFailed] = useState(false)
   const { data: categories = [], isLoading: categoriesLoading } = useCategories()
   const rawSlug = slugify(routeCategory ?? slug ?? '')
   const requestedSlug = rawSlug === 'home-kitchen' ? 'home-and-kitchen' : rawSlug
@@ -192,6 +214,8 @@ function CategoryLandingPage({ category: routeCategory }: CategoryLandingPagePro
   const theme = categoryThemes[slugify(actualCategory)] ?? fallbackTheme
   const { data: products = [], isLoading, isError, refetch } = useProducts({ category: actualCategory })
   const availableProducts = products.filter((product) => product.availableStock > 0)
+  const heroImage = theme.image ?? products.find((product) => product.imageUrl)?.imageUrl ?? null
+  const HeroIcon = categoryIcons[requestedSlug] ?? Package
 
   return (
     <main className={`category-store category-store--${theme.palette} min-h-screen`}>
@@ -218,8 +242,23 @@ function CategoryLandingPage({ category: routeCategory }: CategoryLandingPagePro
           </div>
           <div className="category-hero-visual">
             <div className="category-visual-glow" />
-            <div className="category-visual-frame">
-              <img src={theme.image} alt={theme.imageAlt} />
+            <div className={`category-visual-frame${!heroImage || heroImageFailed ? ' category-visual-frame--empty' : ''}`}>
+              {heroImage && !heroImageFailed ? (
+                <img
+                  src={heroImage}
+                  alt={theme.imageAlt ?? `${actualCategory} products`}
+                  loading="eager"
+                  decoding="async"
+                  onError={() => setHeroImageFailed(true)}
+                />
+              ) : (
+                <div className="category-artwork-fallback" role="img" aria-label={`${actualCategory} collection illustration`}>
+                  <span className="category-artwork-orbit" />
+                  <span className="category-artwork-icon"><HeroIcon size={92} strokeWidth={1.15} /></span>
+                  <span className="category-artwork-name">{actualCategory}</span>
+                  <span className="category-artwork-caption">A collection worth exploring</span>
+                </div>
+              )}
             </div>
             <div className="category-image-caption"><Sparkles size={15} />{theme.caption}</div>
             <span className="category-visual-index">SHOPSPHERE / {theme.palette.toUpperCase()}</span>
