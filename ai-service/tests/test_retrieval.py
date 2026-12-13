@@ -1,12 +1,14 @@
 import unittest
 
-from app.retrieval import rank_products, terms
+from app.retrieval import rank_products, rerank_vector_matches, terms
+from app.vector_store import _content_hash, _document
 
 
 PRODUCTS = [
-    {"id": "1", "name": "Wireless Bluetooth Headphones", "category": "Electronics", "description": "Noise cancelling audio", "price": 1999.0, "availableStock": 5},
-    {"id": "2", "name": "Cotton T Shirt", "category": "Fashion", "description": "Comfortable casual clothing", "price": 499.0, "availableStock": 8},
-    {"id": "3", "name": "Wired Earphones", "category": "Electronics", "description": "Audio accessory", "price": 299.0, "availableStock": 0},
+    {"id": "1", "sku": "AUD-1", "name": "Wireless Bluetooth Headphones", "category": "Electronics", "description": "Noise cancelling audio", "price": 1999.0, "availableStock": 5, "imageUrl": ""},
+    {"id": "2", "sku": "FAS-1", "name": "Cotton T Shirt", "category": "Fashion", "description": "Comfortable casual clothing", "price": 499.0, "availableStock": 8, "imageUrl": ""},
+    {"id": "3", "sku": "AUD-2", "name": "Wired Earphones", "category": "Electronics", "description": "Audio accessory", "price": 299.0, "availableStock": 0, "imageUrl": ""},
+    {"id": "4", "sku": "SPT-1", "name": "Baseball Glove", "category": "Sports & Fitness", "description": "Durable leather baseball glove", "price": 29.99, "availableStock": 50, "imageUrl": ""},
 ]
 
 
@@ -25,6 +27,36 @@ class RetrievalTests(unittest.TestCase):
     def test_out_of_stock_products_are_excluded(self):
         result = rank_products("earphones", PRODUCTS)
         self.assertEqual(result, [])
+
+    def test_vector_reranking_rejects_unrelated_weak_matches(self):
+        candidates = [
+            {**PRODUCTS[0], "_similarity": 0.72},
+            {**PRODUCTS[3], "_similarity": 0.39},
+        ]
+        result = rerank_vector_matches("music wirelessly headphones", candidates)
+        self.assertEqual([item["id"] for item in result], ["1"])
+        self.assertNotIn("_similarity", result[0])
+
+    def test_vector_reranking_keeps_strong_semantic_match_without_keyword_overlap(self):
+        candidate = {**PRODUCTS[0], "_similarity": 0.81}
+        result = rerank_vector_matches("something for private listening", [candidate])
+        self.assertEqual([item["id"] for item in result], ["1"])
+
+    def test_vector_reranking_respects_budget_and_stock(self):
+        candidates = [
+            {**PRODUCTS[0], "_similarity": 0.91},
+            {**PRODUCTS[2], "_similarity": 0.95},
+        ]
+        result = rerank_vector_matches("headphones under 1000", candidates)
+        self.assertEqual(result, [])
+
+    def test_product_document_hash_is_stable_and_semantic(self):
+        original = dict(PRODUCTS[0])
+        changed_price = {**original, "price": 2499.0, "availableStock": 2}
+        changed_description = {**original, "description": "Studio noise cancelling headphones"}
+        original_document = _document(original)
+        self.assertEqual(_content_hash(original_document), _content_hash(_document(changed_price)))
+        self.assertNotEqual(_content_hash(original_document), _content_hash(_document(changed_description)))
 
 
 if __name__ == "__main__":
