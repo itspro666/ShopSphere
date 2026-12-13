@@ -142,7 +142,14 @@ async def semantic_retrieve(query: str, limit: int = 8) -> list[dict[str, Any]]:
                     **current,
                     "_similarity": match.get("_similarity", 0.0),
                 })
-        return rerank_vector_matches(query, authoritative_matches, limit)
+        ranked = rerank_vector_matches(query, authoritative_matches, limit)
+        if ranked:
+            return ranked
+
+        # Dense retrieval can miss exact catalogue matches when a query includes
+        # constraints such as a budget. Fall back to authoritative lexical ranking;
+        # it still enforces stock and budget filters and never invents products.
+        return rank_products(query, products, limit)
     except VectorStoreUnavailable:
         expansion = await generate_reply(
             "Return only a short comma-separated list of product/category search terms and "
