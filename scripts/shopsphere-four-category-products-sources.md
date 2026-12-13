@@ -20,7 +20,7 @@ This is a development catalogue batch: 12 products (3 per storefront). Prices be
 |---|---:|---|---|
 | The Souled Store Joker Forever Evil Oversized T-Shirt | ₹949 | https://www.nykaaman.com/the-souled-store-official-joker-forever-evil-oversized-t-shirts-for-men/p/11742757 | https://www.nykaaman.com/the-souled-store-official-joker-forever-evil-oversized-t-shirts-for-men/p/11742757 |
 | Jaipur Kurti Floral Print Straight Kurta | ₹1,699 | https://www.ajio.com/jaipur-kurti-floral-print-straight-kurta/p/465010114004 | https://www.ajio.com/jaipur-kurti-floral-print-straight-kurta/p/466516992_yellow |
-| ANNI Women's Viscose Kurta Set | ₹499 | https://www.amazon.in/s?k=ANNI+Designer+Women%27s+Viscose+Straight+Printed+Kurta+with+Pant | https://wardrobecrush.com/products/anni-designer-women-s-viscose-rayon-kurta-with-trousers-and-dupatta-white-40 |
+| ANNI Women's Viscose Kurta Set | ₹499 | https://pricehistory.app/p/anni-designer-womens-rayon-viscose-straight-printed-fQd2qEmb | https://wardrobecrush.com/products/anni-designer-women-s-viscose-rayon-kurta-with-trousers-and-dupatta-white-40 |
 
 ## Groceries
 
