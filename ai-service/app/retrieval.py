@@ -15,8 +15,8 @@ def terms(text: str) -> list[str]:
 
 
 def _budget(query: str) -> float | None:
-    match = re.search(r"(?:under|below|less than|within|budget of)\s*(?:₹|rs\.?\s*)?(\d{2,8})", query.lower())
-    return float(match.group(1)) if match else None
+    match = re.search(r"(?:under|below|less than|within|budget of)\s*(?:₹|rs\.?\s*)?([0-9][0-9,]{1,9})", query.lower())
+    return float(match.group(1).replace(",", "")) if match else None
 
 
 def _lexical_score(query: str, product: dict[str, Any]) -> float:
