@@ -69,7 +69,7 @@ const categoryThemes: Record<string, CategoryTheme> = {
     palette: 'groceries',
     chips: ['Fruits & vegetables', 'Staples', 'Snacks', 'Beverages', 'Household'],
   },
-  'home-kitchen': {
+  'home-and-kitchen': {
     eyebrow: 'THE HOME EDIT',
     headline: 'Make every corner',
     accent: 'feel like home.',
@@ -111,7 +111,7 @@ const categoryThemes: Record<string, CategoryTheme> = {
     palette: 'care',
     chips: ['Skin care', 'Hair care', 'Bath & body', 'Grooming', 'Wellness'],
   },
-  'sports-fitness': {
+  'sports-and-fitness': {
     eyebrow: 'THE ACTIVE EDIT',
     headline: 'Find your pace.',
     accent: 'Then go further.',
