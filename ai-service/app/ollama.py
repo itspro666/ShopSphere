@@ -52,7 +52,12 @@ async def generate_reply(message: str, history: list[dict[str, str]], context: s
         "messages": messages,
         "stream": False,
         "think": False,
-        "options": {"temperature": 0.25, "num_ctx": 4096},
+        "keep_alive": settings.ollama_keep_alive,
+        "options": {
+            "temperature": 0.25,
+            "num_ctx": 4096,
+            "num_predict": settings.ollama_num_predict,
+        },
     })
     return result["content"]
 
@@ -68,6 +73,7 @@ async def describe_image(image_base64: str, mime_type: str) -> str:
             "images": [image_base64],
         }],
         "stream": False,
-        "options": {"temperature": 0.1, "num_ctx": 2048},
+        "keep_alive": settings.ollama_keep_alive,
+        "options": {"temperature": 0.1, "num_ctx": 2048, "num_predict": 128},
     })
     return result["content"]
