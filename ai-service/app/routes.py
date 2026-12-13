@@ -4,7 +4,7 @@ from app.agents import run_shopping_agent
 from app.catalog import CatalogUnavailable, get_products
 from app.config import settings
 from app.ollama import OllamaUnavailable, describe_image, generate_reply
-from app.retrieval import catalogue_context, rank_products, retrieve
+from app.retrieval import catalogue_context, rank_products, retrieve, semantic_retrieve
 from app.schemas import (
     AgentRequest,
     ChatRequest,
@@ -40,7 +40,7 @@ async def chat(request: ChatRequest) -> ChatResponse:
 async def semantic_search(request: SearchRequest) -> dict:
     """Low-memory model-assisted reranking; deliberately no vector/embedding dependency."""
     try:
-        matches = await retrieve(request.query, request.limit)
+        matches = await semantic_retrieve(request.query, request.limit)
         if not matches:
             return {"query": request.query, "mode": "catalogue_relevance", "products": []}
         prompt = (
@@ -51,7 +51,7 @@ async def semantic_search(request: SearchRequest) -> dict:
         ranking = await generate_reply(prompt, [], "Only rank the supplied candidate products.")
         ordered = [item for item in matches if item["id"] in ranking]
         ordered.extend(item for item in matches if item not in ordered)
-        return {"query": request.query, "mode": "local_model_reranking", "products": ordered[:request.limit]}
+        return {"query": request.query, "mode": "query_expansion_and_local_model_reranking", "products": ordered[:request.limit]}
     except (CatalogUnavailable, OllamaUnavailable) as exc:
         raise _service_error(exc) from exc
 
