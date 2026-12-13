@@ -34,7 +34,11 @@ def _point_id(product_id: str) -> str:
 async def _embed(client: httpx.AsyncClient, texts: list[str]) -> list[list[float]]:
     response = await client.post(
         f"{settings.ollama_base_url.rstrip('/')}/api/embed",
-        json={"model": settings.embedding_model, "input": texts},
+        json={
+            "model": settings.embedding_model,
+            "input": texts,
+            "keep_alive": settings.ollama_keep_alive,
+        },
     )
     response.raise_for_status()
     vectors = response.json().get("embeddings")
