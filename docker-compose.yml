@@ -347,7 +347,20 @@ services:
 
 
   # ==========================================
-  # LOCAL AI SERVICE (OLLAMA)
+  # QDRANT VECTOR DATABASE
+  # ==========================================
+  qdrant:
+    image: qdrant/qdrant:v1.13.6
+    mem_limit: 512m
+    ports:
+      - "127.0.0.1:6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    restart: unless-stopped
+
+
+  # ==========================================
+  # LOCAL AI SERVICE (OLLAMA + VECTOR RAG)
   # ==========================================
   ai-service:
     build:
@@ -357,6 +370,11 @@ services:
     environment:
       AI_OLLAMA_BASE_URL: http://host.docker.internal:11434
       AI_OLLAMA_MODEL: qwen3:4b-instruct
+      AI_EMBEDDING_MODEL: nomic-embed-text
+      AI_EMBEDDING_DIMENSIONS: "768"
+      AI_QDRANT_URL: http://qdrant:6333
+      AI_QDRANT_COLLECTION: shopsphere_products
+      AI_VECTOR_TIMEOUT_SECONDS: "45"
       AI_OLLAMA_TIMEOUT_SECONDS: "90"
       AI_MAX_MESSAGE_CHARS: "4000"
       AI_PRODUCT_SERVICE_URL: http://product-service:8082
@@ -366,6 +384,8 @@ services:
       - "host.docker.internal:host-gateway"
     depends_on:
       product-service:
+        condition: service_started
+      qdrant:
         condition: service_started
     restart: unless-stopped
 
@@ -433,3 +453,4 @@ volumes:
   redis_data:
   grafana_data:
   product_media:
+  qdrant_data:
