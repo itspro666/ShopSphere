@@ -96,7 +96,7 @@ class RetrievalTests(unittest.TestCase):
         changed_description = {**original, "description": "Studio noise cancelling headphones"}
         original_document = _document(original)
         self.assertEqual(_content_hash(original_document), _content_hash(_document(changed_price)))
-        self.assertNotEqual(_content_hash(original_document), _content_hash(changed_description))
+        self.assertNotEqual(_content_hash(original_document), _content_hash(_document(changed_description)))
 
 
 if __name__ == "__main__":
