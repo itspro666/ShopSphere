@@ -84,6 +84,21 @@ async def _existing_points(
     return {str(point["id"]): point.get("payload") or {} for point in points}
 
 
+def _payload_needs_refresh(
+    existing_payload: dict[str, Any],
+    product: dict[str, Any],
+    document: str,
+    fingerprint: str,
+) -> bool:
+    """Return true only when catalogue metadata stored in Qdrant is stale."""
+    expected = {
+        **product,
+        "document": document,
+        "content_hash": fingerprint,
+    }
+    return any(existing_payload.get(key) != value for key, value in expected.items())
+
+
 async def _refresh_payload(
     client: httpx.AsyncClient, product: dict[str, Any], document: str, fingerprint: str
 ) -> None:
@@ -119,14 +134,28 @@ async def index_products(products: list[dict[str, Any]]) -> int:
                 != fingerprints[index]
             ]
 
-            # Keep live prices, stock and images current without recalculating vectors.
+            # Refresh live catalogue metadata only when it actually changed.
+            # This avoids one Qdrant write per product on every search request.
+            refreshed_payloads = 0
+            changed_index_set = set(changed_indices)
             for index, product in enumerate(products):
-                if index not in changed_indices:
+                if index in changed_index_set:
+                    continue
+                point_payload = existing.get(_point_id(product["id"]), {})
+                if _payload_needs_refresh(
+                    point_payload, product, documents[index], fingerprints[index]
+                ):
                     await _refresh_payload(
                         client, product, documents[index], fingerprints[index]
                     )
+                    refreshed_payloads += 1
 
             if not changed_indices:
+                logger.info(
+                    "Qdrant catalogue sync complete: embedded=0 payloads_refreshed=%d products=%d",
+                    refreshed_payloads,
+                    len(products),
+                )
                 return 0
 
             changed_documents = [documents[index] for index in changed_indices]
@@ -150,6 +179,12 @@ async def index_products(products: list[dict[str, Any]]) -> int:
                 json={"points": points},
             )
             response.raise_for_status()
+            logger.info(
+                "Qdrant catalogue sync complete: embedded=%d payloads_refreshed=%d products=%d",
+                len(points),
+                refreshed_payloads,
+                len(products),
+            )
             return len(points)
     except (httpx.HTTPError, ValueError, KeyError, TypeError) as exc:
         logger.warning("Vector indexing unavailable: %s", exc)
