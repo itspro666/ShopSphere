@@ -1,6 +1,7 @@
 import { ArrowRight, ArrowUpRight, CheckCircle2, ShieldCheck, Sparkles, Truck } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useProducts } from '../../products/hooks/useProducts'
+import { useCategories } from '../../products/hooks/useCategories'
 import ProductGrid from '../../products/components/ProductGrid'
 import './HomePage.css'
 
@@ -8,16 +9,40 @@ import electronicsImage from '../../../assets/collection-electronics.jpg'
 import fashionImage from '../../../assets/collection-fashion.jpg'
 import groceriesImage from '../../../assets/collection-groceries.jpg'
 import homeKitchenImage from '../../../assets/collection-home-kitchen.jpg'
+import booksImage from '../../../assets/hero-products.jpg'
 
-const categoryCards = [
-  { label: 'Electronics', note: 'Good tech, better days', to: '/electronics', image: electronicsImage, tone: 'home-category-card--electronics', number: '01' },
-  { label: 'Fashion', note: 'Find your everyday look', to: '/fashion', image: fashionImage, tone: 'home-category-card--fashion', number: '02' },
-  { label: 'Groceries', note: 'Fresh picks for your table', to: '/groceries', image: groceriesImage, tone: 'home-category-card--groceries', number: '03' },
-  { label: 'Home & Kitchen', note: 'Make space feel like home', to: '/home-kitchen', image: homeKitchenImage, tone: 'home-category-card--home', number: '04' },
-]
+const categoryImages = {
+  electronics: electronicsImage,
+  fashion: fashionImage,
+  groceries: groceriesImage,
+  'home-kitchen': homeKitchenImage,
+  books: booksImage,
+}
+
+const categoryNotes: Record<string, string> = {
+  electronics: 'Smart picks for everyday life',
+  fashion: 'Find your everyday look',
+  groceries: 'Fresh picks for your table',
+  'home-kitchen': 'Make space feel like home',
+  books: 'Stories, ideas and new worlds',
+  'personal-care': 'Everyday care, made simple',
+  'sports-fitness': 'Gear up for your next move',
+  'toys-games': 'Make more room for play',
+  automotive: 'Ready for the road ahead',
+}
+
+const slugify = (value: string) => value.toLowerCase().trim().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
 function HomePage() {
   const { data: products, isLoading, isError } = useProducts()
+  const { data: categories = [] } = useCategories()
+  const categoryCards = categories.map((label, index) => {
+    const slug = slugify(label)
+    const imageKey = slug === 'home-and-kitchen' ? 'home-kitchen' : slug === 'sports-and-fitness' ? 'sports-fitness' : slug
+    const image = categoryImages[imageKey as keyof typeof categoryImages] ?? booksImage
+    const tone = ['electronics', 'fashion', 'groceries', 'home-kitchen'].includes(imageKey) ? `home-category-card--${imageKey === 'home-kitchen' ? 'home' : imageKey}` : 'home-category-card--other'
+    return { label, note: categoryNotes[imageKey] ?? 'Discover something worth keeping', to: `/category/${slug}`, image, tone, number: String(index + 1).padStart(2, '0') }
+  })
   const featuredProducts = (products ?? []).filter((product) => product.availableStock > 0).slice(0, 8)
 
   return (
@@ -60,7 +85,7 @@ function HomePage() {
       <section className="home-service-strip" aria-label="Shopping benefits">
         <div><Truck size={19} /><span><strong>Easy delivery</strong><small>Convenience to your door</small></span></div>
         <div><ShieldCheck size={19} /><span><strong>Shop with confidence</strong><small>Secure customer accounts</small></span></div>
-        <div><Sparkles size={19} /><span><strong>Something for everyone</strong><small>Four collections to explore</small></span></div>
+        <div><Sparkles size={19} /><span><strong>Something for everyone</strong><small>A growing marketplace to explore</small></span></div>
       </section>
 
       <section className="home-collections-section">
@@ -68,7 +93,7 @@ function HomePage() {
           <div>
             <p className="home-section-kicker">A WORLD OF GOOD FINDS</p>
             <h2>What are you in the mood for?</h2>
-            <p>Four corners. Plenty of things to love.</p>
+            <p>Explore every collection. Find your next favourite.</p>
           </div>
           <Link to="/products" className="home-section-link">Browse everything <ArrowUpRight size={17} /></Link>
         </div>
