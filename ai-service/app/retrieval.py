@@ -19,6 +19,18 @@ def _budget(query: str) -> float | None:
     return float(match.group(1).replace(",", "")) if match else None
 
 
+def _requested_categories(query: str, products: list[dict[str, Any]]) -> set[str]:
+    """Return catalogue categories explicitly named by the query."""
+    query_terms = set(terms(query))
+    if not query_terms:
+        return set()
+    categories = {str(item.get("category", "")).strip() for item in products}
+    return {
+        category for category in categories
+        if category and set(terms(category)).issubset(query_terms)
+    }
+
+
 def _lexical_score(query: str, product: dict[str, Any]) -> float:
     query_terms = set(terms(query))
     if not query_terms:
@@ -35,8 +47,11 @@ def _lexical_score(query: str, product: dict[str, Any]) -> float:
 
 def rank_products(query: str, products: list[dict[str, Any]], limit: int = 8) -> list[dict[str, Any]]:
     budget = _budget(query)
+    requested_categories = _requested_categories(query, products)
     ranked = []
     for product in products:
+        if requested_categories and product.get("category", "").strip() not in requested_categories:
+            continue
         if product["availableStock"] <= 0:
             continue
         if budget is not None and product["price"] > budget:
@@ -62,6 +77,7 @@ def rerank_vector_matches(
         if strong_match_similarity is None else strong_match_similarity
     )
     budget = _budget(query)
+    requested_categories = _requested_categories(query, products)
     ranked = []
     query_terms = set(terms(query))
     # If a query contains a distinctive term found in the candidate catalogue
@@ -77,6 +93,8 @@ def rerank_vector_matches(
     anchor_terms = query_terms & catalogue_terms
 
     for product in products:
+        if requested_categories and product.get("category", "").strip() not in requested_categories:
+            continue
         if product.get("availableStock", 0) <= 0:
             continue
         if budget is not None and product.get("price", float("inf")) > budget:
