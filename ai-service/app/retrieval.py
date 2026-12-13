@@ -2,6 +2,7 @@ import re
 from typing import Any
 
 from app.catalog import get_products
+from app.config import settings
 from app.ollama import generate_reply
 from app.vector_store import VectorStoreUnavailable, index_products, search_products
 
@@ -18,8 +19,21 @@ def _budget(query: str) -> float | None:
     return float(match.group(1)) if match else None
 
 
+def _lexical_score(query: str, product: dict[str, Any]) -> float:
+    query_terms = set(terms(query))
+    if not query_terms:
+        return 0.0
+    name_terms = set(terms(product["name"]))
+    category_terms = set(terms(product["category"]))
+    description_terms = set(terms(product["description"]))
+    return (
+        5 * len(query_terms & name_terms)
+        + 4 * len(query_terms & category_terms)
+        + len(query_terms & description_terms)
+    )
+
+
 def rank_products(query: str, products: list[dict[str, Any]], limit: int = 8) -> list[dict[str, Any]]:
-    query_terms = terms(query)
     budget = _budget(query)
     ranked = []
     for product in products:
@@ -27,15 +41,49 @@ def rank_products(query: str, products: list[dict[str, Any]], limit: int = 8) ->
             continue
         if budget is not None and product["price"] > budget:
             continue
-        name_terms = set(terms(product["name"]))
-        category_terms = set(terms(product["category"]))
-        description_terms = set(terms(product["description"]))
-        score = 5 * len(set(query_terms) & name_terms)
-        score += 4 * len(set(query_terms) & category_terms)
-        score += len(set(query_terms) & description_terms)
-        if not query_terms or score > 0:
+        score = _lexical_score(query, product)
+        if not terms(query) or score > 0:
             ranked.append((score, product))
     ranked.sort(key=lambda pair: (pair[0], -pair[1]["price"]), reverse=True)
+    return [product for _, product in ranked[:limit]]
+
+
+def rerank_vector_matches(
+    query: str,
+    products: list[dict[str, Any]],
+    limit: int = 8,
+    min_similarity: float | None = None,
+    strong_match_similarity: float | None = None,
+) -> list[dict[str, Any]]:
+    """Blend dense similarity with lexical evidence and reject weak unrelated matches."""
+    minimum = settings.vector_min_score if min_similarity is None else min_similarity
+    strong_match = (
+        settings.vector_strong_match_score
+        if strong_match_similarity is None else strong_match_similarity
+    )
+    budget = _budget(query)
+    ranked = []
+    for product in products:
+        if product.get("availableStock", 0) <= 0:
+            continue
+        if budget is not None and product.get("price", float("inf")) > budget:
+            continue
+
+        similarity = max(0.0, min(1.0, float(product.get("_similarity", 0.0))))
+        lexical = _lexical_score(query, product)
+        # Semantic-only matches must be particularly strong; this prevents weak
+        # embedding neighbours from filling the result list with unrelated items.
+        if similarity < minimum:
+            continue
+        if lexical == 0 and similarity < strong_match:
+            continue
+
+        lexical_signal = min(lexical / 10.0, 1.0)
+        combined = 0.75 * similarity + 0.25 * lexical_signal
+        clean_product = {key: value for key, value in product.items() if key != "_similarity"}
+        ranked.append((combined, clean_product))
+
+    ranked.sort(key=lambda item: (item[0], -item[1].get("price", 0)), reverse=True)
     return [product for _, product in ranked[:limit]]
 
 
@@ -58,21 +106,24 @@ async def retrieve(query: str, limit: int = 8) -> list[dict[str, Any]]:
 
 
 async def semantic_retrieve(query: str, limit: int = 8) -> list[dict[str, Any]]:
-    """Retrieve by dense embeddings, with lexical fallback if vector infrastructure is unavailable."""
+    """Retrieve dense vector matches, rerank with catalogue signals, and fall back safely."""
     products = await get_products()
     try:
+        # Qdrant stores fingerprints, so unchanged catalogue items are not re-embedded.
         await index_products(products)
-        matches = await search_products(query, limit=max(limit * 3, 12))
-        # Apply authoritative stock and budget constraints after vector similarity search.
-        budget = _budget(query)
-        matches = [
-            item for item in matches
-            if item.get("availableStock", 0) > 0
-            and (budget is None or item.get("price", float("inf")) <= budget)
-        ]
-        return matches[:limit]
+        vector_matches = await search_products(query, limit=max(limit * 6, 30))
+        # Reconcile vector candidates with the current authoritative product response.
+        current_by_id = {str(item["id"]): item for item in products}
+        authoritative_matches = []
+        for match in vector_matches:
+            current = current_by_id.get(str(match.get("id")))
+            if current is not None:
+                authoritative_matches.append({
+                    **current,
+                    "_similarity": match.get("_similarity", 0.0),
+                })
+        return rerank_vector_matches(query, authoritative_matches, limit)
     except VectorStoreUnavailable:
-        # Keep search usable during first-time model download or temporary Qdrant outages.
         expansion = await generate_reply(
             "Return only a short comma-separated list of product/category search terms and "
             "synonyms for this shopping intent. Do not answer the user or invent brands. "
