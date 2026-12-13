@@ -28,7 +28,10 @@ async def chat(request: ChatRequest) -> ChatResponse:
     if len(message) > settings.max_message_chars:
         raise HTTPException(status_code=413, detail="Message is too long.")
     try:
-        products = await retrieve(message, limit=8)
+        # Chat and dedicated search must share the same semantic catalogue retrieval.
+        # semantic_retrieve falls back to query expansion + lexical ranking if Qdrant
+        # or embeddings are temporarily unavailable.
+        products = await semantic_retrieve(message, limit=8)
         context = catalogue_context(products)
         history = [{"role": item.role, "content": item.content} for item in request.history[-12:]]
         reply = await generate_reply(message, history, context)
