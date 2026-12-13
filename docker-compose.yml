@@ -347,6 +347,30 @@ services:
 
 
   # ==========================================
+  # LOCAL AI SERVICE (OLLAMA)
+  # ==========================================
+  ai-service:
+    build:
+      context: ./ai-service
+      dockerfile: Dockerfile
+    mem_limit: 512m
+    environment:
+      AI_OLLAMA_BASE_URL: http://host.docker.internal:11434
+      AI_OLLAMA_MODEL: qwen3:4b-instruct
+      AI_OLLAMA_TIMEOUT_SECONDS: "90"
+      AI_MAX_MESSAGE_CHARS: "4000"
+      AI_PRODUCT_SERVICE_URL: http://product-service:8082
+      AI_CATALOG_TIMEOUT_SECONDS: "8"
+      AI_CATALOG_CACHE_SECONDS: "30"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      product-service:
+        condition: service_started
+    restart: unless-stopped
+
+
+  # ==========================================
   # NGINX API GATEWAY
   # ==========================================
   gateway:
@@ -364,6 +388,7 @@ services:
       - product-service
       - order-service
       - payment-service
+      - ai-service
 
     restart: unless-stopped
 
