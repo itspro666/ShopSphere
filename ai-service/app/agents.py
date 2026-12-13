@@ -1,4 +1,3 @@
-import re
 from typing import Any
 
 from app.catalog import get_products
