@@ -51,3 +51,12 @@ Prices are retailer/listing snapshots checked on 13 December 2026 (or the latest
 - The product service validates and re-hosts images before saving valid rows. Check the import report for any image-host rejection.
 - Verify image-use rights before commercial launch; retailer-hosted image URLs are references and do not grant ShopSphere reuse rights.
 - Recheck live price, size/variant, seller and stock before public launch. Some apparel prices are size- and offer-dependent.
+
+## Additional products added to batch 2
+
+| Category | Product | Price used | Price reference | Image reference |
+|---|---|---:|---|---|
+| Electronics | boAt Rockerz 335 Wireless Neckband | ₹1,399 | https://www.boat-lifestyle.com/products/rockerz-335 | https://www.boat-lifestyle.com/products/rockerz-335 |
+| Fashion | Puma Carina Slim Perf Women's Sneakers | ₹1,800 | https://www.nykaa.com/puma-carina-slim-perf-womens-off-white-pink-sneakers/p/12852474 | https://www.nykaa.com/puma-carina-slim-perf-womens-off-white-pink-sneakers/p/12852474 |
+| Groceries | Amul Organic Goan Cashews 250 g | ₹500 | https://shop.amul.com/en/product/amul-organic-goan-cashews-250-g | https://shop.amul.com/en/product/amul-organic-goan-cashews-250-g |
+| Home & Kitchen | Pacific Favola Glass Water Bottle 600 ml | ₹199 | https://www.homecentre.in/in/en/Kitchen/Storage-and-Containers/Bottles/HOMECENTRE-Pacific-Favola-Glass-Water-Bottle-with-Pouch--600ml/p/1000012541091 | https://www.homecentre.in/in/en/Kitchen/Storage-and-Containers/Bottles/HOMECENTRE-Pacific-Favola-Glass-Water-Bottle-with-Pouch--600ml/p/1000012541091 |
