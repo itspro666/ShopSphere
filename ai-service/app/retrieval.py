@@ -63,6 +63,19 @@ def rerank_vector_matches(
     )
     budget = _budget(query)
     ranked = []
+    query_terms = set(terms(query))
+    # If a query contains a distinctive term found in the candidate catalogue
+    # (for example, "cricket"), require that term to appear in each result.
+    # This prevents broad embedding neighbours such as baseball products from
+    # leaking into a cricket-specific search. Pure semantic searches still work
+    # when none of the query terms occur in the candidate catalogue.
+    catalogue_terms = set()
+    for candidate in products:
+        catalogue_terms.update(terms(candidate.get("name", "")))
+        catalogue_terms.update(terms(candidate.get("category", "")))
+        catalogue_terms.update(terms(candidate.get("description", "")))
+    anchor_terms = query_terms & catalogue_terms
+
     for product in products:
         if product.get("availableStock", 0) <= 0:
             continue
@@ -71,8 +84,15 @@ def rerank_vector_matches(
 
         similarity = max(0.0, min(1.0, float(product.get("_similarity", 0.0))))
         lexical = _lexical_score(query, product)
-        # Semantic-only matches must be particularly strong; this prevents weak
-        # embedding neighbours from filling the result list with unrelated items.
+        product_terms = (
+            set(terms(product.get("name", "")))
+            | set(terms(product.get("category", "")))
+            | set(terms(product.get("description", "")))
+        )
+        if anchor_terms and not (anchor_terms & product_terms):
+            continue
+        # Semantic-only matches must be particularly strong when the catalogue
+        # has no exact query-term anchor.
         if similarity < minimum:
             continue
         if lexical == 0 and similarity < strong_match:
