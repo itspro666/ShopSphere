@@ -52,6 +52,20 @@ def main() -> int:
                 continue
 
             for line, row in enumerate(reader, start=2):
+                if None in row:
+                    errors.append(f"{path.name}:{line}: extra CSV fields")
+                    continue
+                blank_columns = [
+                    column for column in EXPECTED_COLUMNS
+                    if row.get(column) is None
+                ]
+                if blank_columns:
+                    errors.append(
+                        f"{path.name}:{line}: missing values for "
+                        f"{', '.join(sorted(blank_columns))}"
+                    )
+                    continue
+
                 total += 1
                 sku = (row.get("sku") or "").strip()
                 name = (row.get("name") or "").strip()
@@ -74,6 +88,9 @@ def main() -> int:
                     )
                 else:
                     category_counts[category] += 1
+
+                if (row.get("currency") or "").strip() != "INR":
+                    errors.append(f"{path.name}:{line}: currency must be INR")
 
                 try:
                     price = Decimal((row.get("price") or "").strip())
