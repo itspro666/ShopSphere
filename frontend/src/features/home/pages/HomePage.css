@@ -1,3 +1,5 @@
+.home-personal-greeting { display:flex;align-items:center;gap:6px;margin:0 0 14px;color:#51456e;font-size:14px;font-weight:750;letter-spacing:-.02em; }
+.home-personal-greeting span { color:#6b28df;font-weight:950; }
 .shopsphere-home {
   --home-ink:#171638;
   --home-muted:#65617b;
