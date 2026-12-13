@@ -1,7 +1,7 @@
 import unittest
 
 from app.retrieval import rank_products, rerank_vector_matches, terms
-from app.vector_store import _content_hash, _document
+from app.vector_store import _content_hash, _document, _payload_needs_refresh
 
 
 PRODUCTS = [
@@ -63,6 +63,39 @@ class RetrievalTests(unittest.TestCase):
         }
         result = rerank_vector_matches("cricket equipment", [cricket, baseball])
         self.assertEqual([item["id"] for item in result], ["5"])
+
+    def test_payload_sync_skips_unchanged_catalogue_metadata(self):
+        product = dict(PRODUCTS[0])
+        document = _document(product)
+        fingerprint = _content_hash(document)
+        payload = {
+            **product,
+            "document": document,
+            "content_hash": fingerprint,
+        }
+        self.assertFalse(
+            _payload_needs_refresh(payload, product, document, fingerprint)
+        )
+
+    def test_payload_sync_detects_price_stock_and_image_changes(self):
+        product = dict(PRODUCTS[0])
+        document = _document(product)
+        fingerprint = _content_hash(document)
+        payload = {
+            **product,
+            "document": document,
+            "content_hash": fingerprint,
+        }
+        for field, value in (
+            ("price", 2499.0),
+            ("availableStock", 3),
+            ("imageUrl", "/media/new-image.jpg"),
+        ):
+            changed = {**product, field: value}
+            self.assertTrue(
+                _payload_needs_refresh(payload, changed, document, fingerprint),
+                msg=f"Expected {field} changes to refresh the Qdrant payload",
+            )
 
     def test_product_document_hash_is_stable_and_semantic(self):
         original = dict(PRODUCTS[0])
