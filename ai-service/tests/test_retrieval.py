@@ -30,6 +30,14 @@ class RetrievalTests(unittest.TestCase):
         result = rank_products("headphones under 1000", PRODUCTS)
         self.assertEqual(result, [])
 
+    def test_category_query_excludes_unrelated_catalogue_items(self):
+        result = rank_products("electronics", PRODUCTS)
+        self.assertEqual([item["id"] for item in result], ["1"])
+
+    def test_category_and_budget_constraints_are_both_respected(self):
+        result = rank_products("electronics under 1000", PRODUCTS)
+        self.assertEqual(result, [])
+
     def test_out_of_stock_products_are_excluded(self):
         result = rank_products("earphones", PRODUCTS)
         self.assertEqual(result, [])
@@ -46,6 +54,14 @@ class RetrievalTests(unittest.TestCase):
     def test_vector_reranking_keeps_strong_semantic_match_without_keyword_overlap(self):
         candidate = {**PRODUCTS[0], "_similarity": 0.81}
         result = rerank_vector_matches("something for private listening", [candidate])
+        self.assertEqual([item["id"] for item in result], ["1"])
+
+    def test_vector_reranking_respects_explicit_category(self):
+        candidates = [
+            {**PRODUCTS[0], "_similarity": 0.90},
+            {**PRODUCTS[3], "_similarity": 0.95},
+        ]
+        result = rerank_vector_matches("electronics", candidates)
         self.assertEqual([item["id"] for item in result], ["1"])
 
     def test_vector_reranking_respects_budget_and_stock(self):
