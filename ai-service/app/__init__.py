@@ -1,0 +1,1 @@
+"""ShopSphere local AI service."""

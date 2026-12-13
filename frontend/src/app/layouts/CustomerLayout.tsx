@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../features/auth/AuthContext'
 import { useCart } from '../../features/cart/CartContext'
+import ShoppingAssistant from '../../features/ai/components/ShoppingAssistant'
 
 function CustomerLayout() {
   const { user, isAuthenticated, logout } = useAuth()
@@ -176,6 +177,8 @@ function CustomerLayout() {
       </header>
 
       <main><Outlet /></main>
+
+      <ShoppingAssistant />
 
       <footer className="mt-8 bg-[#20202a] text-white">
         <div className="mx-auto grid max-w-[1500px] gap-10 px-5 py-12 sm:px-8 md:grid-cols-[1.5fr_1fr_1fr] lg:px-10">
