@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     ollama_model: str = "qwen3:4b-instruct"
     embedding_model: str = "nomic-embed-text"
     embedding_dimensions: int = 768
+    vector_min_score: float = 0.42
+    vector_strong_match_score: float = 0.58
     vision_model: str = ""
     ollama_timeout_seconds: float = 90.0
     vector_timeout_seconds: float = 45.0
