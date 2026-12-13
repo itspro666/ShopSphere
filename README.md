@@ -66,18 +66,18 @@ On a 16 GB RAM laptop, the Java containers are capped at 768 MB each and Kafka a
 
 **Use the existing startup manager as the single supported normal startup command. Do not create additional startup scripts or duplicate startup entrypoints.**
 
-From the repository root (`D:\\ShopSphere` in the current local setup), open PowerShell and run:
+From the repository root (`D:\ShopSphere` in the current local setup), open PowerShell and run:
 
 ```powershell
-cd D:\\ShopSphere
+cd D:\ShopSphere
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-& ".\\ShopSphere-Public-Startup-Manager(1).ps1"
+& ".\ShopSphere-Public-Startup-Manager(1).ps1"
 ```
 
 The essential command that starts the project is:
 
 ```powershell
-& ".\\ShopSphere-Public-Startup-Manager(1).ps1"
+& ".\ShopSphere-Public-Startup-Manager(1).ps1"
 ```
 
 This existing script builds the production frontend, starts the existing Docker Compose services, checks the backend and AI routes, prepares a Cloudflare Quick Tunnel, applies its temporary HTTPS OAuth settings, and prints the local and public storefront URLs. Keep the terminal, Docker Desktop, and this computer running while the public tunnel is in use. Quick Tunnel URLs are temporary and change on a later run.
