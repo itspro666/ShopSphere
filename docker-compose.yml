@@ -389,6 +389,7 @@ services:
   ai-service:
     networks:
       - gateway_ai
+      - gateway_product
     build:
       context: ./ai-service
       dockerfile: Dockerfile
@@ -398,6 +399,12 @@ services:
       AI_OLLAMA_MODEL: qwen3:4b-instruct
       AI_OLLAMA_TIMEOUT_SECONDS: "90"
       AI_MAX_MESSAGE_CHARS: "4000"
+      AI_PRODUCT_SERVICE_URL: http://product-service:8082
+      AI_CATALOG_TIMEOUT_SECONDS: "8"
+      AI_CATALOG_CACHE_SECONDS: "30"
+    depends_on:
+      product-service:
+        condition: service_started
     extra_hosts:
       - "host.docker.internal:host-gateway"
     restart: unless-stopped
