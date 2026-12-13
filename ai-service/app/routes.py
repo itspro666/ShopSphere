@@ -13,6 +13,7 @@ from app.schemas import (
     SearchRequest,
     VisualSearchRequest,
 )
+from app.vector_store import vector_status
 
 router = APIRouter(prefix="/api/ai", tags=["ShopSphere AI"])
 
@@ -38,20 +39,11 @@ async def chat(request: ChatRequest) -> ChatResponse:
 
 @router.post("/search")
 async def semantic_search(request: SearchRequest) -> dict:
-    """Low-memory model-assisted reranking; deliberately no vector/embedding dependency."""
+    """Dense vector retrieval from Ollama embeddings and Qdrant."""
     try:
         matches = await semantic_retrieve(request.query, request.limit)
-        if not matches:
-            return {"query": request.query, "mode": "catalogue_relevance", "products": []}
-        prompt = (
-            "Rank these exact ShopSphere catalogue candidates for the customer's intent. "
-            "Return the product IDs in relevance order. Never invent IDs.\n"
-            f"Query: {request.query}\nCandidates: {catalogue_context(matches)}"
-        )
-        ranking = await generate_reply(prompt, [], "Only rank the supplied candidate products.")
-        ordered = [item for item in matches if item["id"] in ranking]
-        ordered.extend(item for item in matches if item not in ordered)
-        return {"query": request.query, "mode": "query_expansion_and_local_model_reranking", "products": ordered[:request.limit]}
+        mode = "qdrant_dense_vector" if await vector_status() else "catalogue_lexical_fallback"
+        return {"query": request.query, "mode": mode, "products": matches}
     except (CatalogUnavailable, OllamaUnavailable) as exc:
         raise _service_error(exc) from exc
 
@@ -101,14 +93,16 @@ async def visual_search(request: VisualSearchRequest) -> dict:
 
 @router.get("/capabilities")
 async def capabilities() -> dict:
+    available = await vector_status()
     return {
         "chat": True,
         "rag": True,
         "agents": True,
-        "semantic_search": "local_model_reranking",
+        "semantic_search": "qdrant_dense_vector" if available else "qdrant_configured_awaiting_index",
         "recommendations": True,
         "visual_search": bool(settings.vision_model),
         "vision_model_configured": bool(settings.vision_model),
-        "vector_database": False,
-        "embedding_model": False,
+        "vector_database": available,
+        "embedding_model": settings.embedding_model,
+        "embedding_dimensions": settings.embedding_dimensions,
     }
