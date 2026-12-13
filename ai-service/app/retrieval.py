@@ -3,6 +3,7 @@ from collections import Counter
 from typing import Any
 
 from app.catalog import get_products
+from app.ollama import generate_reply
 
 
 STOP_WORDS = {"a", "an", "the", "for", "with", "and", "or", "of", "to", "in", "on", "me", "show", "find", "search", "recommend", "suggest", "please", "best", "some", "i", "want", "need", "under", "below", "less", "than", "rupees", "rs", "inr"}
@@ -54,3 +55,17 @@ def catalogue_context(products: list[dict[str, Any]]) -> str:
 async def retrieve(query: str, limit: int = 8) -> list[dict[str, Any]]:
     products = await get_products()
     return rank_products(query, products, limit)
+
+
+async def semantic_retrieve(query: str, limit: int = 8) -> list[dict[str, Any]]:
+    """Expand natural-language intent with the local LLM, then rank real catalogue rows."""
+    expansion = await generate_reply(
+        "Return only a short comma-separated list of product/category search terms and "
+        "synonyms for this shopping intent. Do not answer the user or invent brands. "
+        f"Shopping intent: {query}",
+        [],
+        "This is query understanding for catalogue retrieval.",
+    )
+    expanded_query = f"{query} {expansion[:500]}"
+    products = await get_products()
+    return rank_products(expanded_query, products, limit)
