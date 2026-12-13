@@ -184,9 +184,10 @@ type CategoryLandingPageProps = {
 function CategoryLandingPage({ category: routeCategory }: CategoryLandingPageProps) {
   const { slug } = useParams<{ slug: string }>()
   const { data: categories = [], isLoading: categoriesLoading } = useCategories()
-  const requestedSlug = slugify(routeCategory ?? slug ?? '')
+  const rawSlug = slugify(routeCategory ?? slug ?? '')
+  const requestedSlug = rawSlug === 'home-kitchen' ? 'home-and-kitchen' : rawSlug
   const actualCategory = categories.find((item) => slugify(item) === requestedSlug)
-    ?? routeCategory
+    ?? (rawSlug === 'home-kitchen' ? 'Home & Kitchen' : routeCategory)
     ?? (slug ? slug.replace(/-/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase()) : 'Shop all')
   const theme = categoryThemes[slugify(actualCategory)] ?? fallbackTheme
   const { data: products = [], isLoading, isError, refetch } = useProducts({ category: actualCategory })
