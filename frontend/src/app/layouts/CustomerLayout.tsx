@@ -14,9 +14,11 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../features/auth/AuthContext'
 import { useCart } from '../../features/cart/CartContext'
+import { useCategories } from '../../features/products/hooks/useCategories'
 
 function CustomerLayout() {
   const { user, isAuthenticated, logout } = useAuth()
+  const { data: categories = [] } = useCategories()
   const { itemCount } = useCart()
   const navigate = useNavigate()
   const location = useLocation()
@@ -33,14 +35,11 @@ function CustomerLayout() {
   }
 
   const isActive = (path: string) => location.pathname === path
+  const categorySlug = (value: string) => value.toLowerCase().trim().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
   const navItems = [
     { label: 'Home', to: '/' },
     { label: 'Shop All', to: '/products' },
-    { label: 'Electronics', to: '/electronics' },
-    { label: 'Groceries', to: '/groceries' },
-    { label: 'Home & Kitchen', to: '/home-kitchen' },
-    { label: 'Fashion', to: '/fashion' },
-    { label: 'Books', to: '/products?category=Books' },
+    ...categories.map((category) => ({ label: category, to: `/category/${categorySlug(category)}` })),
   ]
 
   const cartLink = (
@@ -83,9 +82,9 @@ function CustomerLayout() {
             ShopSphere<span className="text-violet-400">.</span>
           </Link>
 
-          <nav className="hidden items-center gap-1 xl:flex" aria-label="Main navigation">
+          <nav className="hidden min-w-0 max-w-[48vw] items-center gap-1 overflow-x-auto xl:flex" aria-label="Main navigation">
             {navItems.map((item) => {
-              const active = item.to === '/products?category=Books' ? location.pathname === '/products' && location.search.includes('category=Books') : isActive(item.to)
+              const active = isActive(item.to)
               return (
                 <Link
                   key={item.label}
