@@ -2,7 +2,7 @@ import re
 from typing import Any
 
 from app.catalog import get_products
-from app.retrieval import rank_products
+from app.retrieval import _budget, rank_products
 
 
 async def run_shopping_agent(message: str) -> dict[str, Any]:
@@ -15,8 +15,8 @@ async def run_shopping_agent(message: str) -> dict[str, Any]:
         intent = "catalog_search"
     matches = rank_products(message, products, limit=6)
     if intent == "recommendations" and not matches:
-        budget_match = re.search(r"(?:under|below|less than)\\s*(?:₹|rs\\.?\\s*)?(\\d{2,8})", lowered)
-        budget = float(budget_match.group(1)) if budget_match else None
+        # Reuse the same tested budget parser as chat/search to avoid regex drift.
+        budget = _budget(message)
         fallback = [
             item for item in products
             if item["availableStock"] > 0 and (budget is None or item["price"] <= budget)
