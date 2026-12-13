@@ -50,6 +50,20 @@ class RetrievalTests(unittest.TestCase):
         result = rerank_vector_matches("headphones under 1000", candidates)
         self.assertEqual(result, [])
 
+    def test_vector_reranking_rejects_other_sports_for_cricket_query(self):
+        cricket = {
+            "id": "5", "sku": "CRK-1", "name": "Cricket Bat",
+            "category": "Sports & Fitness", "description": "English willow cricket bat",
+            "price": 49.99, "availableStock": 40, "imageUrl": "",
+            "_similarity": 0.74,
+        }
+        baseball = {
+            **PRODUCTS[3],
+            "_similarity": 0.82,
+        }
+        result = rerank_vector_matches("cricket equipment", [cricket, baseball])
+        self.assertEqual([item["id"] for item in result], ["5"])
+
     def test_product_document_hash_is_stable_and_semantic(self):
         original = dict(PRODUCTS[0])
         changed_price = {**original, "price": 2499.0, "availableStock": 2}
