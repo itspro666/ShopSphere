@@ -14,7 +14,7 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../features/auth/AuthContext'
 import { useCart } from '../../features/cart/CartContext'
-import { useCategories } from '../../features/products/hooks/useCategories'
+import { useCategories } from '../../features/products/hooks/useCategories'\nimport ShoppingAssistant from '../../features/ai/components/ShoppingAssistant'
 
 function CustomerLayout() {
   const { user, isAuthenticated, logout } = useAuth()
@@ -176,7 +176,7 @@ function CustomerLayout() {
 
       <main><Outlet /></main>
 
-      <footer className="mt-8 bg-[#0b0713] text-white">
+      <ShoppingAssistant />\n\n      <footer className="mt-8 bg-[#0b0713] text-white">
         <div className="mx-auto grid max-w-[1500px] gap-10 px-5 py-12 sm:px-8 md:grid-cols-[1.5fr_1fr_1fr] lg:px-10">
           <div>
             <Link to="/" className="text-2xl font-black tracking-[-0.075em]">ShopSphere<span className="text-violet-400">.</span></Link>
