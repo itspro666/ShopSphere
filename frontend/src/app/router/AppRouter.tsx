@@ -39,6 +39,7 @@ export const router = createBrowserRouter([
       { path: 'fashion', element: <CategoryLandingPage category="fashion" /> },
       { path: 'groceries', element: <CategoryLandingPage category="groceries" /> },
       { path: 'home-kitchen', element: <CategoryLandingPage category="home-kitchen" /> },
+      { path: 'category/:slug', element: <CategoryLandingPage /> },
       { path: 'products', element: <ProductsPage /> },
       { path: 'products/:id', element: <ProductDetailPage /> },
       { path: 'cart', element: <CartPage /> },
