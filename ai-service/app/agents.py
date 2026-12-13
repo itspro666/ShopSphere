@@ -1,7 +1,7 @@
 from typing import Any
 
 from app.catalog import get_products
-from app.retrieval import _budget, rank_products
+from app.retrieval import rank_products
 
 
 async def run_shopping_agent(message: str) -> dict[str, Any]:
@@ -13,14 +13,8 @@ async def run_shopping_agent(message: str) -> dict[str, Any]:
     else:
         intent = "catalog_search"
     matches = rank_products(message, products, limit=6)
-    if intent == "recommendations" and not matches:
-        # Reuse the same tested budget parser as chat/search to avoid regex drift.
-        budget = _budget(message)
-        fallback = [
-            item for item in products
-            if item["availableStock"] > 0 and (budget is None or item["price"] <= budget)
-        ]
-        matches = sorted(fallback, key=lambda item: item["price"])[:6]
+    # Never broaden a failed category/product query into unrelated catalogue items.
+    # An empty result is safer than presenting products that do not match the request.
     return {
         "intent": intent,
         "products": matches,
