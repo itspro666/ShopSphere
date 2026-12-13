@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Apple,
   ArrowRight,
@@ -215,6 +215,7 @@ function CategoryLandingPage({ category: routeCategory }: CategoryLandingPagePro
   const { data: products = [], isLoading, isError, refetch } = useProducts({ category: actualCategory })
   const availableProducts = products.filter((product) => product.availableStock > 0)
   const heroImage = theme.image ?? products.find((product) => product.imageUrl)?.imageUrl ?? null
+  useEffect(() => setHeroImageFailed(false), [requestedSlug, heroImage])
   const HeroIcon = categoryIcons[requestedSlug] ?? Package
 
   return (
@@ -242,7 +243,7 @@ function CategoryLandingPage({ category: routeCategory }: CategoryLandingPagePro
           </div>
           <div className="category-hero-visual">
             <div className="category-visual-glow" />
-            <div className={`category-visual-frame${!heroImage || heroImageFailed ? ' category-visual-frame--empty' : ''}`}>
+            <div className={`category-visual-frame${!heroImage || heroImageFailed ? ' category-visual-frame--empty' : !theme.image ? ' category-visual-frame--product' : ''}`}>
               {heroImage && !heroImageFailed ? (
                 <img
                   src={heroImage}
