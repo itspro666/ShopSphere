@@ -62,6 +62,36 @@ The outbox gives at-least-once event publication. Consumers persist processed ev
 
 On a 16 GB RAM laptop, the Java containers are capped at 768 MB each and Kafka at 1 GB; enable Prometheus/Grafana only when needed.
 
+## Canonical project startup (Windows 11 / PowerShell)
+
+**Use the existing startup manager as the single supported normal startup command. Do not create additional startup scripts or duplicate startup entrypoints.**
+
+From the repository root (`D:\\ShopSphere` in the current local setup), open PowerShell and run:
+
+```powershell
+cd D:\\ShopSphere
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+& ".\\ShopSphere-Public-Startup-Manager(1).ps1"
+```
+
+The essential command that starts the project is:
+
+```powershell
+& ".\\ShopSphere-Public-Startup-Manager(1).ps1"
+```
+
+This existing script builds the production frontend, starts the existing Docker Compose services, checks the backend and AI routes, prepares a Cloudflare Quick Tunnel, applies its temporary HTTPS OAuth settings, and prints the local and public storefront URLs. Keep the terminal, Docker Desktop, and this computer running while the public tunnel is in use. Quick Tunnel URLs are temporary and change on a later run.
+
+**For future AI coding agents and maintainers:**
+- Treat `ShopSphere-Public-Startup-Manager(1).ps1` as the canonical startup script for this checkout. Read and reuse it; do not create another `.ps1`, `.bat`, shell script, launcher, or alternate startup manager.
+- Do not replace the normal startup flow with a separate `docker compose up` command. Use the existing manager unless the user explicitly requests a different workflow.
+- Do not modify `.env` files, print secrets, delete Docker volumes/databases, or use `docker compose down` / `--remove-orphans` as routine cleanup.
+- Do not weaken or bypass service health checks to make startup appear successful. Diagnose and fix the underlying service/configuration problem.
+- Preserve the existing frontend, AI Service, Qdrant data, and other persistent project data when troubleshooting.
+- The manager can complete the public startup sequence while reporting an AI model warning. A message such as `MISSING:nomic-embed-text` means the embedding model is unavailable to Ollama; report that limitation accurately rather than claiming all AI inference is ready.
+
+The general build/setup instructions below are for initial setup or deliberate maintenance, not a replacement for the canonical everyday startup command.
+
 ## Run on Windows 11 (PowerShell)
 
 1. Extract this ZIP to a new folder such as `D:\ShopSphere-V3`. Do not overwrite your old `D:\user-service` project or the earlier interview ZIP.
