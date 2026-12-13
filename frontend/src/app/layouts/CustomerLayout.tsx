@@ -89,7 +89,7 @@ function CustomerLayout() {
                 <Link
                   key={item.label}
                   to={item.to}
-                  className={`rounded-full px-3.5 py-2 text-[12px] font-semibold transition ${
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[12px] font-semibold transition ${
                     active
                       ? 'bg-violet-50 text-violet-800 ring-1 ring-violet-100'
                       : 'text-[#45414d] hover:bg-stone-100 hover:text-[#17151d]'
@@ -186,10 +186,9 @@ function CustomerLayout() {
             <h2 className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-violet-300">Explore</h2>
             <div className="mt-4 flex flex-col gap-3 text-sm text-white/65">
               <Link to="/products" className="transition hover:text-white">Shop all products</Link>
-              <Link to="/electronics" className="transition hover:text-white">Electronics</Link>
-              <Link to="/groceries" className="transition hover:text-white">Groceries</Link>
-              <Link to="/home-kitchen" className="transition hover:text-white">Home & Kitchen</Link>
-              <Link to="/fashion" className="transition hover:text-white">Fashion</Link>
+              {categories.map((category) => (
+                <Link key={category} to={`/category/${categorySlug(category)}`} className="transition hover:text-white">{category}</Link>
+              ))}
             </div>
           </div>
           <div>
