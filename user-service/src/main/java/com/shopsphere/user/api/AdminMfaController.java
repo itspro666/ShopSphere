@@ -4,6 +4,7 @@ import com.shopsphere.user.api.AuthDtos.AdminMfaCodeRequest;
 import com.shopsphere.user.api.AuthDtos.AdminMfaCompletion;
 import com.shopsphere.user.api.AuthDtos.AdminMfaEnrollmentStart;
 import com.shopsphere.user.api.AuthDtos.AdminMfaRecoveryCodes;
+import com.shopsphere.user.api.AuthDtos.AdminMfaRecoveryCodesRegenerateRequest;
 import com.shopsphere.user.api.AuthDtos.AdminMfaTicketRequest;
 import com.shopsphere.user.api.AuthDtos.AdminMfaReplacementStartRequest;
 import com.shopsphere.user.api.AuthDtos.AdminMfaOperatorRecoveryCreateRequest;
@@ -97,7 +98,9 @@ public class AdminMfaController {
 
     @PostMapping("/recovery-codes/regenerate")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<AdminMfaRecoveryCodes> regenerateRecoveryCodes() {
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(adminMfa.regenerateRecoveryCodes());
+    public ResponseEntity<AdminMfaRecoveryCodes> regenerateRecoveryCodes(
+            @Valid @RequestBody AdminMfaRecoveryCodesRegenerateRequest request) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(adminMfa.regenerateRecoveryCodes(request.currentCode()));
     }
 }
