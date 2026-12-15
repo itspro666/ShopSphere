@@ -64,6 +64,23 @@ public interface OutboxEventRepository extends JpaRepository<OutboxEvent, String
                    @Param("now") Instant now, @Param("nextAttemptAt") Instant nextAttemptAt,
                    @Param("dead") boolean dead, @Param("errorCode") String errorCode);
 
+    @Query(value = """
+            SELECT EXISTS (
+                SELECT 1 FROM outbox_events prior_event
+                WHERE prior_event.topic = :topic
+                  AND prior_event.aggregate_key = :aggregateKey
+                  AND prior_event.published_at IS NULL
+                  AND (
+                      prior_event.created_at < :createdAt
+                      OR (prior_event.created_at = :createdAt AND prior_event.id < :id)
+                  )
+            )
+            """, nativeQuery = true)
+    boolean existsUnpublishedPredecessor(@Param("topic") String topic,
+                                         @Param("aggregateKey") String aggregateKey,
+                                         @Param("createdAt") Instant createdAt,
+                                         @Param("id") String id);
+
     List<OutboxEvent> findTop100ByDeadLetteredAtIsNotNullOrderByDeadLetteredAtAsc();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
