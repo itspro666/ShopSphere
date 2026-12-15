@@ -141,6 +141,7 @@ services:
     networks:
       - backend_data
       - gateway_user
+      - observability
     build:
       context: ./user-service
       dockerfile: Dockerfile
@@ -225,6 +226,7 @@ services:
     networks:
       - backend_data
       - gateway_product
+      - observability
       - order_product
     build:
       context: .
@@ -284,6 +286,7 @@ services:
     networks:
       - backend_data
       - gateway_order
+      - observability
       - order_product
     build:
       context: .
@@ -334,6 +337,7 @@ services:
     networks:
       - backend_data
       - gateway_payment
+      - observability
     build:
       context: .
       args:
@@ -418,7 +422,6 @@ services:
   # ==========================================
   prometheus:
     networks:
-      - backend_data
       - observability
     image: prom/prometheus:v3.5.0
 
