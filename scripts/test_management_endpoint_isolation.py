@@ -20,7 +20,8 @@ class ManagementEndpointIsolationTest(unittest.TestCase):
             with self.subTest(service=service):
                 config = (ROOT / service / "src/main/resources/application.yml").read_text()
                 self.assertIn("api-docs:\n    enabled:", config)
-                self.assertRegex(config, r"(?m)^    enabled: \"?\$\{API_DOCS_ENABLED:false\}\"?$")
+                disabled_defaults = re.findall(r"(?m)^    enabled:.*API_DOCS_ENABLED:false.*$", config)
+                self.assertEqual(len(disabled_defaults), 2, "OpenAPI JSON and Swagger UI must both be opt-in")
                 self.assertIn("swagger-ui:", config)
 
     def test_management_port_is_not_published_to_host(self):
