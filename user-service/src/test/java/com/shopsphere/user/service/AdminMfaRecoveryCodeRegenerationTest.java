@@ -102,7 +102,7 @@ class AdminMfaRecoveryCodeRegenerationTest {
         when(totp.verify("secret", "000000", 100L)).thenReturn(OptionalLong.empty());
 
         JwtPrincipal principal = mock(JwtPrincipal.class);
-        when(principal.roles()).thenReturn(List.of("ADMIN"));
+        when(principal.roles()).thenReturn(java.util.Set.of("ADMIN"));
         when(principal.adminMfaAuthenticated()).thenReturn(true);
         when(principal.userId()).thenReturn("admin-1");
 
