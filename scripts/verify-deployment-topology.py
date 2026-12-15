@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Validate ShopSphere's local/public Compose topology and Nginx syntax."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
 
 
-def run(command):
-    result = subprocess.run(command, text=True, capture_output=True)
+def run(command, env=None):
+    result = subprocess.run(command, text=True, capture_output=True, env=env)
     if result.returncode:
         sys.stderr.write(result.stdout)
         sys.stderr.write(result.stderr)
@@ -19,7 +20,7 @@ config = json.loads(run([
     "docker", "compose", "--env-file", ".env.example",
     "-f", "docker-compose.yml", "-f", "docker-compose.public.yml",
     "config", "--format", "json",
-]))
+], env={**os.environ, "APP_ENV": os.environ.get("APP_ENV", "development")}))
 services = config["services"]
 networks = config["networks"]
 
@@ -49,7 +50,7 @@ expected_networks = {
     "order-service": {"backend_data", "gateway_order", "order_product"},
     "payment-service": {"backend_data", "gateway_payment"},
     "gateway": {"frontend_gateway", "gateway_user", "gateway_product",
-                "gateway_order", "gateway_payment"},
+                "gateway_order", "gateway_payment", "gateway_ai"},
 }
 for name, expected in expected_networks.items():
     actual = set(services[name].get("networks", {}))
@@ -73,13 +74,14 @@ run([
     "--add-host", "product-service:127.0.0.1",
     "--add-host", "order-service:127.0.0.1",
     "--add-host", "payment-service:127.0.0.1",
-    "-v", f"{__import__('os').getcwd()}/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro",
+    "--add-host", "ai-service:127.0.0.1",
+    "-v", f"{os.getcwd()}/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro",
     "nginx:1.27-alpine", "nginx", "-t",
 ])
 run([
     "docker", "run", "--rm",
     "--add-host", "gateway:127.0.0.1",
-    "-v", f"{__import__('os').getcwd()}/frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro",
+    "-v", f"{os.getcwd()}/frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro",
     "nginx:1.27-alpine", "nginx", "-t",
 ])
 print("Gateway and frontend Nginx configuration syntax: PASS")
