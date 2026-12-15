@@ -23,6 +23,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest(controllers = com.shopsphere.user.api.AdminMfaController.class)
 @ContextConfiguration(classes = {com.shopsphere.user.api.AdminMfaController.class, SecurityConfig.class, JwtAuthenticationFilter.class})
+@Import(GoogleAccountSelectionAuthorizationRequestResolver.class)
 class AdminMfaRouteSecurityTest {
 
     @Autowired
