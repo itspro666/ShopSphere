@@ -83,7 +83,6 @@ springdoc:
   api-docs:
     enabled: "${API_DOCS_ENABLED:false}"
   swagger-ui:
-    enabled: ${API_DOCS_ENABLED:false}
     enabled: "${API_DOCS_ENABLED:false}"
     path: /swagger-ui.html
 logging:
