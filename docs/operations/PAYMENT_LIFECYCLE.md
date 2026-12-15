@@ -56,7 +56,7 @@ A provider-confirmed terminal failure ends in `FAILED`. An uncertain `PENDING` a
 
 The Razorpay webhook endpoint is `POST /api/webhooks/razorpay`.
 
-- The raw request body is limited to 256 KiB at the gateway and Payment Controller; empty/oversized bodies and signatures that are not exactly 64 lowercase hexadecimal characters are rejected before payment-state processing. The raw request body is checked against the configured Razorpay webhook secret.
+- The raw request body is checked against the configured Razorpay webhook secret.
 - A non-empty provider event ID is required and claimed in the same DB transaction as the payment/refund state change.
 - Duplicate event IDs do not repeat state changes or outbox effects.
 - `payment.captured` and `payment.failed` validate provider order/payment references, exact minor-unit amount, currency, and expected provider status.
@@ -89,7 +89,7 @@ COD does not create a Razorpay provider order and does not use the online verifi
 
 ## Event contract and delivery guarantees
 
-The shared envelope carries `schemaVersion`, `eventId`, `type`, `aggregateId`, `occurredAt`, and `payload`. New outbox events are written as schema version 1. Consumers reject unsupported versions before claiming or applying an event. For backward compatibility, an older event with no `schemaVersion` is interpreted as version 1; future incompatible event shapes must use an explicit new version and a compatible consumer rollout. Consumers also validate required envelope fields and compare payload `orderId` with the aggregate ID for order-scoped event types. Product Service bounds `OrderPlaced` inventory payloads to at most 20 lines, product IDs of at most 36 characters, and quantities from 1 to 25 before issuing catalogue lookups; invalid lines produce `InventoryRejected` without touching product stock.
+The shared envelope carries `schemaVersion`, `eventId`, `type`, `aggregateId`, `occurredAt`, and `payload`. New outbox events are written as schema version 1. Consumers reject unsupported versions before claiming or applying an event. For backward compatibility, an older event with no `schemaVersion` is interpreted as version 1; future incompatible event shapes must use an explicit new version and a compatible consumer rollout. Consumers also validate required envelope fields and compare payload `orderId` with the aggregate ID for order-scoped event types.
 
 - Producers write state changes and outbox events in the same DB transaction.
 - Consumers claim event IDs in their DB transaction with the state change, so duplicate delivery is idempotent.

@@ -24,8 +24,6 @@ export default function AdminMfaPage() {
     const startRequested = useRef(false)
 
     const [setup, setSetup] = useState<AdminMfaEnrollmentStart | null>(null)
-    const [enrollmentReady, setEnrollmentReady] = useState(false)
-    const ready = mode === 'CHALLENGE' || enrollmentReady
     const [code, setCode] = useState('')
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState('')
@@ -40,18 +38,21 @@ export default function AdminMfaPage() {
             navigate('/login', { replace: true, state: { message: 'Your administrator sign-in step expired. Please sign in again.' } })
             return
         }
-        if (mode === 'CHALLENGE') return
+        if (mode === 'CHALLENGE') {
+            return
+        }
         if (startRequested.current) return
         startRequested.current = true
         authService.startAdminMfaEnrollment({ ticket })
             .then(result => {
                 setSetup(result)
-                setEnrollmentReady(true)
             })
             .catch(() => {
                 setError('Administrator enrollment could not be started. Your sign-in ticket may have expired; please sign in again.')
             })
     }, [ticket, mode, navigate])
+
+    const ready = mode === 'CHALLENGE' || Boolean(setup)
 
     function messageFromError(problem: unknown) {
         if (axios.isAxiosError(problem)) {
@@ -179,16 +180,7 @@ export default function AdminMfaPage() {
                 <div className="ss-form">
                     <div className="ss-security-note">
                         <ShieldCheck size={20} />
-                        <span>Scan this QR code with your authenticator app, or enter the setup key manually.</span>
-                    </div>
-                    <div style={{ display: 'flex', justifyContent: 'center', padding: '12px' }}>
-                        <img
-                            src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(setup.qrCodeSvg)}`}
-                            alt="ShopSphere administrator authenticator setup QR code"
-                            width={240}
-                            height={240}
-                            style={{ background: '#fff', padding: '10px', borderRadius: '8px' }}
-                        />
+                        <span>In your authenticator app, add a time-based account using this setup key.</span>
                     </div>
                     <label>Authenticator setup key
                         <span className="ss-input-wrap">

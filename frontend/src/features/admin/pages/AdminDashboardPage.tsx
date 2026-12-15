@@ -1,9 +1,11 @@
-﻿import { Link } from 'react-router-dom'
+﻿import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../../auth/AuthContext'
 import {
   Package, Upload, Boxes, ShoppingCart,
   BarChart3, ArrowUpRight, ShieldCheck,
 } from 'lucide-react'
+import { adminService, type AdminProductSummary } from '../../../services/api/adminService'
 
 const shortcuts = [
   {
@@ -35,6 +37,14 @@ const shortcuts = [
 function AdminDashboardPage() {
   const { user } = useAuth()
   const displayName = user?.name?.trim() || 'Administrator'
+  const [summary, setSummary] = useState<AdminProductSummary | null>(null)
+  const [summaryError, setSummaryError] = useState('')
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void adminService.getSummary().then(setSummary).catch(() => setSummaryError('Catalogue summary is currently unavailable.'))
+    }, 0)
+    return () => window.clearTimeout(timer)
+  }, [])
 
   return (
     <div>
@@ -66,6 +76,16 @@ function AdminDashboardPage() {
           </Link>
         </div>
       </section>
+
+      {summary && <section className="admin-stat-grid" style={{ marginTop: 18 }}>
+        {[
+          ['Products', summary.totalProducts.toLocaleString('en-IN')],
+          ['Active', summary.activeProducts.toLocaleString('en-IN')],
+          ['Categories', summary.activeCategories.toLocaleString('en-IN')],
+          ['Low stock', summary.lowStockProducts.toLocaleString('en-IN')],
+        ].map(([label, value]) => <div className="admin-stat-card" key={label}><div className="admin-stat-label">{label}</div><div className="admin-stat-value">{value}</div></div>)}
+      </section>}
+      {summaryError && <p role="alert" className="mt-4 text-xs text-amber-900">{summaryError}</p>}
 
       <div className="admin-page-head" style={{ marginTop: 30, marginBottom: 15 }}>
         <div>
@@ -108,7 +128,7 @@ function AdminDashboardPage() {
           </div>
           <div className="admin-helper-item" style={{ marginTop: 12 }}>
             <BarChart3 size={16} />
-            <span>Unimplemented operational modules are labelled as upcoming; no sample metrics are displayed.</span>
+            <span>Catalogue metrics above are live Product Service data; modules without backend contracts remain labelled as upcoming.</span>
           </div>
         </div>
       </section>

@@ -86,6 +86,8 @@ public final class OrderDtos {
 
     public record OrderView(
             String id,
+            String userId,
+            String userEmail,
             String status,
             String paymentMethod,
             BigDecimal totalAmount,

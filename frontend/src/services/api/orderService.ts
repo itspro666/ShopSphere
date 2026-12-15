@@ -62,7 +62,7 @@ export interface OrderHistoryPage {
 }
 
 export interface CheckoutRequest {
-  paymentMethod: 'COD'
+  paymentMethod: 'COD' | 'RAZORPAY'
   delivery: true
   deliveryAddress: DeliveryAddress
 }

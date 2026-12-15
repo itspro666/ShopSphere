@@ -18,13 +18,10 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 
 @Component
 public class InventoryEventListener {
-    private static final Set<String> ORDER_EVENT_TYPES = Set.of(
-            "OrderPlaced", "OrderConfirmed", "OrderCancelled");
     private final ObjectMapper mapper;
     private final ProcessedEventRepository processed;
     private final ProductRepository products;
@@ -48,9 +45,6 @@ public class InventoryEventListener {
     public void onOrderEvent(String raw) throws Exception {
         EventEnvelope event = mapper.readValue(raw, EventEnvelope.class);
         validateEnvelope(event);
-        if (!ORDER_EVENT_TYPES.contains(event.type())) {
-            throw new IllegalArgumentException("Unsupported event type on order-events topic: " + event.type());
-        }
         validateAggregateReference(event);
         // Claim atomically in this transaction before applying inventory changes.
         // A competing delivery blocks on the processed-event primary key and observes
@@ -61,7 +55,7 @@ public class InventoryEventListener {
             case "OrderPlaced" -> reserve(event);
             case "OrderConfirmed" -> finish(event, false);
             case "OrderCancelled" -> finish(event, true);
-            default -> throw new IllegalArgumentException("Unsupported order event type: " + event.type());
+            default -> { }
         }
     }
 
@@ -97,18 +91,14 @@ public class InventoryEventListener {
         JsonNode items = event.payload().path("items");
         Map<String, Integer> requestedQuantities = new TreeMap<>();
         String failure = null;
-        if (!items.isArray() || items.isEmpty() || items.size() > 20) {
-            failure = "Order must contain between 1 and 20 inventory lines";
+        if (!items.isArray() || items.isEmpty()) {
+            failure = "Order contains no valid inventory items";
         } else {
             for (JsonNode item : items) {
                 String productId = item.path("productId").asText("").trim();
                 int quantity = item.path("quantity").asInt(0);
-                // Match the producer's bounded order contract before issuing any
-                // catalogue lookup. Duplicate product lines are still aggregated
-                // below for compatibility with older order payloads.
-                if (productId.isBlank() || productId.length() > 36
-                        || quantity < 1 || quantity > 25) {
-                    failure = "Order contains an invalid product ID or quantity";
+                if (productId.isBlank() || quantity < 1) {
+                    failure = "Order contains an invalid product or quantity";
                     break;
                 }
                 try {

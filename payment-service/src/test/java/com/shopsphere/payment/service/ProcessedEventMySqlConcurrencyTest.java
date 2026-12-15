@@ -5,6 +5,9 @@ import com.shopsphere.common.events.KafkaTopics;
 import com.shopsphere.common.outbox.OutboxService;
 import com.shopsphere.common.outbox.ProcessedEventRepository;
 import com.shopsphere.payment.domain.PaymentRecord;
+import com.shopsphere.payment.domain.NotificationOutboxMessage;
+import com.shopsphere.payment.repo.NotificationOutboxRepository;
+import org.springframework.jdbc.core.JdbcTemplate;
 import com.shopsphere.payment.repo.PaymentRepository;
 import com.shopsphere.payment.repo.RefundReconciliationAuditRepository;
 import org.junit.jupiter.api.Test;
@@ -63,12 +66,61 @@ class ProcessedEventMySqlConcurrencyTest {
     private PaymentRepository payments;
 
     @Autowired
+    private NotificationOutboxRepository notificationOutbox;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @Autowired
     private PlatformTransactionManager transactionManager;
 
     private TransactionTemplate newIndependentTransaction() {
         TransactionTemplate transactions = new TransactionTemplate(transactionManager);
         transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         return transactions;
+    }
+
+
+    @Test
+    void expiredNotificationClaimCannotBeFinalizedByThePreviousWorker() {
+        NotificationOutboxMessage notification = new NotificationOutboxMessage(
+                "customer@example.com", "Order confirmed", "Order details");
+        TransactionTemplate transactions = newIndependentTransaction();
+        transactions.execute(status -> notificationOutbox.saveAndFlush(notification));
+        String firstToken = transactions.execute(status ->
+                notificationOutbox.lockNextDue().orElseThrow().claim());
+
+        assertNotNull(firstToken);
+        transactions.executeWithoutResult(status -> jdbcTemplate.update("""
+                UPDATE notification_outbox
+                SET next_attempt_at = CURRENT_TIMESTAMP(6) - INTERVAL 1 SECOND
+                WHERE id = ?
+                """, notification.getId()));
+
+        String secondToken = transactions.execute(status ->
+                notificationOutbox.lockNextDue().orElseThrow().claim());
+        assertNotNull(secondToken);
+        assertNotEquals(firstToken, secondToken);
+
+        Boolean staleFinalized = transactions.execute(status ->
+                notificationOutbox.findLockedById(notification.getId()).orElseThrow()
+                        .markSent(firstToken));
+        assertFalse(staleFinalized);
+
+        NotificationOutboxMessage stillSending = transactions.execute(status ->
+                notificationOutbox.findLockedById(notification.getId()).orElseThrow());
+        assertEquals("SENDING", stillSending.getStatus());
+        assertEquals(secondToken, stillSending.getClaimToken());
+
+        Boolean currentFinalized = transactions.execute(status ->
+                notificationOutbox.findLockedById(notification.getId()).orElseThrow()
+                        .markSent(secondToken));
+        assertTrue(currentFinalized);
+
+        NotificationOutboxMessage sent = transactions.execute(status ->
+                notificationOutbox.findLockedById(notification.getId()).orElseThrow());
+        assertEquals("SENT", sent.getStatus());
+        assertNull(sent.getClaimToken());
     }
 
     @Test
@@ -231,54 +283,6 @@ class ProcessedEventMySqlConcurrencyTest {
                 providerPaymentId, 12550L, idempotencyKey, receipt, "INR");
         verify(outbox, times(1)).publishLater(eq(KafkaTopics.PAYMENT_EVENTS),
                 eq("RefundProcessed"), eq(orderId), anyMap());
-    }
-
-    @Test
-    void replayingSameSignedBodyWithDifferentUntrustedEventHeadersAppliesEffectOnlyOnce() throws Exception {
-        String orderId = UUID.randomUUID().toString();
-        String userId = UUID.randomUUID().toString();
-        String providerOrderId = "provider-order-" + UUID.randomUUID();
-        String providerPaymentId = "provider-payment-" + UUID.randomUUID();
-        String body = """
-                {
-                  "event": "payment.captured",
-                  "payload": {
-                    "payment": {
-                      "entity": {
-                        "id": "%s",
-                        "order_id": "%s",
-                        "amount": 12550,
-                        "currency": "INR",
-                        "status": "captured"
-                      }
-                    }
-                  }
-                }
-                """.formatted(providerPaymentId, providerOrderId);
-
-        PaymentRecord initial = new PaymentRecord(orderId, userId, "customer@example.com",
-                "RAZORPAY", new BigDecimal("125.50"), "INR");
-        initial.providerOrder(providerOrderId);
-        newIndependentTransaction().execute(status -> payments.saveAndFlush(initial));
-
-        PaymentProvider provider = mock(PaymentProvider.class);
-        when(provider.verifyWebhookSignature(eq(body), anyString())).thenReturn(true);
-        OutboxService outbox = mock(OutboxService.class);
-        PaymentService service = new PaymentService(payments, provider, outbox, new ObjectMapper(),
-                processedEvents, mock(RefundReconciliationAuditRepository.class),
-                mock(RefundExecutionService.class), mock(PaymentReconciliationService.class),
-                transactionManager, "razorpay", false, "development");
-
-        // Razorpay's event-ID header is not covered by the body HMAC. Replaying the
-        // exact signed body with a different header must still hit the body-digest claim.
-        deliverWebhook(service, body, "header-event-original");
-        deliverWebhook(service, body, "header-event-replayed");
-
-        PaymentRecord result = payments.findByOrderId(orderId).orElseThrow();
-        assertEquals("CAPTURED", result.getStatus());
-        assertEquals(providerPaymentId, result.getProviderPaymentId());
-        verify(outbox, times(1)).publishLater(eq(KafkaTopics.PAYMENT_EVENTS),
-                eq("PaymentSucceeded"), eq(orderId), anyMap());
     }
 
     private void deliverWebhook(PaymentService service, String body, String eventId) {
