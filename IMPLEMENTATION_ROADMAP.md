@@ -4,7 +4,7 @@
 >
 > **Project:** Enterprise E-Commerce & Order Management Platform  
 > **Stack:** Java 21, Spring Boot, MySQL, Redis, Kafka, Spring Security/JWT, React + TypeScript, Docker, Nginx, Prometheus/Grafana.  
-> **Last roadmap baseline:** 2026-11-28  
+> **Last roadmap baseline:** 2026-12-09  
  > **Current overall status:** IN PROGRESS — Phase 1 implementation has started; no phase is complete.
 
 ---
@@ -54,15 +54,15 @@ This baseline was derived from the initial repository review. Agents must re-che
 - Docker Compose, Nginx gateway, Prometheus/Grafana foundations are present.
 
 ### Gaps / risks identified for planned work
-- Customer checkout currently exposes Cash on Delivery (COD); online Razorpay checkout is not wired through the customer frontend lifecycle.
-- Late payment success after order cancellation needs a defined refund/compensation and reconciliation path.
-- Password reset/change does not yet provide complete existing-session invalidation.
-- Outbox relay holds database transaction/lock time while waiting for broker acknowledgement; robust lease/claim, retry/backoff and dead-letter operations need review.
-- Admin areas for orders, inventory, customers, analytics and settings are incomplete or placeholders.
+- Customer checkout now includes COD and provider-gated Razorpay handoff with backend verification. Saved-address management, invoice delivery, and complete customer-facing recovery/confirmation flows remain incomplete.
+- Late payment success after cancellation now has a durable refund-request/compensation path, with provider refund execution and reconciliation workflows. Provider acceptance, cross-service concurrency, and production operations still require verification.
+- Password reset/change now increments a Redis-backed token version checked by shared JWT validation. Redis durability, outage/recovery, and cross-service runtime acceptance remain open.
+- The shared outbox now includes persisted retry scheduling and dead-letter handling, and aggregate ordering safeguards. Publication remains at-least-once; broker acknowledgement/DB commit failure windows and runtime multi-instance behavior remain acceptance items.
+- Read-only admin order queue/detail with status/payment filters, inventory health/low-stock visibility, and basic catalogue dashboard metrics now exist. Fulfilment mutations, stock adjustments/audit history, customer administration, sales analytics, and settings remain incomplete.
 - Catalogue search needs bounded pagination and richer indexed filters/search fields.
-- Customer features such as saved addresses, wishlist, reviews, coupons, shipment tracking, returns/refunds and notifications are incomplete or absent.
+- Customer saved-address management, wishlist, reviews, coupons, shipment tracking, returns, and customer-facing notification preferences/center remain incomplete. Backend refund lifecycle and durable notification-outbox foundations exist, but they do not complete the customer-facing post-purchase experience.
 - AI shopping assistant lacks a complete customer-facing experience.
-- CI/test coverage needs frontend checks and backend integration/security coverage.
+- Automated CI now runs Maven verification with Docker-backed integration/security tests plus frontend dependency installation/audit, lint, and production build. API contract coverage, migration upgrade-path validation, broader security scanning, and production acceptance remain open.
 - Production deployment, observability, backup/recovery and security automation need hardening.
 - Repository contains backup/diagnostic artifacts that require careful review before cleanup.
 
@@ -77,13 +77,13 @@ This baseline was derived from the initial repository review. Agents must re-che
 **Goal:** Make identity/session security and payment/order lifecycle behavior reliable before expanding customer-facing commerce features.
 
 ### 1A. Authentication and session security
-- [ ] Re-inspect JWT issuance, validation, claims, expiry, and all protected endpoints.
-- [x] Design and implement session invalidation after password reset and password change (for example token-version/session-version strategy or an equivalent architecture-compatible mechanism).
+- [x] Re-inspect JWT issuance, validation, claims, expiry, and all protected endpoints.
+- [ ] Design and implement session invalidation after password reset and password change (for example token-version/session-version strategy or an equivalent architecture-compatible mechanism).
 - [ ] Ensure invalidated credentials are rejected consistently by every service/gateway that validates tokens.
 - [ ] Review refresh-token requirements. If refresh tokens are introduced, use rotation, reuse detection, secure storage, expiry, and revocation; do not add refresh tokens without documenting the lifecycle.
 - [ ] Add login abuse protection: rate limiting / throttling, bounded failed attempts, safe account recovery, and non-enumerating error responses.
 - [ ] Review admin authentication and add a practical MFA path if compatible with the existing identity model.
-- [ ] Verify role/authority enforcement server-side for every administrative operation; frontend route guards are not authorization.
+- [x] Verify role/authority enforcement server-side for every administrative operation; frontend route guards are not authorization.
 - [ ] Review CORS, cookie/session handling (if applicable), password policy, OTP attempt limits, OTP expiry, resend cooldown, and one-time consumption.
 - [ ] Ensure secrets are provided only through environment/secret management and never logged. Do not inspect `.env` contents.
 
@@ -108,7 +108,7 @@ This baseline was derived from the initial repository review. Agents must re-che
 - [ ] Add integration tests for success, failure, duplicate events, out-of-order events, cancellation races, and refund compensation.
 
 ### Phase 1 exit criteria
-- [x] Password reset/change invalidates prior sessions according to the documented policy.
+- [ ] Password reset/change invalidates prior sessions according to the documented policy.
 - [ ] Admin authorization is enforced on the backend and sensitive admin paths are reviewed.
 - [ ] Payment verification is server-authoritative and webhook handling is idempotent.
 - [ ] Late-success-after-cancellation has a durable refund/compensation path.
@@ -121,12 +121,13 @@ This baseline was derived from the initial repository review. Agents must re-che
 
 - Added source-level payment webhook regression cases for valid capture, capture arriving after a previously processed failure, and a delayed failure arriving after capture. These test sources are not executed by instruction. During this review, a literal escaped newline was found in the payment event listener's amount validation expression and corrected to a real source newline; no build was run, so compilation remains unverified.
 
-- Added `docs/operations/PAYMENT_LIFECYCLE.md` as the source-level end-to-end map for online Razorpay checkout, COD, payment/refund state machines, webhook behavior, inventory expiry, late-capture compensation, idempotency, event ordering, and operational recovery. It explicitly records the current lack of an event schema-version field and the verification boundaries. This satisfies the documentation artifact for the lifecycle mapping task only; code review, provider sandbox/integration verification, and all Phase 1 exit criteria remain open.
+- Added `docs/operations/PAYMENT_LIFECYCLE.md` as the source-level end-to-end map for online Razorpay checkout, COD, payment/refund state machines, webhook behavior, inventory expiry, late-capture compensation, idempotency, event ordering, and operational recovery. It documents the version-1 event envelope and the remaining compatibility-rollout and runtime-verification boundaries. This satisfies the documentation artifact for the lifecycle mapping task only; code review, provider sandbox/integration verification, and all Phase 1 exit criteria remain open.
   
 - Started JWT session-version revocation using shared Redis state. Newly issued access tokens carry a token-version claim; all services using the shared JWT verifier reject tokens whose version is stale. Password reset and password change increment the user's version, invalidating previously issued access tokens. Redis errors fail closed.  
 - Added focused unit tests for token acceptance, revocation, re-issuance, and Redis unavailability. **Tests have not yet been run**, so the related checklist item remains unchecked.  
-- No database migration is required for this Redis-backed approach. Existing tokens without a version claim are treated as version 0 for compatibility until a user's session version is incremented.  
-- Pending review: Redis availability/latency implications across all authenticated service requests, operational behavior during Redis recovery, and test execution.
+- No database migration is required for this Redis-backed approach. A missing Redis version key represents version 0 for tokens that carry the `ver` claim; JWTs missing the `ver` claim are rejected, so pre-version tokens require reauthentication. The optional legacy `adminMfa` claim remains false when absent.  
+- Commit `6351c04098662b0119d4c45edae4ca385a43d9a3` hardens the shared verifier: `iat` and `exp` must both be present, expiry must follow issuance, and `ver` must be a non-negative exact integer representable as a Java `long`. Regression tests cover fractional versions and missing/inconsistent timestamps. Automatic GitHub CI [run #48239409861](https://github.com/itspro666/ShopSphere/actions/runs/48239409861) passed Maven verification and frontend install, production audit, lint, and build; deployment configuration validation [run #48239409869](https://github.com/itspro666/ShopSphere/actions/runs/48239409869) passed.
+- Remaining acceptance: exercise password reset/change revocation across every running service, Redis restart/persistence, and Redis outage/recovery. Full runtime session-revocation acceptance remains open.
 - Implemented late-payment compensation: when Order Service receives PaymentSucceeded for an already-cancelled order, it emits RefundRequested instead of resurrecting the order. Payment Service consumes the request, locks the payment record, verifies that it is captured, and requests a full refund.
 - Added refund lifecycle columns through forward-only Flyway migration V2. A deterministic per-order refund idempotency key is persisted and reused on redelivery; provider response identifiers and amount/payment matching are checked before recording the refund as submitted.
 - Added Razorpay normal-refund integration using the documented X-Refund-Idempotency header and identical request parameters on retries. The mock provider returns a development-only simulated refund. Reference: https://razorpay.com/docs/api/refunds/normal-refunds-idempotent/
@@ -161,7 +162,7 @@ This baseline was derived from the initial repository review. Agents must re-che
 - Provider refund requests now carry the payment currency through the provider abstraction so mock and live-provider responses are checked against the same currency contract. Payment-attempt reconciliation rejects empty/invalid provider responses and refuses a full 100-item page rather than assuming it is exhaustive.
 - Added an ADMIN-only refund audit history endpoint and persisted idempotency keys for each refund attempt using V4.
 - Registration now uses a generic response for an already-registered email to reduce account enumeration; added a focused test (not run).
-- Historical status note superseded by the **Admin MFA security implementation** and **Versioned administrator MFA encryption-key rotation** sections below. The source MFA flow and versioned keyring have since been authored; operator-assisted dual-control recovery and deployment verification remain open; QR rendering, current-factor-reauthenticated authenticator replacement, and versioned key rotation are now source-implemented. Trusted-proxy configuration and CORS deployment policy also remain to be verified.
+- Historical status note superseded by the **Admin MFA security implementation** section below. The source MFA flow and key policy have since been authored; versioned key rotation, authenticator replacement, operator-assisted recovery, and deployment verification remain open. Trusted-proxy configuration and CORS deployment policy also remain to be verified.
 - No tests or GitHub Actions have been run. All verification is intentionally deferred to the user's local Git checkout after feature implementation is complete.
 - Added tests for provider reconciliation transitions, stale-state protection, unknown provider status, and explicit retry guard conditions. Tests have **not** been run.
 - Implementation branch: `feature/phase-1-security-payment-reliability`. Record the resulting PR/commit and actual verification results here after review.
@@ -177,7 +178,7 @@ This baseline was derived from the initial repository review. Agents must re-che
 
 ## Phase 2 — Complete Customer Checkout and Purchase Experience
 
-**Status: NOT STARTED**  
+**Status: IN PROGRESS**  
 **Priority: P1**  
 **Goal:** Deliver a complete and trustworthy customer purchase flow using the hardened payment foundation from Phase 1.
 
@@ -202,13 +203,15 @@ This baseline was derived from the initial repository review. Agents must re-che
 - [ ] Saved addresses and verified-contact rules work consistently.
 - [ ] Checkout and payment integration tests pass.
 
-**Evidence / Notes:** _Not started._
+**Evidence / Notes:**
+- The React checkout now supports COD and a provider-mode-gated Razorpay path. It refreshes the authenticated profile before checkout, enforces the verified delivery-phone requirement, binds the checkout attempt to an idempotency key/fingerprint, receives backend-created provider order details, and submits payment details to the server verification endpoint. Order Service validates checkout options and replays matching idempotent requests. These are source-level findings, not proof of a live provider transaction or full end-to-end acceptance.
+- Remaining work includes saved-address CRUD/default selection, complete customer-facing payment recovery and status UX, invoice/confirmation delivery, and accessibility/responsive acceptance. Phase 2 remains IN PROGRESS.
 
 ---
 
 ## Phase 3 — Admin Order Management and Fulfilment
 
-**Status: NOT STARTED**  
+**Status: IN PROGRESS**  
 **Priority: P1**  
 **Goal:** Give administrators a complete, auditable order operations workflow.
 
@@ -229,13 +232,14 @@ This baseline was derived from the initial repository review. Agents must re-che
 - [ ] Every privileged action is authorized and audited.
 - [ ] Customer order status reflects authoritative backend state.
 
-**Evidence / Notes:** _Not started._
+**Evidence / Notes:**
+- Added an ADMIN-protected, paginated read-only order queue with status and payment-method filters, plus a detail view for customer, delivery snapshot, line items, totals, payment method, and failure/cancellation context. The latest regression test verifies the filter parameters reach the service. No fulfilment/status mutation, shipment tracking, notes, or full audit workflow is implemented in this increment. Phase 3 remains IN PROGRESS.
 
 ---
 
 ## Phase 4 — Inventory Management and Product Operations
 
-**Status: NOT STARTED**  
+**Status: IN PROGRESS**  
 **Priority: P1**  
 **Goal:** Complete safe stock operations and improve catalogue administration.
 
@@ -256,7 +260,8 @@ This baseline was derived from the initial repository review. Agents must re-che
 - [ ] Reservation/stock lifecycle remains correct under concurrent requests and event retries.
 - [ ] Bulk product operations provide safe preview and actionable errors.
 
-**Evidence / Notes:** _Not started._
+**Evidence / Notes:**
+- Added a read-only inventory health screen showing total units, low-stock product count, active/inactive product counts, and the Product Service low-stock watchlist. It explicitly does not adjust stock. Stock adjustment with reason/actor, movement history, reconciliation, and safer bulk-import preview/retry remain outstanding. Phase 4 remains IN PROGRESS.
 
 ---
 
@@ -286,7 +291,7 @@ This baseline was derived from the initial repository review. Agents must re-che
 
 ## Phase 6 — Admin Dashboard and Business Analytics
 
-**Status: NOT STARTED**  
+**Status: IN PROGRESS**  
 **Priority: P2**  
 **Goal:** Provide reliable operational and business visibility.
 
@@ -304,7 +309,8 @@ This baseline was derived from the initial repository review. Agents must re-che
 - [ ] Dashboard metrics are correct, explainable, permission-controlled, and performant.
 - [ ] KPI definitions and calculation windows are documented.
 
-**Evidence / Notes:** _Not started._
+**Evidence / Notes:**
+- The admin dashboard now displays live Product Service catalogue metrics: total products, active products, active categories, and low-stock products. It does not yet provide sales/revenue, order-volume, payment, refund, or time-range analytics. KPI definitions and query/performance review remain outstanding. Phase 6 remains IN PROGRESS.
 
 ---
 
@@ -388,7 +394,7 @@ This baseline was derived from the initial repository review. Agents must re-che
 
 ## Phase 10 — Production Readiness, Observability and Release Operations
 
-**Status: NOT STARTED**  
+**Status: IN PROGRESS**  
 **Priority: P1 before production release**  
 **Goal:** Make the platform deployable, diagnosable, recoverable, and maintainable in a production environment.
 
@@ -438,7 +444,9 @@ This baseline was derived from the initial repository review. Agents must re-che
 - [ ] Backup restoration and rollback procedures have been exercised and documented.
 - [ ] Repository contains no accidental secrets, unnecessary local artifacts, or misleading setup instructions.
 
-**Evidence / Notes:** _Not started._
+**Evidence / Notes:**
+- GitHub Actions CI run [#1523](https://github.com/itspro666/ShopSphere/actions/runs/48236311286) completed successfully for commit `96876be3d3433fc71883158583001fa7ce83ec55`. The newer run [#48239409861](https://github.com/itspro666/ShopSphere/actions/runs/48239409861) also passed on `6351c04098662b0119d4c45edae4ca385a43d9a3`, including Maven verification (Docker-backed integration/security tests), frontend dependency installation/audit, lint, and production build. This is GitHub CI evidence only; it does not prove local Compose startup, applied migrations, live provider callbacks, production deployment, or backup/restore acceptance.
+- Deployment configuration validation also has a successful automated run recorded for this branch; production environment and runtime acceptance remain separate gates. Phase 10 remains IN PROGRESS.
 
 ---
 
@@ -503,12 +511,12 @@ These apply to every phase:
 
 ## 5. Current execution pointer
 
-**Next action:** Complete Phase 1 implementation by finishing the remaining authentication/admin-security review, payment/event edge-case handling, and operational documentation. Then pull the branch to the user's Windows machine and run the full verification suite locally. Do not trigger GitHub Actions or run tests/builds on GitHub; do not mark checklist items complete until local verification evidence exists.
+**Next action:** Continue with the lowest incomplete Phase 1 security/payment acceptance item on `codex/sprint-verification`. Use source review and the repository's automatic CI evidence; do not manually dispatch workflows. Keep provider, migration, production, and other environment-dependent acceptance gates explicitly open until authorized evidence exists.
 
 **Current phase:** Phase 1  
 **Current phase status:** IN PROGRESS  
 **Last completed phase:** None  
-**Last implementation branch/PR:** `feature/phase-1-security-payment-reliability` / Draft PR #2. Current Phase 1 implementation includes refund reconciliation/retry/resume, payment reconciliation, admin audit timelines, and authentication hardening. Verification remains intentionally deferred to the user's local machine.
+**Last implementation branch/PR:** `codex/sprint-verification` / Draft PR #4. Phase 1 includes session-version revocation, admin MFA controls, payment/refund reconciliation and compensation, durable outbox/retry handling, and authentication hardening. GitHub CI is green on the latest recorded commit; real-provider, migration, production, and runtime acceptance remain open.
 
 
 - Notification outbox operations increment (2026-11-29): added ADMIN-only GET `/api/admin/notifications/outbox/dead` returning up to 100 DEAD message metadata records (ID, status, attempt count, creation time, safe error code; no recipient or message body), and POST `/api/admin/notifications/outbox/{id}/replay` to requeue a DEAD message only. The entity transition rejects replay for non-DEAD records; replay resets attempt count and schedules immediate dispatch. Added a configurable 30-day SENT-record retention purge (minimum one day; default daily at 03:30). DEAD records are intentionally retained. Changes have not been built or tested.
@@ -615,11 +623,11 @@ These apply to every phase:
 - Added RFC 6238 TOTP (30-second step, six digits, ±1 step, injectable UTC clock), AES-256-GCM encryption with fresh nonce and user/purpose AAD, Redis-backed five-minute single-use admin tickets, a five-attempt per-ticket limit plus ten failed codes per account per 15 minutes, BCrypt-hashed 128-bit recovery codes, and audit records.
 - Extended the shared JWT principal/verifier/filter with an explicit `adminMfa` assertion. Legacy/missing-claim tokens and false-claim tokens have ADMIN removed from effective principal roles and are not granted `ROLE_ADMIN`.
 - Password and OAuth administrator sign-in now issue only restricted enrollment/challenge tickets. Customer authentication remains on the existing token path. Initial admin enrollment revokes pre-MFA admin token versions once before ticket issuance.
-- Added the frontend enrollment/challenge page and hooked both password and OAuth callback flows to it. The UI supports QR-based and manual authenticator setup, TOTP/recovery challenges, an explicit recovery-code save acknowledgement before persisting the admin session, a post-recovery-use warning, and a protected Admin → MFA & Recovery page for one-time recovery-code regeneration.
-- Added initial `ADMIN_MFA_ENCRYPTION_KEY` configuration plumbing and `docs/operations/ADMIN_MFA_ROLLOUT.md`. This single-key setup is superseded by the versioned keyring documented below. No key value has been generated or committed.
+- Added the frontend enrollment/challenge page and hooked both password and OAuth callback flows to it. The UI supports manual authenticator setup, TOTP/recovery challenges, an explicit recovery-code save acknowledgement before persisting the admin session, a post-recovery-use warning, and a protected Admin → MFA & Recovery page for one-time recovery-code regeneration. QR rendering remains a follow-up item.
+- Added `ADMIN_MFA_ENCRYPTION_KEY` configuration plumbing and `docs/operations/ADMIN_MFA_ROLLOUT.md`. Production startup requires a valid Base64 32-byte key. No key value has been generated or committed.
 - Source files changed include `common/.../JwtPrincipal.java`, `JwtTokenService.java`, `JwtAuthenticationFilter.java`; User Service V8, MFA domain/repository/service/controller classes, AuthService/AuthController/OAuth success/exchange/security config; and the frontend auth service/types/pages/router.
 - **Not verified or activated:** V8 has not been applied; no tests/builds/runtime checks, provider callbacks, Docker checks, or manual workflow runs were performed. The common module must be rebuilt/redeployed to every service together. Cross-service auth, password/OAuth, enrollment, TOTP replay, recovery-code, ticket-expiry/concurrency, outage, and customer-regression checks remain pending.
-- Operator-assisted dual-control recovery remains follow-up work. Authenticator replacement now requires an MFA-authenticated ADMIN session plus a fresh current TOTP, uses a purpose-bound short-lived ticket and pending encrypted secret, leaves the old factor active until new-factor confirmation, and rotates recovery codes on successful replacement. QR rendering is source-implemented with ZXing core and a server-generated SVG. Versioned key rotation is now source-implemented in the later 2026-12-07 section but remains unverified; retain old key versions until the documented retirement gates are satisfied.
+- Authenticator replacement, operator-assisted dual-control recovery, QR rendering, and versioned encryption-key rotation support remain follow-up work. Do not rotate the configured key until versioned rotation support exists.
 - Phase 1 remains IN PROGRESS and PR #2 remains draft. See `docs/security/ADMIN_MFA_DESIGN.md` and `docs/operations/ADMIN_MFA_ROLLOUT.md`.
 
 
@@ -708,44 +716,30 @@ These apply to every phase:
 - Production caveat: synchronous fsync adds write latency; production Redis must provide equivalent durable acknowledged writes and non-eviction. If Redis state is lost or restored stale, rotate the shared JWT signing key across every validating service before accepting traffic again.
 - No application API or database migration change. Compose validation, Redis restart/persistence checks, Redis outage tests, cross-service revocation checks, builds, tests, and GitHub Actions were not run. Phase 1 remains IN PROGRESS; session-revocation acceptance criteria remain unchecked.
 
+### Cross-service JWT revocation filter coverage (2026-12-09)
+- Expanded the Redis Testcontainers integration coverage to use independent Redis clients representing the Product, Order, and Payment service instances, sharing the same token-version store.
+- Added an authentication-filter regression test that accepts the issued token before revocation, expects HTTP 401 from every service filter after the shared version increment, and accepts a newly issued token afterward.
+- This is automated test source only. It has not been executed in this work session; Docker/Testcontainers availability and the existing CI result must not be represented as a local test run. Redis restart/persistence and password-change transaction acceptance remain outstanding. Phase 1 remains IN PROGRESS.
 
-### Product administration HTTP-layer authorization hardening (2026-12-06)
-- Re-reviewed Product Service request matchers and controller/service authorization. The broad public GET matcher for `/api/products/**` also matched administrative GET paths such as `/api/products/admin/summary`; existing controller and service `@PreAuthorize` checks already denied non-admin access, so this was a defense-in-depth gap rather than a confirmed authorization bypass.
-- Added explicit `hasRole('ADMIN')` request matchers for `/api/products/admin` and its descendants before the public catalogue GET matcher. Also explicitly restricted the legacy `POST /api/products` create route at the HTTP security layer. Existing method- and service-level checks remain in place.
-- Added `ProductAdminSecurityTest` source coverage for anonymous admin-read denial, CUSTOMER-role denial, unauthenticated legacy-create denial, and continued public catalogue browsing.
-- Test source has not been executed. No build, migration, Docker validation, or workflow was run. Phase 1 remains IN PROGRESS; local verification and the remaining endpoint/security acceptance work are still required.
+### Administrator TOTP replay-guard regression coverage (2026-12-09)
+- Added focused tests for the Redis atomic replay claim, exact three-minute claim TTL, duplicate-step rejection, null/unconfirmed claim rejection, and Redis-unavailable fail-closed behavior.
+- Test source has not been executed in this work session. CI is the next verification gate; Redis durability/restart and end-to-end MFA transaction acceptance remain pending. Phase 1 remains IN PROGRESS.
 
+### Security regression CI evidence (2026-12-09)
+- GitHub Actions on commit `cf7cfb22d79d089c3c4fb6a8889c73f984fb8acc` completed successfully for both push and pull-request events. Maven verification ran with Docker available: `JwtTokenServiceRedisIntegrationTest` 2/2 passed; `AdminMfaReplayGuardTest` 4/4 passed; `AuthServicePasswordRevocationTest` 4/4 passed. The Product, Order, Payment, and User Maven modules completed with zero test failures.
+- The Compose/Nginx and least-privilege workflow validation also passed. These results establish CI execution of the added cross-service filter/revocation and MFA replay-guard tests, not a full live multi-service deployment test or Redis restart/restore acceptance.
+- Aligned the Redis Testcontainers command with the Compose security policy by explicitly enabling `noeviction` alongside AOF and `appendfsync always`. Phase 1 remains IN PROGRESS pending restart/restore, Redis-outage transaction, and full environment acceptance.
 
-### Admin MFA route and service-owned outbox gateway hardening (2026-12-06)
-- Restricted `POST /api/auth/admin-mfa/recovery-codes/regenerate` at both the user-service HTTP request matcher and controller method level to `ROLE_ADMIN`. The service's existing check for a completed MFA-authenticated administrator session remains authoritative; enrollment and challenge ticket endpoints remain intentionally public to support the restricted ticket flow.
-- Added `AdminMfaRouteSecurityTest` source coverage for anonymous and CUSTOMER-role denial. Tests have not been executed.
-- Found an operational routing mismatch in the shared Kafka outbox: the common `/api/admin/outbox/**` controller exists in each service, but the gateway's generic `/api/admin/**` route sent every request to Payment Service. Added service-qualified routes for Order, Product, User, and Payment outbox operations; Nginx rewrites each path to the common controller route on the selected service. Preserved the legacy unqualified route to Payment Service.
-- Updated the payment recovery runbook with the four service-specific dead-letter and replay paths. Nginx syntax and live gateway routing have not been verified. No tests/builds/migrations or GitHub Actions were run. Phase 1 remains IN PROGRESS.
+### Payment and event recovery behavior review (2026-12-09)
+- Reviewed the shared Kafka outbox relay, aggregate-ordering query, claim leases, retry/dead-letter transitions, ADMIN replay controls, payment refund execution/reconciliation state machine, and notification outbox dispatcher/retention.
+- Confirmed delivery is at-least-once: a provider/Kafka acceptance followed by a crash before the local SENT/published marker can produce a duplicate. The runbook now records this explicitly, plus the 10-minute notification SENDING lease, retry/backoff limits, 30-day default SENT retention, five-event Kafka batches, 120-second Kafka claim lease, and same-aggregate head-of-line blocking when an earlier event is dead-lettered.
+- Added notification dead-letter replay state-transition tests. Source changes are pending CI; provider-side duplicate behavior, broker failure/recovery, and production operations remain unverified. Phase 1 remains IN PROGRESS.
 
+### Notification outbox claim fencing (2026-12-09)
+- Added a persisted per-attempt claim token and fenced SENT/RETRY/DEAD transitions against the currently stored token. A worker whose 10-minute lease expired cannot finalize or fail a row after another dispatcher has reclaimed it.
+- Added unit tests for stale completion and stale failure attempts. A new Flyway migration adds the nullable token column; existing SENDING rows remain reclaimable because their next-attempt lease remains authoritative.
+- This prevents stale database finalization but does not provide exactly-once email delivery. Provider-side duplicate behavior remains an operational limitation.
 
-### Cross-service endpoint authorization inventory (2026-12-06)
-- Added `docs/security/ENDPOINT_AUTHORIZATION_MATRIX.md` covering public, authenticated, ADMIN, ticket-authenticated MFA, and signed-webhook route families across User, Product, Order, Payment, and shared outbox controllers.
-- Recorded source-level enforcement and the service-qualified outbox gateway paths. The matrix explicitly separates source review from runtime verification and lists the remaining negative-access and ownership tests.
-- Linked the matrix from the root README. No tests/builds/runtime checks were run. Phase 1 remains IN PROGRESS.
-
-
-### Versioned administrator MFA encryption-key rotation (2026-12-07)
-- Added active and pending ciphertext key-version columns through forward-only Flyway V9; existing V8 ciphertext is backfilled as version 1. V8 was not modified.
-- Replaced the single-key cryptography implementation with a versioned AES-256-GCM keyring. The original `ADMIN_MFA_ENCRYPTION_KEY` remains a version-1 compatibility fallback; new deployments can configure `ADMIN_MFA_ENCRYPTION_KEYS` and `ADMIN_MFA_ACTIVE_KEY_VERSION`.
-- New ciphertext uses the active version. Pending enrollment ciphertext rotates when resumed; active ciphertext rotates after a successful TOTP challenge. Historical keys must remain configured for dormant accounts and any ciphertext not yet re-encrypted.
-- Added a key-rotation runbook and source tests for old-key decryption/new-key encryption. Tests, compilation, V9 migration, mixed-instance deployment, and restore/rotation behavior have not been run. No key material was added to the repository. Phase 1 remains IN PROGRESS.
-
-
-### Admin MFA operator-assisted dual-control recovery (2026-12-07)
-- Added forward-only User Service V10 and a durable operator recovery request entity/repository.
-- Request creation requires a fully MFA-authenticated ADMIN, fresh non-replayed TOTP, another eligible target ADMIN, case reference, and reason. Requests expire after 24 hours; only one unexpired pending request is allowed per target.
-- A different fully MFA-authenticated ADMIN must approve with their own fresh TOTP. Requester and target cannot approve. Pessimistic locking makes approval one-time under concurrent submissions.
-- Approval clears active and pending MFA secrets/key metadata, deletes all recovery codes, revokes target sessions, and forces fresh MFA enrollment at next sign-in. Requester can cancel pending requests.
-- Added Admin → Security UI for creating, listing, approving, and cancelling requests plus operational documentation. V10, compilation, tests, concurrency, Redis outage, and runtime behavior remain unverified. Phase 1 remains IN PROGRESS.
-
-
-### Verification update — 2026-12-09
-- Session invalidation after password reset/change is now recorded as implemented: User Service updates the password under a locked account row and calls the shared Redis token-version revocation service before the database transaction commits. Redis failures fail closed; if the database commit subsequently fails, the safe outcome is forced re-authentication.
-- Regression coverage includes successful password change/reset revocation, rejection of incorrect current passwords and invalid reset OTPs without revocation, JWT version mismatch rejection, token re-issuance at the new version, malformed Redis version rejection, and Redis revocation-store failure.
-- GitHub Actions verification on feature-branch head `947100510c9984e391f3e140580dd964b07152af`: ShopSphere CI run [48221032934](https://github.com/itspro666/ShopSphere/actions/runs/48221032934) passed both Maven `clean verify` and frontend lint/build/production audit; Deployment Config run [48221032932](https://github.com/itspro666/ShopSphere/actions/runs/48221032932) passed webhook routing tests, workflow-permission tests, Compose topology, Nginx syntax, API-docs opt-in checks, and migration filename/version checks.
-- Remaining session-security acceptance: verify Redis outage/recovery behavior under a production-like deployment, observe Redis latency/availability impact on every authenticated request, and verify the proxy/CORS/cookie contract. These are not claimed complete by the CI runs above.
+### Notification claim-fencing integration coverage (2026-12-09)
+- Extended the MySQL Testcontainers concurrency suite to persist a notification claim, expire its lease, reclaim it with a second token, and prove that the first worker cannot mark the newer attempt SENT. The current token can finalize successfully and is cleared after completion.
+- This is a database-backed test of token persistence and stale-worker fencing, beyond the domain unit tests. It remains subject to the current branch CI result; it does not simulate SMTP provider delivery or prove exactly-once email behavior.

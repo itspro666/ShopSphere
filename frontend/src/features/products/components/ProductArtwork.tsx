@@ -47,7 +47,7 @@ function ProductArtwork({ product, className = '' }: ProductArtworkProps) {
           loading="lazy"
           decoding="async"
           onError={() => setImageFailed(true)}
-          className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
+          className="h-full w-full bg-white/45 object-contain p-3 transition duration-500 group-hover:scale-[1.03]"
         />
       ) : (
         <div className="flex h-full w-full items-center justify-center">

@@ -62,14 +62,6 @@ For an uncertain request with no provider refund ID, the service searches refund
 
 Use only when the local refund is still `PENDING`, has no provider refund ID, and has a persisted idempotency key. Resume reuses that same key and receipt; it must not create a new attempt. Before using it, check the provider dashboard and reconcile/search by the expected receipt to avoid duplicating a request whose provider response was lost.
 
-### Duplicate and concurrent late-payment refund deliveries
-
-A late captured payment for an already-cancelled order creates a refund request with a deterministic per-order idempotency key and receipt. Duplicate deliveries for the same order reuse that exact key and identical amount/currency request; they must never create a new key simply because the first provider response is delayed.
-
-Razorpay documents `X-Refund-Idempotency` for normal and instant refunds. If an identical request arrives while the provider is still processing the first request, Razorpay can return HTTP 409. Treat that as an in-progress attempt, not permission to issue a new refund. Allow Kafka retry/backoff to redeliver; once the first result is persisted, subsequent duplicate late-refund deliveries are no-ops. The local finalization path also checks the persisted provider refund ID and terminal/submitted state so concurrent duplicate responses cannot publish multiple refund-result events.
-
-For a provider timeout or uncertain response, inspect the persisted refund key and receipt and use the uncertain-refund reconciliation/resume procedure above. Do not change the key or manually submit a second refund.
-
 ### Retry a provider-confirmed failed refund
 
 `POST /api/admin/payments/refunds/{orderId}/retry`
@@ -82,7 +74,7 @@ The Razorpay webhook endpoint is:
 
 `POST /api/webhooks/razorpay`
 
-The configured Razorpay webhook must include `refund.created`, `refund.processed`, and `refund.failed` (along with the payment events required by the deployment). The handler validates the signature and restricts the event ID to a bounded safe identifier. It atomically claims both the provider event ID and a SHA-256-derived identity for the exact signed raw body. The second claim is important because the provider event ID is delivered in a separate header rather than being covered by the body HMAC: replaying the same authentic body with a changed header is still deduplicated. Both claims commit with the business state transition and roll back if handling fails. A successful HTTP response means the event was accepted for processing, not that every downstream order/refund action has completed.
+The configured Razorpay webhook must include `refund.created`, `refund.processed`, and `refund.failed` (along with the payment events required by the deployment). The handler validates the signature and event ID and applies duplicate-safe state transitions. A successful HTTP response means the event was accepted for processing, not that every downstream order/refund action has completed.
 
 ## Notification outbox dead letters
 
@@ -95,16 +87,22 @@ Replay can send a duplicate email if the original provider accepted the message 
 
 ## Kafka outbox dead letters
 
-Shared outbox administration is ADMIN-only and operates on the service whose database owns the event. Use the service-qualified gateway routes so the request reaches the correct database:
+Shared outbox administration is ADMIN-only and operates on the service whose database owns the event. Inspect the service's dead-letter list before replaying. Replay is explicit and may republish an event; downstream consumers must remain idempotent. Do not replay an event merely because its downstream effect is not immediately visible. Confirm the original event, aggregate, and consumer state first.
 
-- Order Service: `GET /api/admin/outbox/order/dead`; replay with `POST /api/admin/outbox/order/{id}/replay`.
-- Product Service: `GET /api/admin/outbox/product/dead`; replay with `POST /api/admin/outbox/product/{id}/replay`.
-- User Service: `GET /api/admin/outbox/user/dead`; replay with `POST /api/admin/outbox/user/{id}/replay`.
-- Payment Service: `GET /api/admin/outbox/payment/dead`; replay with `POST /api/admin/outbox/payment/{id}/replay`.
 
-The gateway rewrites each service-qualified path to the common `/api/admin/outbox/**` controller route on the selected service. The older unqualified `/api/admin/outbox/dead` and `/api/admin/outbox/{id}/replay` paths continue to target Payment Service for compatibility.
+### Delivery retry and ordering behavior
 
-Inspect the service's dead-letter list before replaying. Replay is explicit and may republish an event; downstream consumers must remain idempotent. The relay preserves per-topic/per-aggregate ordering: an earlier unpublished event, including a DEAD event, blocks later events for the same topic and aggregate. This is intentional so later state transitions cannot overtake a failed predecessor. The replay endpoint also checks for an earlier unpublished event and rejects replay of a later event until its predecessor is resolved. Replay the earliest dead event first; after it is published, continue with the next blocked event if needed. Do not replay an event merely because its downstream effect is not immediately visible. Confirm the original event, aggregate, and consumer state first.
+- The notification dispatcher claims one due row at a time using a database row lock with `SKIP LOCKED`, then performs provider I/O outside the transaction. A claim moves the row to `SENDING` and sets a ten-minute retry deadline. If a worker stops after claiming, the due-row query includes `SENDING`, so another dispatcher can reclaim it after that deadline.
+- Failed delivery attempts use exponential backoff beginning at 30 seconds and capped at six hours. The eighth failed attempt moves the notification to `DEAD`. Replay resets the attempt counter and error metadata and makes the row immediately due. The dispatcher processes at most 20 rows per scheduled invocation.
+- Successfully sent notification records are retained for 30 days by default and purged by the daily 03:30 scheduled retention job. Configure retention to at least one day. This is a metadata-retention policy, not a delivery guarantee.
+- Each notification claim carries a unique ownership token persisted with the row. Completion/failure updates are accepted only while that exact token owns the SENDING row, preventing an expired worker from overwriting a later worker's state. This fencing protects database state but cannot prevent duplicate provider sends when a previous request continues after its lease expires.
+- A crash or database failure after the email provider accepts a message but before ShopSphere records `SENT` can result in a duplicate on retry. Delivery is at-least-once, not exactly-once; provider delivery evidence should be checked before replaying a dead letter.
+
+### Shared Kafka outbox delivery behavior
+
+- The shared relay claims batches of up to five events, with a 120-second claim lease, and waits up to eight seconds for each Kafka send acknowledgement. Failed sends use exponential backoff starting at 30 seconds and capped at six hours; the eighth failed attempt is dead-lettered. An expired claim at the maximum attempt count is also moved to `DEAD`.
+- Per-topic/per-aggregate ordering is enforced: an earlier unpublished event blocks later events for that same topic and aggregate, including while the earlier event is dead-lettered. Resolve or deliberately replay the predecessor before expecting later events for that aggregate to progress.
+- Kafka publication and marking the database row as published are separate operations. A crash after Kafka accepts an event but before the database records `published_at` can cause redelivery. Consumers must use event-ID idempotency and operators must treat replay as potentially duplicating downstream delivery.
 
 ## Incident checklist
 

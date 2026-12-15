@@ -36,4 +36,8 @@ The backend owns authoritative names, descriptions, categories, prices and inven
 
 ## Current checkout boundary
 
-The cart is a storefront experience, but the current order API only accepts a delivery boolean and payment method. It does not yet accept or persist a customer delivery address. Checkout is therefore intentionally not exposed as an active action in this UI; collecting a shipping address that the backend discards would be unsafe and misleading. The next commerce milestone is a versioned address/fulfilment contract, followed by Razorpay Checkout handoff and order-status polling.
+Checkout is available to authenticated users after the account cart synchronizes and the delivery phone is verified. The frontend sends a versioned delivery-address payload to `POST /api/orders/checkout`; the Order Service validates the address and returns the authoritative order total and status. COD orders complete through the existing order lifecycle.
+
+When the payment service reports `RAZORPAY` from `GET /api/payments/mode`, the UI opens Razorpay Checkout using the server-created provider order and submits the provider response to `POST /api/payments/verify`. The payment service remains authoritative: the browser never decides the order total or payment status. In mock or unconfigured environments, the Razorpay option stays disabled and COD remains available.
+
+Before enabling live selling, operators still need to configure production provider credentials, verify the deployed gateway callback route, run the approved database migrations, and complete a real provider acceptance test. Admin inventory and product operations are active; the Admin Orders, Customers, Analytics and Settings navigation entries remain explicitly non-operational placeholders until their backend workflows and access controls are implemented.

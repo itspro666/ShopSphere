@@ -4,8 +4,7 @@
 
 The Compose topology separates ingress, service-to-service traffic, data infrastructure, and outbound provider access.
 
-- `gateway` joins the dedicated `frontend_gateway` network plus the four service-facing gateway networks and routes HTTP traffic to the corresponding service.
-- The optional public storefront container joins only `frontend_gateway`; it can reach the API gateway without sharing a network directly with User, Product, Order, or Payment Service.
+- `gateway` joins only the four gateway-facing networks and routes HTTP traffic to the corresponding service.
 - Each application service joins its own gateway-facing network (which also provides that service's outbound route) and the internal backend-data network.
 - MySQL, Redis, and Kafka join the internal `backend_data` network. Application services join that network to reach their infrastructure dependencies.
 - Order Service and Product Service share the dedicated internal `order_product` network because Order Service calls Product Service directly for catalogue/inventory operations.
@@ -24,17 +23,6 @@ The gateway currently uses `CF-Connecting-IP` as the Nginx authentication rate-l
 Application-level user-service abuse controls accept CF-Connecting-IP only when AUTH_RATE_LIMIT_TRUST_CLOUDFLARE_IP=true; the default is false and direct deployments therefore continue to use the socket peer address. The supplied Compose topology enables the flag because user-service and gateway are the only members of the dedicated gateway_user ingress network, and the gateway explicitly forwards the header unchanged. The frontend proxy preserves the Cloudflare visitor header. This is safe only when the production Cloudflare Tunnel targets the frontend/gateway path, Cloudflare overwrites client-supplied CF-Connecting-IP, and individual service ports are not publicly reachable. A missing header falls back to the socket peer; a malformed non-empty header is rejected with HTTP 400. Do not enable this flag in another topology until the equivalent exclusive-proxy and header-overwrite contract is deployed and verified. This setting does not enable framework-wide forwarded-header trust.
 
 The Compose file does not provision Cloudflare Tunnel itself. Deployment must separately configure the tunnel to target the gateway only and must restrict direct access to the gateway from untrusted networks.
-
-## Production OAuth transport contract
-
-User Service validates the OAuth transport configuration when APP_ENV is production or prod:
-
-- SESSION_COOKIE_SECURE must be true; OAuth state/authorization-request sessions must not use a browser cookie that can be sent over plain HTTP.
-- OAUTH2_REDIRECT_BASE_URL, OAUTH2_FRONTEND_SUCCESS_URL, and OAUTH2_FRONTEND_FAILURE_URL must be HTTPS URLs with non-local hosts and no embedded user-info.
-- The frontend success and failure URLs must share the same origin so the short-lived OAuth exchange code cannot be redirected to a different configured frontend origin.
-- Development may continue to use localhost HTTP URLs. The production check validates transport shape, not domain ownership; deployment must still confirm the exact callback URLs registered with Google/Facebook and the intended public frontend/API hostnames.
-
-The production OAuth validation is source-implemented with focused configuration test source. It has not been compiled or executed.
 
 ## Verification still required
 

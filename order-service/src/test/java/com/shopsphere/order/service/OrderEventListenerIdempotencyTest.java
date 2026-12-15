@@ -61,7 +61,7 @@ class OrderEventListenerIdempotencyTest {
                   "occurredAt": "2026-11-29T10:00:00Z",
                   "payload": {
                     "orderId": "order-missing",
-                    "paymentId": "payment-2"
+                    "paymentId": "payment-missing"
                   }
                 }
                 """));

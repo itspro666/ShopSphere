@@ -59,10 +59,8 @@ public class SecurityConfig {
                                 "/api/ai/health"
                         ).permitAll()
 
-                        // Administrative catalogue paths must be protected before the
-                        // broader public GET /api/products/** matcher below.
+                        // Protect administrative catalogue routes before broader public GET matchers.
                         .requestMatchers("/api/products/admin", "/api/products/admin/**").hasRole("ADMIN")
-                        // Legacy create endpoint is administrative as well.
                         .requestMatchers(HttpMethod.POST, "/api/products").hasRole("ADMIN")
 
                         // Public product browsing and immutable, server-hosted catalogue images.

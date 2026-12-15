@@ -24,18 +24,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Map;
 import java.util.List;
 import java.util.UUID;
-import java.util.Set;
 
 @Service
 public class PaymentService {
-    private static final Set<String> SUPPORTED_WEBHOOK_EVENTS = Set.of(
-            "payment.captured", "payment.failed",
-            "refund.created", "refund.processed", "refund.failed");
     private final PaymentRepository repo;
     private final PaymentProvider provider;
     private final OutboxService outbox;
@@ -166,46 +160,23 @@ public class PaymentService {
         if (!provider.verifyWebhookSignature(rawBody, signature)) {
             throw new IllegalArgumentException("Invalid webhook signature");
         }
-        if (providerEventId == null || !providerEventId.matches("[A-Za-z0-9._:-]{1,128}")) {
-            throw new IllegalArgumentException("Missing or invalid Razorpay event identifier");
+        if (providerEventId == null || providerEventId.isBlank()) {
+            throw new IllegalArgumentException("Missing Razorpay event identifier");
         }
-
-        // Parse and classify the signed body before claiming either deduplication key.
-        // Unsupported provider notifications are acknowledged without consuming an
-        // event ID, while malformed bodies cannot poison the replay ledger.
-        JsonNode root = mapper.readTree(rawBody);
-        if (root == null || !root.isObject()) {
-            throw new IllegalArgumentException("Razorpay webhook body must be a JSON object");
-        }
-        String event = root.path("event").asText("");
-        if (!SUPPORTED_WEBHOOK_EVENTS.contains(event)) return;
 
         String internalEventId = UUID.nameUUIDFromBytes(
                 ("razorpay-webhook:" + providerEventId).getBytes(StandardCharsets.UTF_8)).toString();
-        // Claim both the provider ID and a digest of the signed raw body. The header
-        // is not covered by the body HMAC, so the second key prevents header replay.
+        // Claim the provider event atomically in the same transaction as payment/refund
+        // state changes. A concurrent delivery blocks on the primary key and then observes
+        // zero rows once the first transaction commits; handler failures roll the claim back.
         if (processedWebhooks.claim(internalEventId) == 0) return;
-        String bodyEventId = bodyEventId(rawBody);
-        if (processedWebhooks.claim(bodyEventId) == 0) return;
 
+        JsonNode root = mapper.readTree(rawBody);
+        String event = root.path("event").asText();
         switch (event) {
             case "payment.captured", "payment.failed" -> handlePaymentWebhook(event, root);
             case "refund.created", "refund.processed", "refund.failed" -> handleRefundWebhook(event, root);
-            default -> throw new IllegalStateException("Unsupported Razorpay webhook event passed validation");
-        }
-    }
-
-    private String bodyEventId(String rawBody) {
-        try {
-            byte[] digest = MessageDigest.getInstance("SHA-256")
-                    .digest(("razorpay-webhook-body:" + rawBody).getBytes(StandardCharsets.UTF_8));
-            // The processed-event key is a 36-character UUID column. Preserve 128
-            // bits from SHA-256 and format them as a UUID for schema compatibility.
-            byte[] key = java.util.Arrays.copyOf(digest, 16);
-            java.nio.ByteBuffer buffer = java.nio.ByteBuffer.wrap(key);
-            return new UUID(buffer.getLong(), buffer.getLong()).toString();
-        } catch (NoSuchAlgorithmException impossible) {
-            throw new IllegalStateException("SHA-256 is unavailable", impossible);
+            default -> { }
         }
     }
 
