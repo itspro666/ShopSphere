@@ -56,7 +56,7 @@ class AdminMfaRecoveryCodeRegenerationTest {
         when(passwordEncoder.encode(anyString())).thenReturn("encoded");
 
         JwtPrincipal principal = mock(JwtPrincipal.class);
-        when(principal.roles()).thenReturn(List.of("ADMIN"));
+        when(principal.roles()).thenReturn(java.util.Set.of("ADMIN"));
         when(principal.adminMfaAuthenticated()).thenReturn(true);
         when(principal.userId()).thenReturn("admin-1");
 
