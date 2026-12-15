@@ -76,7 +76,12 @@ management:
         enabled: true
       show-details: never
 springdoc:
+  # API documentation is opt-in. Keep both discovery surfaces disabled by default;
+  # operators may enable them explicitly in a trusted development environment.
+  api-docs:
+    enabled: "${API_DOCS_ENABLED:false}"
   swagger-ui:
+    enabled: "${API_DOCS_ENABLED:false}"
     path: /swagger-ui.html
 logging:
   level:
