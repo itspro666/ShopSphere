@@ -1,0 +1,435 @@
+# ShopSphere — Implementation Roadmap
+
+> **Purpose:** This is the canonical, persistent implementation plan for ShopSphere. Every future coding agent must read this file before changing the project, continue from the first incomplete phase, and update the checkboxes and phase status in the same change set as the implementation.
+>
+> **Project:** Enterprise E-Commerce & Order Management Platform  
+> **Stack:** Java 21, Spring Boot, MySQL, Redis, Kafka, Spring Security/JWT, React + TypeScript, Docker, Nginx, Prometheus/Grafana.  
+> **Last roadmap baseline:** 2026-11-28  
+> **Current overall status:** NOT STARTED — roadmap created; implementation work has not been marked complete.
+
+---
+
+## 1. How future agents must use this roadmap
+
+1. Read this file completely before starting work.
+2. Inspect the current repository branch, commit, working tree, relevant source files, existing tests, migrations, and current architecture. Do not assume the repository still matches this roadmap's baseline.
+3. Start with the **lowest-numbered phase that is not COMPLETED**. Do not skip ahead unless a dependency makes that necessary; document the reason.
+4. Preserve existing working features, API contracts, data integrity, and service boundaries. Prefer incremental, backward-compatible changes.
+5. Do not rewrite a service or introduce a new framework merely for convenience. Follow existing naming, package, error-handling, logging, security, and migration conventions.
+6. Before editing, identify affected services, APIs, events, database tables, frontend screens, and deployment configuration. Make a concise implementation plan.
+7. Add or update automated tests for changed behavior. Never claim tests, builds, scans, or manual verification passed unless they were actually run and their output was observed.
+8. Update this roadmap as work progresses:
+   - Mark an individual task `[x]` only when its implementation and its acceptance evidence are complete.
+   - Mark a phase **COMPLETED** only when every required task and its exit criteria are satisfied.
+   - If partially implemented, keep the phase **IN PROGRESS** and leave unfinished tasks unchecked.
+   - Record commit/PR references, migrations, API changes, and verification results in the phase's Evidence / Notes section.
+9. Do not mark work complete merely because code was written. Completion requires appropriate verification and review.
+10. Never read, print, expose, copy, or modify the contents of any `.env` file. Use environment-variable names and documented configuration contracts only. Do not place secrets in source, logs, tests, commits, or this roadmap.
+11. Do not manually trigger GitHub Actions or other CI workflows unless the user explicitly authorizes it. A normal push/PR may trigger repository-configured automatic workflows; do not initiate a workflow-dispatch action.
+12. Avoid destructive database operations. Use forward-only Flyway migrations; do not rewrite already-applied migrations. Preserve historical order/payment records and audit trails.
+13. If the current implementation differs from this plan, inspect and reconcile the difference before coding. This roadmap describes target work, not permission to duplicate an existing feature.
+14. Work phase-by-phase and report: what changed, files/services affected, migrations, tests actually run (or explicitly not run), known risks, and the next unchecked task.
+
+### Status legend
+
+- `NOT STARTED` — no implementation work has been accepted for the phase.
+- `IN PROGRESS` — work has begun but the phase exit criteria are not all satisfied.
+- `BLOCKED` — work cannot safely proceed; record the exact blocker and required decision.
+- `COMPLETED` — all required tasks and exit criteria are satisfied and evidence is recorded.
+- `DEFERRED` — explicitly postponed by the project owner; record the reason. A deferred phase is not completed.
+
+---
+
+## 2. Current baseline and known gaps
+
+This baseline was derived from the initial repository review. Agents must re-check each item against the current code before implementation.
+
+### Existing capabilities observed
+- User service supports registration/email OTP, login, password reset, optional phone verification, Google/Facebook OAuth2, and admin bootstrap.
+- Product service supports catalogue/search, categories, product administration, soft deletion/audit, CSV import, product media, inventory reservations/expiry, and a Gemini-backed assistant with a local fallback.
+- Order service supports Redis-backed cart, checkout, order history/details, cancellation, idempotency, and event-driven order/payment coordination.
+- Payment service contains Razorpay provider/signature/webhook integration.
+- Common module contains JWT utilities, event envelopes/topics, transactional outbox, and processed-event deduplication.
+- React frontend contains customer auth/catalogue/cart/checkout/order screens and a product-admin area.
+- Docker Compose, Nginx gateway, Prometheus/Grafana foundations are present.
+
+### Gaps / risks identified for planned work
+- Customer checkout currently exposes Cash on Delivery (COD); online Razorpay checkout is not wired through the customer frontend lifecycle.
+- Late payment success after order cancellation needs a defined refund/compensation and reconciliation path.
+- Password reset/change does not yet provide complete existing-session invalidation.
+- Outbox relay holds database transaction/lock time while waiting for broker acknowledgement; robust lease/claim, retry/backoff and dead-letter operations need review.
+- Admin areas for orders, inventory, customers, analytics and settings are incomplete or placeholders.
+- Catalogue search needs bounded pagination and richer indexed filters/search fields.
+- Customer features such as saved addresses, wishlist, reviews, coupons, shipment tracking, returns/refunds and notifications are incomplete or absent.
+- AI shopping assistant lacks a complete customer-facing experience.
+- CI/test coverage needs frontend checks and backend integration/security coverage.
+- Production deployment, observability, backup/recovery and security automation need hardening.
+- Repository contains backup/diagnostic artifacts that require careful review before cleanup.
+
+---
+
+# 3. Phased implementation plan
+
+## Phase 1 — Security and Payment Reliability
+
+**Status: NOT STARTED**  
+**Priority: P0 — begin here**  
+**Goal:** Make identity/session security and payment/order lifecycle behavior reliable before expanding customer-facing commerce features.
+
+### 1A. Authentication and session security
+- [ ] Re-inspect JWT issuance, validation, claims, expiry, and all protected endpoints.
+- [ ] Design and implement session invalidation after password reset and password change (for example token-version/session-version strategy or an equivalent architecture-compatible mechanism).
+- [ ] Ensure invalidated credentials are rejected consistently by every service/gateway that validates tokens.
+- [ ] Review refresh-token requirements. If refresh tokens are introduced, use rotation, reuse detection, secure storage, expiry, and revocation; do not add refresh tokens without documenting the lifecycle.
+- [ ] Add login abuse protection: rate limiting / throttling, bounded failed attempts, safe account recovery, and non-enumerating error responses.
+- [ ] Review admin authentication and add a practical MFA path if compatible with the existing identity model.
+- [ ] Verify role/authority enforcement server-side for every administrative operation; frontend route guards are not authorization.
+- [ ] Review CORS, cookie/session handling (if applicable), password policy, OTP attempt limits, OTP expiry, resend cooldown, and one-time consumption.
+- [ ] Ensure secrets are provided only through environment/secret management and never logged. Do not inspect `.env` contents.
+
+### 1B. Payment lifecycle correctness
+- [ ] Map and document the full payment lifecycle: initiation, provider order creation, pending, success, failure, cancellation, timeout, duplicate callback, webhook, refund, and reconciliation.
+- [ ] Review Razorpay order creation and payment verification end-to-end; verify amount, currency, order ownership, provider order ID, signature, and idempotency on the backend.
+- [ ] Ensure the browser/client can never mark a payment successful without server-side provider verification.
+- [ ] Make webhook processing authenticated, idempotent, replay-safe, and tolerant of duplicate/out-of-order delivery.
+- [ ] Define and implement behavior for payment success arriving after order cancellation or expiry. Do not reopen a cancelled order; initiate or record a refund/compensation workflow.
+- [ ] Add refund state tracking, provider refund request/response handling, idempotency, retry policy, and audit history.
+- [ ] Add reconciliation for payments stuck in pending/unknown states and mismatches between provider and local records.
+- [ ] Ensure COD and online payment paths share consistent order/payment state rules.
+- [ ] Review payment amount calculations, rounding, currency handling, and immutable order-price snapshots.
+- [ ] Add operationally useful payment failure reasons without leaking provider secrets or sensitive data.
+
+### 1C. Order/payment event consistency
+- [ ] Review all order, inventory, payment, cancellation, and refund event contracts and consumers.
+- [ ] Verify event IDs, correlation IDs, aggregate IDs, schema/version handling, and deduplication.
+- [ ] Make every consumer safe under duplicate delivery and retry.
+- [ ] Define compensation behavior for partial saga failures and late events.
+- [ ] Ensure state transitions are explicit and invalid transitions are rejected.
+- [ ] Add integration tests for success, failure, duplicate events, out-of-order events, cancellation races, and refund compensation.
+
+### Phase 1 exit criteria
+- [ ] Password reset/change invalidates prior sessions according to the documented policy.
+- [ ] Admin authorization is enforced on the backend and sensitive admin paths are reviewed.
+- [ ] Payment verification is server-authoritative and webhook handling is idempotent.
+- [ ] Late-success-after-cancellation has a durable refund/compensation path.
+- [ ] Order/payment state transitions and event retries are safe and auditable.
+- [ ] Automated tests cover critical authentication, payment, webhook, and saga edge cases.
+- [ ] Security/payment design and operational recovery notes are documented.
+
+**Evidence / Notes:**  
+_Not started. Add implementation PRs, commit SHAs, test commands/results, migrations, and unresolved risks here._
+
+---
+
+## Phase 2 — Complete Customer Checkout and Purchase Experience
+
+**Status: NOT STARTED**  
+**Priority: P1**  
+**Goal:** Deliver a complete and trustworthy customer purchase flow using the hardened payment foundation from Phase 1.
+
+### Tasks
+- [ ] Integrate Razorpay checkout in the React frontend using backend-created payment/order data.
+- [ ] Implement clear payment-pending, processing, success, failure, cancellation, retry, and timeout screens.
+- [ ] Never trust client-side payment success; refresh order/payment state from the backend.
+- [ ] Support COD and online payment with explicit availability rules.
+- [ ] Add checkout review of items, quantities, discounts, taxes, shipping, final amount, address, and payment method.
+- [ ] Implement saved delivery addresses with create, edit, select-default, and delete/archive behavior.
+- [ ] Validate address/contact details on both frontend and backend.
+- [ ] Keep verified delivery phone requirements enforced server-side.
+- [ ] Add order confirmation page and transactional email/notification.
+- [ ] Add order detail payment timeline and downloadable/shareable invoice where appropriate.
+- [ ] Make checkout resilient to refresh, duplicate submission, network timeout, and repeated clicks.
+- [ ] Add accessibility, responsive behavior, and clear user-facing error states.
+
+### Exit criteria
+- [ ] A customer can complete COD and online checkout end-to-end.
+- [ ] Payment/order status is always confirmed by backend state.
+- [ ] Retry and refresh do not create duplicate orders or charges.
+- [ ] Saved addresses and verified-contact rules work consistently.
+- [ ] Checkout and payment integration tests pass.
+
+**Evidence / Notes:** _Not started._
+
+---
+
+## Phase 3 — Admin Order Management and Fulfilment
+
+**Status: NOT STARTED**  
+**Priority: P1**  
+**Goal:** Give administrators a complete, auditable order operations workflow.
+
+### Tasks
+- [ ] Replace admin order placeholder with searchable, filterable, paginated order list.
+- [ ] Add order detail view with customer, address snapshot, line items, totals, payment, inventory, and event timeline.
+- [ ] Add guarded order status transitions with server-side authorization and validation.
+- [ ] Support fulfilment states (for example confirmed, processing, packed, shipped, delivered) with a documented state machine.
+- [ ] Add cancellation handling and refund initiation through Phase 1 lifecycle.
+- [ ] Add shipment/carrier/tracking reference management.
+- [ ] Add fulfilment notes and auditable admin actions.
+- [ ] Add filters for date, status, payment status/method, and order identifier.
+- [ ] Prevent modification of historical price/address snapshots.
+- [ ] Add admin API, authorization, concurrency, and integration tests.
+
+### Exit criteria
+- [ ] Admin can search, inspect, fulfil, cancel, and track orders through valid state transitions.
+- [ ] Every privileged action is authorized and audited.
+- [ ] Customer order status reflects authoritative backend state.
+
+**Evidence / Notes:** _Not started._
+
+---
+
+## Phase 4 — Inventory Management and Product Operations
+
+**Status: NOT STARTED**  
+**Priority: P1**  
+**Goal:** Complete safe stock operations and improve catalogue administration.
+
+### Tasks
+- [ ] Replace inventory admin placeholder with stock overview and product-level inventory detail.
+- [ ] Add controlled stock adjustment with reason, actor, timestamp, and audit record.
+- [ ] Add low-stock thresholds and low-stock views/alerts.
+- [ ] Review reservation expiry, release, commit, and concurrent checkout behavior.
+- [ ] Ensure stock cannot become negative under concurrent reservations/orders.
+- [ ] Add inventory movement history and reconciliation tooling.
+- [ ] Add bulk import validation, dry-run/preview, row-level errors, and safe retry semantics.
+- [ ] Review product media upload/fetch security, file size/type limits, SSRF controls, and storage lifecycle.
+- [ ] Ensure deactivate/archive and permanent-delete behavior remains ADMIN-only, confirmation-gated, audited, and preserves historical order integrity.
+- [ ] Add concurrency, import, authorization, and inventory lifecycle tests.
+
+### Exit criteria
+- [ ] Admin inventory operations are fully auditable.
+- [ ] Reservation/stock lifecycle remains correct under concurrent requests and event retries.
+- [ ] Bulk product operations provide safe preview and actionable errors.
+
+**Evidence / Notes:** _Not started._
+
+---
+
+## Phase 5 — Customer Management and Account Experience
+
+**Status: NOT STARTED**  
+**Priority: P2**  
+**Goal:** Complete customer self-service and give authorized admins useful customer support tools.
+
+### Tasks
+- [ ] Implement customer profile update with validation and field-level authorization.
+- [ ] Implement address book management and default-address behavior if not completed in Phase 2.
+- [ ] Add customer order history and account activity view.
+- [ ] Add admin customer list with pagination, search, filters, and safe detail view.
+- [ ] Add customer account status controls with audit logging and safeguards against accidental lockout.
+- [ ] Enforce privacy boundaries: admins must not see passwords, OTP values, access tokens, or secret authentication material.
+- [ ] Add data export/deletion request workflow consistent with legal and retention requirements.
+- [ ] Add tests for customer ownership, admin authorization, privacy, and account state.
+
+### Exit criteria
+- [ ] Customers can maintain their account and addresses safely.
+- [ ] Admin customer support tools are paginated, authorized, privacy-conscious, and audited.
+
+**Evidence / Notes:** _Not started._
+
+---
+
+## Phase 6 — Admin Dashboard and Business Analytics
+
+**Status: NOT STARTED**  
+**Priority: P2**  
+**Goal:** Provide reliable operational and business visibility.
+
+### Tasks
+- [ ] Replace admin dashboard placeholder with real backend-driven KPIs.
+- [ ] Add sales/revenue, order volume, average order value, payment success/failure, cancellation/refund, and inventory metrics.
+- [ ] Add time-range filters and clearly defined timezone/currency semantics.
+- [ ] Add product/category performance and low-stock summaries.
+- [ ] Add charts with accessible tables or equivalent non-visual summaries.
+- [ ] Ensure analytics aggregate from authoritative data and do not double-count retried events.
+- [ ] Restrict sensitive metrics and exports to appropriate roles.
+- [ ] Add query/index/performance review and tests for metric calculations.
+
+### Exit criteria
+- [ ] Dashboard metrics are correct, explainable, permission-controlled, and performant.
+- [ ] KPI definitions and calculation windows are documented.
+
+**Evidence / Notes:** _Not started._
+
+---
+
+## Phase 7 — Customer Engagement: Wishlist, Reviews, Ratings and Coupons
+
+**Status: NOT STARTED**  
+**Priority: P2**  
+**Goal:** Add core retention and merchandising capabilities without compromising order and pricing integrity.
+
+### Tasks
+- [ ] Implement customer wishlist add/remove/list with ownership and duplicate protection.
+- [ ] Implement product reviews and ratings with validation and moderation controls.
+- [ ] Define verified-purchase review policy and prevent review spam/abuse.
+- [ ] Add review reporting/moderation and audit trail.
+- [ ] Implement coupon/promotion model with validity windows, usage limits, customer eligibility, and product/category rules.
+- [ ] Calculate discounts server-side and snapshot applied promotion details into the order.
+- [ ] Prevent coupon race conditions and repeated redemption.
+- [ ] Add product rating summaries and review display with pagination.
+- [ ] Add tests for ownership, abuse limits, pricing, concurrency, and redemption lifecycle.
+
+### Exit criteria
+- [ ] Wishlist, reviews, moderation, and coupon redemption work end-to-end.
+- [ ] Discounts are server-calculated, auditable, and immutable in completed orders.
+
+**Evidence / Notes:** _Not started._
+
+---
+
+## Phase 8 — Customer-Facing AI Shopping Assistant
+
+**Status: NOT STARTED**  
+**Priority: P2**  
+**Goal:** Expose the existing grounded catalogue assistant as a useful and safe customer shopping experience.
+
+### Tasks
+- [ ] Review the existing Gemini/local-fallback assistant contract, prompt boundaries, rate limits, and data flow.
+- [ ] Build a customer-facing chat/assistant UI with loading, error, retry, and conversation states.
+- [ ] Show grounded product cards and navigable product links for recommendations.
+- [ ] Add budget-aware recommendations, product comparison, category discovery, and natural-language filtering.
+- [ ] Ensure the assistant only claims facts supported by current catalogue/pricing/availability data.
+- [ ] Clearly separate recommendations from confirmed inventory, discounts, delivery dates, and order status.
+- [ ] Add rate limits, abuse controls, usage limits, timeouts, and graceful provider fallback.
+- [ ] Do not send secrets, unnecessary personal data, or payment details to the model provider.
+- [ ] Add prompt-injection resistance and ensure assistant output cannot directly execute privileged actions.
+- [ ] Add evaluation tests for grounding, hallucination resistance, privacy, fallback, and failure behavior.
+
+### Exit criteria
+- [ ] Customers can use the assistant to discover and compare real catalogue products.
+- [ ] Recommendations are grounded, safe, rate-limited, and resilient when the external model is unavailable.
+
+**Evidence / Notes:** _Not started._
+
+---
+
+## Phase 9 — Shipping, Returns, Refunds and Notifications
+
+**Status: NOT STARTED**  
+**Priority: P2**  
+**Goal:** Complete post-purchase lifecycle and customer communication.
+
+### Tasks
+- [ ] Define shipping integration abstraction and provider-neutral shipment model.
+- [ ] Add shipment creation, tracking number, carrier, status updates, and webhook ingestion.
+- [ ] Add customer shipment tracking timeline.
+- [ ] Define return eligibility, return windows, item-level return requests, and reason codes.
+- [ ] Add admin return review/approval/rejection workflow.
+- [ ] Connect approved returns to inventory disposition and Phase 1 refund lifecycle.
+- [ ] Add notification preferences and in-app notification center.
+- [ ] Add email notifications for order, payment, shipment, cancellation, return, and refund lifecycle events.
+- [ ] Ensure notification delivery is retryable and idempotent; failed notifications must not corrupt order/payment state.
+- [ ] Add tests for shipment webhook duplicates, return transitions, refunds, and notification retries.
+
+### Exit criteria
+- [ ] Customers can track shipments and request eligible returns.
+- [ ] Admins can process returns and refunds with an auditable history.
+- [ ] Notifications are reliable, preference-aware, and independent of core transaction success.
+
+**Evidence / Notes:** _Not started._
+
+---
+
+## Phase 10 — Production Readiness, Observability and Release Operations
+
+**Status: NOT STARTED**  
+**Priority: P1 before production release**  
+**Goal:** Make the platform deployable, diagnosable, recoverable, and maintainable in a production environment.
+
+### 10A. Build, tests and CI
+- [ ] Review current GitHub Actions workflow and preserve existing checks.
+- [ ] Add frontend install, lint, type-check, test, and production build jobs.
+- [ ] Add backend unit and integration tests using isolated test infrastructure.
+- [ ] Add API contract tests and event-schema compatibility checks.
+- [ ] Add database migration validation from an empty database and supported upgrade path.
+- [ ] Add dependency, secret, container, and static security scanning.
+- [ ] Keep CI deterministic and avoid relying on developer-local state.
+- [ ] Do not manually trigger workflows unless explicitly authorized by the user.
+
+### 10B. Runtime and infrastructure
+- [ ] Separate local development, staging, and production configuration safely.
+- [ ] Review Dockerfiles for non-root users, minimal images, pinned versions, health checks, and graceful shutdown.
+- [ ] Harden MySQL, Redis, Kafka, gateway, and service network boundaries.
+- [ ] Define production secrets management and rotation without committing secret values.
+- [ ] Add resource limits, startup dependencies, readiness/liveness probes, and restart policies.
+- [ ] Review TLS, secure headers, rate limiting, request size limits, and gateway routing.
+- [ ] Document deployment, rollback, migration, and disaster-recovery procedures.
+
+### 10C. Observability and operations
+- [ ] Add structured logs with request, trace, correlation, order, and event identifiers where safe.
+- [ ] Ensure sensitive values and personal data are redacted.
+- [ ] Add distributed tracing across gateway and service boundaries.
+- [ ] Expand Prometheus metrics and Grafana dashboards for latency, traffic, errors, saturation, queue/outbox lag, payment outcomes, and inventory failures.
+- [ ] Configure actionable alerts and document ownership/severity/runbooks.
+- [ ] Add outbox backlog, dead-letter, payment reconciliation, and failed-notification operational views.
+- [ ] Add database backup schedule, restore drills, retention, and recovery-point/recovery-time objectives.
+- [ ] Add capacity/load testing for critical paths and document results.
+- [ ] Review dependency update and vulnerability response process.
+
+### 10D. Repository quality and documentation
+- [ ] Review tracked backup and diagnostic artifacts; determine whether each is needed before removing or relocating it.
+- [ ] Improve `.gitignore` for generated files, local state, logs, backups, and build outputs.
+- [ ] Do not inspect or commit diagnostic files that may contain secrets or personal data without explicit need and authorization.
+- [ ] Update root README with architecture, prerequisites, local setup, service ports, migrations, test commands, and troubleshooting.
+- [ ] Add architecture diagrams and API/event documentation where useful.
+- [ ] Add operational runbooks for deployment, rollback, backup/restore, incident response, payment reconciliation, and dead-letter replay.
+- [ ] Verify licensing, dependency notices, and release/versioning conventions.
+
+### Exit criteria
+- [ ] CI validates backend, frontend, migrations, contracts, and security checks.
+- [ ] Production configuration and deployment process are documented and reproducible.
+- [ ] Dashboards, alerts, structured logs, and tracing support incident diagnosis.
+- [ ] Backup restoration and rollback procedures have been exercised and documented.
+- [ ] Repository contains no accidental secrets, unnecessary local artifacts, or misleading setup instructions.
+
+**Evidence / Notes:** _Not started._
+
+---
+
+## 4. Cross-phase engineering standards
+
+These apply to every phase:
+
+### Security and privacy
+- Authorization must be enforced in backend services, not only in the UI.
+- Validate and normalize all untrusted input at service boundaries.
+- Use least privilege for service identities and database access.
+- Never log passwords, OTPs, JWTs, payment secrets, provider signatures, or full sensitive personal data.
+- Do not inspect `.env` contents. Do not add secrets to code, tests, docs, fixtures, or commits.
+- External AI integrations must receive only the minimum necessary data and must not be trusted to authorize actions.
+
+### Data and event integrity
+- Use Flyway migrations; never edit a migration already applied to a shared environment.
+- Preserve historical order, payment, refund, inventory, and audit snapshots.
+- Design consumers for at-least-once delivery: idempotency and deduplication are mandatory.
+- Use explicit state machines and validate every state transition.
+- Prefer transactional outbox/inbox patterns for cross-service consistency.
+- Make money calculations decimal-safe; never use floating-point arithmetic for currency.
+
+### API and frontend
+- Keep API response/error conventions consistent.
+- Add pagination for potentially unbounded lists.
+- Enforce ownership checks for customer resources.
+- Provide loading, empty, error, retry, and success states.
+- Maintain responsive and accessible UI behavior.
+- Avoid breaking API contracts without a documented migration plan.
+
+### Quality and delivery
+- Keep changes focused and reviewable.
+- Add tests at the appropriate layer; do not rely only on mocks for critical payment/order/database behavior.
+- Run only the checks that are authorized and feasible; report exact commands and results.
+- Update README/API docs/this roadmap when behavior changes.
+- Never state that a phase is complete while unchecked acceptance criteria remain.
+
+---
+
+## 5. Current execution pointer
+
+**Next action:** Start **Phase 1 — Security and Payment Reliability**, beginning with a fresh inspection of the current authentication/session and payment/order lifecycle implementations. Produce a short file-by-file plan before editing. Implement incrementally, add focused tests, and update the Phase 1 checkboxes and evidence as work is genuinely completed.
+
+**Current phase:** Phase 1  
+**Current phase status:** NOT STARTED  
+**Last completed phase:** None  
+**Last implementation commit/PR:** None — this roadmap-only change does not implement any phase work.
