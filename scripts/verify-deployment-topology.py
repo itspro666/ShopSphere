@@ -50,7 +50,7 @@ expected_networks = {
     "order-service": {"backend_data", "gateway_order", "order_product"},
     "payment-service": {"backend_data", "gateway_payment"},
     "gateway": {"frontend_gateway", "gateway_user", "gateway_product",
-                "gateway_order", "gateway_payment", "gateway_ai"},
+                "gateway_order", "gateway_payment"},
 }
 for name, expected in expected_networks.items():
     actual = set(services[name].get("networks", {}))
@@ -74,7 +74,6 @@ run([
     "--add-host", "product-service:127.0.0.1",
     "--add-host", "order-service:127.0.0.1",
     "--add-host", "payment-service:127.0.0.1",
-    "--add-host", "ai-service:127.0.0.1",
     "-v", f"{os.getcwd()}/gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro",
     "nginx:1.27-alpine", "nginx", "-t",
 ])
