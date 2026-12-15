@@ -62,8 +62,20 @@ public class SecurityConfig {
                                 "/api/auth/login",
                                 "/api/auth/password/forgot/**",
                                 "/api/auth/oauth/providers",
-                                "/api/auth/oauth/exchange"
+                                "/api/auth/oauth/exchange",
+                                "/api/auth/admin-mfa/enroll/start",
+                                "/api/auth/admin-mfa/enroll/confirm",
+                                "/api/auth/admin-mfa/challenge",
+                                "/api/auth/admin-mfa/replacement/enroll/start",
+                                "/api/auth/admin-mfa/replacement/confirm",
+                                "/api/webhooks/whatsapp"
                         ).permitAll()
+                        // Recovery-code regeneration is available only after full admin MFA.
+                        .requestMatchers(
+                                "/api/auth/admin-mfa/recovery-codes/regenerate",
+                                "/api/auth/admin-mfa/replacement/start",
+                                "/api/auth/admin-mfa/operator-recovery/**"
+                        ).hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2
                         .userInfoEndpoint(userInfo -> userInfo

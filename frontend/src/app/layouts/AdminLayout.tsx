@@ -15,6 +15,7 @@ const navigation = [
   { label: 'Customers', path: '/admin/users', icon: Users },
   { label: 'Analytics', path: '/admin/analytics', icon: BarChart3 },
   { label: 'Settings', path: '/admin/settings', icon: Settings },
+  { label: 'MFA & Recovery', path: '/admin/security', icon: ShieldCheck },
 ]
 
 function AdminLayout() {

@@ -1289,3 +1289,38 @@ body.ss-email-verification-active #root > div > main {
         min-height: 100px;
     }
 }
+
+/* Administrator MFA — one-time recovery code presentation */
+.ss-admin-mfa-recovery-codes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+    width: 100%;
+    margin: 14px 0 18px;
+}
+
+.ss-admin-mfa-recovery-codes code {
+    display: block;
+    min-width: 0;
+    padding: 11px 9px;
+    border: 1px solid #e8ddd4;
+    border-radius: 10px;
+    background: #fbf8f4;
+    color: #4d2031;
+    font: 700 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    letter-spacing: .06em;
+    text-align: center;
+    overflow-wrap: anywhere;
+    user-select: all;
+}
+
+.ss-admin-mfa-recovery-codes code:focus-visible {
+    outline: 2px solid #713148;
+    outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+    .ss-admin-mfa-recovery-codes {
+        grid-template-columns: 1fr;
+    }
+}
