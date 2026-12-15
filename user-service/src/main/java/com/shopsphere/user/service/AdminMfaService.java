@@ -385,18 +385,40 @@ public class AdminMfaService {
     }
 
     @Transactional
-    public AdminMfaRecoveryCodes regenerateRecoveryCodes() {
+    public AdminMfaRecoveryCodes regenerateRecoveryCodes(String currentCode) {
         JwtPrincipal principal = CurrentUser.require();
         if (!principal.roles().contains("ADMIN") || !principal.adminMfaAuthenticated()) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
                     "A completed administrator MFA session is required");
         }
+        ensureAccountNotThrottled(principal.userId());
         UserAccount user = users.findByIdForUpdate(principal.userId()).filter(AdminMfaService::isEligibleAdmin)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Administrator account is unavailable"));
         AdminMfaCredential credential = credentials.findByUserIdForUpdate(user.getId())
                 .filter(AdminMfaCredential::isEnabled)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.CONFLICT,
                         "Administrator authenticator is not enrolled"));
+        String activeSecret = cryptography.decrypt(user.getId(), "active",
+                credential.getSecretCiphertext(), credential.getSecretNonce(), credential.getSecretKeyVersion());
+        OptionalLong acceptedStep = totp.verify(activeSecret, currentCode, credential.getLastAcceptedTimeStep());
+        if (acceptedStep.isEmpty()) {
+            recordAccountFailure(user.getId());
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                    "Current authenticator code is invalid; recovery codes were not regenerated");
+        }
+        claimTotpStep(user.getId(), acceptedStep.getAsLong());
+        credential.acceptTimeStep(acceptedStep.getAsLong());
+        if (cryptography.needsRotation(credential.getSecretKeyVersion())) {
+            var rotated = cryptography.encrypt(user.getId(), "active", activeSecret);
+            credential.activate(rotated.ciphertext(), rotated.nonce(), rotated.keyVersion(),
+                    acceptedStep.getAsLong());
+        }
+        credentials.save(credential);
+        try {
+            redis.delete(accountFailureKey(user.getId()));
+        } catch (RuntimeException failure) {
+            throw new IllegalStateException("Administrator MFA account throttle is unavailable", failure);
+        }
         List<String> newCodes = replaceRecoveryCodes(user.getId());
         auditEvents.save(new AdminMfaAuditEvent(user.getId(), "RECOVERY_CODES_REGENERATED", "ADMIN_SETTINGS"));
         return new AdminMfaRecoveryCodes(newCodes);
