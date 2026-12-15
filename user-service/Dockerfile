@@ -3,7 +3,7 @@
 # Java 21 | Spring Boot 3
 # ============================================================
 
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 
 # JVM configuration
 ENV JAVA_TOOL_OPTIONS="-Xms64m -Xmx512m -XX:+UseSerialGC -Dfile.encoding=UTF-8"
