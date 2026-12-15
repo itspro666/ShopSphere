@@ -29,6 +29,12 @@ public class OAuth2LoginFailureHandler implements AuthenticationFailureHandler {
         if (session != null) {
             session.invalidate();
         }
+
+        // OAuth failures can contain provider-controlled details. Keep the browser
+        // response generic and prevent intermediary/browser caching or referrer leaks.
+        response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+        response.setHeader("Pragma", "no-cache");
+        response.setHeader("Referrer-Policy", "no-referrer");
         response.sendRedirect(UriComponentsBuilder.fromUriString(frontendFailureUrl)
                 .queryParam("oauth_error", "1").build().encode().toUriString());
     }

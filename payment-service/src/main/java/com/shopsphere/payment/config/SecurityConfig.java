@@ -42,6 +42,7 @@ public class SecurityConfig {
                                 "/swagger-ui.html",
                                 "/api/webhooks/razorpay"
                         ).permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .addFilterBefore(jwt, UsernamePasswordAuthenticationFilter.class);
 

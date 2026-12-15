@@ -8,6 +8,17 @@ import type {
     ResetPasswordRequest,
     ChangePasswordRequest,
     AuthResponse,
+    LoginResult,
+    AdminMfaTicketRequest,
+    AdminMfaCodeRequest,
+    AdminMfaEnrollmentStart,
+    AdminMfaCompletion,
+    AdminMfaRecoveryCodes,
+    AdminMfaReplacementStartRequest,
+    AdminMfaReplacementTicket,
+    AdminMfaOperatorRecoveryCreateRequest,
+    AdminMfaOperatorRecoveryApprovalRequest,
+    AdminMfaOperatorRecoveryView,
     ApiMessage,
     OAuthProviderAvailability,
     OAuthExchangeRequest,
@@ -38,8 +49,8 @@ export const authService = {
 
     async login(
         request: LoginRequest,
-    ): Promise<AuthResponse> {
-        const response = await api.post<AuthResponse>(
+    ): Promise<LoginResult> {
+        const response = await api.post<LoginResult>(
             '/api/auth/login',
             request,
         )
@@ -74,8 +85,65 @@ export const authService = {
         return response.data
     },
 
-    async exchangeOAuthCode(request: OAuthExchangeRequest): Promise<AuthResponse> {
-        const response = await api.post<AuthResponse>('/api/auth/oauth/exchange', request)
+    async exchangeOAuthCode(request: OAuthExchangeRequest): Promise<LoginResult> {
+        const response = await api.post<LoginResult>('/api/auth/oauth/exchange', request)
+        return response.data
+    },
+
+    async startAdminMfaEnrollment(request: AdminMfaTicketRequest): Promise<AdminMfaEnrollmentStart> {
+        const response = await api.post<AdminMfaEnrollmentStart>('/api/auth/admin-mfa/enroll/start', request)
+        return response.data
+    },
+
+    async confirmAdminMfaEnrollment(request: AdminMfaCodeRequest): Promise<AdminMfaCompletion> {
+        const response = await api.post<AdminMfaCompletion>('/api/auth/admin-mfa/enroll/confirm', request)
+        return response.data
+    },
+
+    async completeAdminMfaChallenge(request: AdminMfaCodeRequest): Promise<AdminMfaCompletion> {
+        const response = await api.post<AdminMfaCompletion>('/api/auth/admin-mfa/challenge', request)
+        return response.data
+    },
+
+    async beginAdminAuthenticatorReplacement(request: AdminMfaReplacementStartRequest): Promise<AdminMfaReplacementTicket> {
+        const response = await api.post<AdminMfaReplacementTicket>(
+            '/api/auth/admin-mfa/replacement/start', request,
+        )
+        return response.data
+    },
+
+    async startAdminAuthenticatorReplacement(request: AdminMfaTicketRequest): Promise<AdminMfaEnrollmentStart> {
+        const response = await api.post<AdminMfaEnrollmentStart>(
+            '/api/auth/admin-mfa/replacement/enroll/start', request,
+        )
+        return response.data
+    },
+
+    async confirmAdminAuthenticatorReplacement(request: AdminMfaCodeRequest): Promise<AdminMfaCompletion> {
+        const response = await api.post<AdminMfaCompletion>(
+            '/api/auth/admin-mfa/replacement/confirm', request,
+        )
+        return response.data
+    },
+
+    async createAdminOperatorRecoveryRequest(request: AdminMfaOperatorRecoveryCreateRequest): Promise<AdminMfaOperatorRecoveryView> {
+        const response = await api.post<AdminMfaOperatorRecoveryView>('/api/auth/admin-mfa/operator-recovery/requests', request)
+        return response.data
+    },
+    async listAdminOperatorRecoveryRequests(): Promise<AdminMfaOperatorRecoveryView[]> {
+        const response = await api.get<AdminMfaOperatorRecoveryView[]>('/api/auth/admin-mfa/operator-recovery/requests')
+        return response.data
+    },
+    async approveAdminOperatorRecoveryRequest(id: string, request: AdminMfaOperatorRecoveryApprovalRequest): Promise<AdminMfaOperatorRecoveryView> {
+        const response = await api.post<AdminMfaOperatorRecoveryView>(`/api/auth/admin-mfa/operator-recovery/requests/${id}/approve`, request)
+        return response.data
+    },
+    async cancelAdminOperatorRecoveryRequest(id: string): Promise<AdminMfaOperatorRecoveryView> {
+        const response = await api.post<AdminMfaOperatorRecoveryView>(`/api/auth/admin-mfa/operator-recovery/requests/${id}/cancel`)
+        return response.data
+    },
+    async regenerateAdminRecoveryCodes(): Promise<AdminMfaRecoveryCodes> {
+        const response = await api.post<AdminMfaRecoveryCodes>('/api/auth/admin-mfa/recovery-codes/regenerate')
         return response.data
     },
 
