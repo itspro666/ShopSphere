@@ -14,7 +14,8 @@ import {
 } from 'lucide-react'
 import { useAuth } from '../../features/auth/AuthContext'
 import { useCart } from '../../features/cart/CartContext'
-import { useCategories } from '../../features/products/hooks/useCategories'\nimport ShoppingAssistant from '../../features/ai/components/ShoppingAssistant'
+import { useCategories } from '../../features/products/hooks/useCategories'
+import ShoppingAssistant from '../../features/ai/components/ShoppingAssistant'
 
 function CustomerLayout() {
   const { user, isAuthenticated, logout } = useAuth()
@@ -63,7 +64,7 @@ function CustomerLayout() {
     <div className="min-h-screen bg-white text-[#17151d]">
       <div className="bg-[#20202a] px-4 py-2 text-center text-[10px] font-semibold tracking-wide text-white/95 sm:text-xs">
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-center gap-x-4 gap-y-1">
-          <span className="inline-flex items-center gap-2"><Truck size={13} /> Free delivery on orders above â‚¹999</span>
+          <span className="inline-flex items-center gap-2"><Truck size={13} /> Free delivery on orders above ₹999</span>
           <span className="hidden text-white/35 sm:inline">|</span>
           <span>Easy returns</span>
           <span className="hidden text-white/35 sm:inline">|</span>
@@ -176,11 +177,13 @@ function CustomerLayout() {
 
       <main><Outlet /></main>
 
-      <ShoppingAssistant />\n\n      <footer className="mt-8 bg-[#0b0713] text-white">
+      <ShoppingAssistant />
+
+      <footer className="mt-8 bg-[#0b0713] text-white">
         <div className="mx-auto grid max-w-[1500px] gap-10 px-5 py-12 sm:px-8 md:grid-cols-[1.5fr_1fr_1fr] lg:px-10">
           <div>
             <Link to="/" className="text-2xl font-black tracking-[-0.075em]">ShopSphere<span className="text-violet-400">.</span></Link>
-            <p className="mt-3 max-w-sm text-sm leading-6 text-white/55">Thoughtful technology, groceries, home essentials and everyday favouritesâ€”all in one growing marketplace.</p>
+            <p className="mt-3 max-w-sm text-sm leading-6 text-white/55">Thoughtful technology, groceries, home essentials and everyday favourites—all in one growing marketplace.</p>
           </div>
           <div>
             <h2 className="text-[10px] font-extrabold uppercase tracking-[0.2em] text-violet-300">Explore</h2>
@@ -203,7 +206,7 @@ function CustomerLayout() {
         </div>
         <div className="border-t border-violet-300/15">
           <div className="mx-auto flex max-w-[1500px] flex-col gap-2 px-5 py-5 text-[11px] text-white/40 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
-            <p>Â© {new Date().getFullYear()} ShopSphere. All rights reserved.</p>
+            <p>© {new Date().getFullYear()} ShopSphere. All rights reserved.</p>
             <p>Product availability and prices are confirmed at order time.</p>
           </div>
         </div>
