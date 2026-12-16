@@ -1,5 +1,6 @@
 package com.shopsphere.product.config;
 
+import com.shopsphere.product.api.AdminProductDtos.BulkImportResult;
 import com.shopsphere.common.security.JwtAuthenticationFilter;
 import com.shopsphere.common.security.JwtTokenService;
 import com.shopsphere.product.service.AdminCatalogService;
@@ -105,6 +106,26 @@ class ProductAdminSecurityTest {
                         .content("sku,name,category,price,stock\nSKU-1,Item,Books,10.00,1"))
                 .andExpect(status().isForbidden());
         org.mockito.Mockito.verifyNoInteractions(adminCatalog);
+    }
+
+
+    @Test
+    @WithMockUser(roles = "ADMIN")
+    void adminCanSubmitBulkProductImport() throws Exception {
+        String csv = "sku,name,category,price,stock\\nSKU-1,Item,Books,10.00,1";
+        BulkImportResult result = new BulkImportResult(true, 1, 1, java.util.List.of());
+        org.mockito.Mockito.when(adminCatalog.importCsv(csv)).thenReturn(result);
+
+        mvc.perform(post("/api/products/admin/bulk-import")
+                        .contentType("text/csv")
+                        .content(csv))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.successful").value(true))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
+                        .jsonPath("$.importedCount").value(1));
+
+        org.mockito.Mockito.verify(adminCatalog).importCsv(csv);
     }
 
     @Test
