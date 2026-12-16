@@ -9,6 +9,7 @@ This checks staged CSV files only. It does not connect to MySQL or import produc
 from __future__ import annotations
 
 import csv
+import re
 import sys
 from collections import Counter
 from decimal import Decimal, InvalidOperation
@@ -16,6 +17,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
+PRODUCT_SERVICE_CONFIG = ROOT / "product-service/src/main/resources/application.yml"
 BATCH_FILES = (
     ROOT / "scripts/shopsphere-four-category-products.csv",
     ROOT / "scripts/shopsphere-products-batch-2.csv",
@@ -35,6 +37,25 @@ def main() -> int:
     seen_skus: dict[str, Path] = {}
     category_counts: Counter[str] = Counter()
     total = 0
+    seen_image_hosts: set[str] = set()
+
+    if not PRODUCT_SERVICE_CONFIG.is_file():
+        errors.append("Missing Product Service application.yml image-host configuration")
+        allowed_image_hosts: set[str] = set()
+    else:
+        config = PRODUCT_SERVICE_CONFIG.read_text(encoding="utf-8")
+        match = re.search(
+            r'allowed-hosts:\s*"\$\{PRODUCT_IMAGE_ALLOWED_HOSTS:([^}]+)\}"',
+            config,
+        )
+        if not match:
+            errors.append("Could not read the default PRODUCT_IMAGE_ALLOWED_HOSTS setting")
+            allowed_image_hosts = set()
+        else:
+            allowed_image_hosts = {
+                host.strip().lower().rstrip(".")
+                for host in match.group(1).split(",") if host.strip()
+            }
 
     for path in BATCH_FILES:
         if not path.is_file():
@@ -108,13 +129,22 @@ def main() -> int:
 
                 image_url = (row.get("imageUrl") or "").strip()
                 parsed = urlparse(image_url)
-                if parsed.scheme != "https" or not parsed.netloc:
+                if parsed.scheme != "https" or not parsed.hostname:
                     errors.append(
                         f"{path.name}:{line}: imageUrl must be an absolute HTTPS URL"
                     )
+                else:
+                    image_host = parsed.hostname.lower().rstrip(".")
+                    seen_image_hosts.add(image_host)
+                    if image_host not in allowed_image_hosts:
+                        errors.append(
+                            f"{path.name}:{line}: image host {image_host!r} "
+                            "is not in the Product Service allowlist"
+                        )
 
     print(f"Staged product rows: {total}")
     print(f"Unique SKUs: {len(seen_skus)}")
+    print(f"Distinct image hosts: {len(seen_image_hosts)}")
     for category in sorted(EXPECTED_CATEGORIES):
         print(f"{category}: {category_counts[category]}")
 
@@ -124,7 +154,7 @@ def main() -> int:
             print(f"- {error}")
         return 1
 
-    print("\nPASSED: CSV structure, SKU uniqueness, category, price, stock and image URL checks.")
+    print("\nPASSED: CSV structure, SKU uniqueness, category, price, stock, HTTPS image URLs and Product Service image-host allowlist checks.")
     print("Note: URL reachability, image correctness/rights, price freshness and database import are not checked.")
     return 0
 
