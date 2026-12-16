@@ -176,11 +176,12 @@ public class PaymentService {
         String internalEventId = UUID.nameUUIDFromBytes(
                 ("razorpay-webhook:" + providerEventId).getBytes(StandardCharsets.UTF_8)).toString();
 
-        // Claim the signed body first so a duplicate body with a changed event-ID header
-        // does not consume an otherwise-unused event-ID claim. Both claims and all business
-        // effects share this transaction; failed handlers roll both claims back.
-        if (processedWebhooks.claim(bodyFingerprintId) == 0) return;
+        // Claim the provider event ID first so a reused ID with a different body cannot
+        // consume a new body fingerprint. The body claim then blocks the same authentic
+        // payload replayed with a changed event-ID header. Both claims and business effects
+        // share this transaction; handler failures roll all claims back.
         if (processedWebhooks.claim(internalEventId) == 0) return;
+        if (processedWebhooks.claim(bodyFingerprintId) == 0) return;
 
         JsonNode root = mapper.readTree(rawBody);
         String event = root.path("event").asText();
