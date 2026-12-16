@@ -15,7 +15,7 @@ jobs:
   validate-compose-and-nginx:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: Test exact webhook gateway routing contracts
         run: python3 -m unittest scripts/test_gateway_webhook_routes.py
       - name: Test management endpoint isolation
