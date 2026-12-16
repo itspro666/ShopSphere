@@ -40,6 +40,10 @@ class RemoteProductImageFetcherTest {
         assertFalse(RemoteProductImageFetcher.isPublicUnicast(InetAddress.getByName("127.0.0.1")));
         assertFalse(RemoteProductImageFetcher.isPublicUnicast(InetAddress.getByName("10.0.0.5")));
         assertFalse(RemoteProductImageFetcher.isPublicUnicast(InetAddress.getByName("192.168.1.2")));
+        assertFalse(RemoteProductImageFetcher.isPublicUnicast(InetAddress.getByName("192.0.0.1")));
+        assertFalse(RemoteProductImageFetcher.isPublicUnicast(InetAddress.getByName("192.0.0.8")));
+        assertTrue(RemoteProductImageFetcher.isPublicUnicast(InetAddress.getByName("192.0.0.9")));
+        assertTrue(RemoteProductImageFetcher.isPublicUnicast(InetAddress.getByName("192.0.0.10")));
         assertFalse(RemoteProductImageFetcher.isPublicUnicast(InetAddress.getByName("169.254.169.254")));
         assertFalse(RemoteProductImageFetcher.isPublicUnicast(InetAddress.getByName("2001:db8::1")));
         assertFalse(RemoteProductImageFetcher.isPublicUnicast(InetAddress.getByName("2001:2::1")));
