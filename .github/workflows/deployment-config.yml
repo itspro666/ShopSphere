@@ -22,5 +22,7 @@ jobs:
         run: python3 -m unittest scripts/test_management_endpoint_isolation.py
       - name: Test least-privilege GitHub Actions permissions
         run: python3 -m unittest scripts/test_workflow_permissions.py
+      - name: Validate staged product catalogue CSV batches
+        run: python3 scripts/validate-product-catalogue.py
       - name: Validate Compose topology and Nginx configuration
         run: python3 scripts/verify-deployment-topology.py
