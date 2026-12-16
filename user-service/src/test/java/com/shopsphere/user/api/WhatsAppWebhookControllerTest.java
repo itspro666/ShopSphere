@@ -62,4 +62,47 @@ class WhatsAppWebhookControllerTest {
         assertEquals(HttpStatus.FORBIDDEN, failure.getStatusCode());
         verifyNoInteractions(verification);
     }
+    @Test
+    void processesTextMessageOnlyAfterValidSignatureAndMatchingPhoneNumberId() throws Exception {
+        WhatsAppPhoneVerificationService verification = mock(WhatsAppPhoneVerificationService.class);
+        WhatsAppWebhookController controller = new WhatsAppWebhookController(
+                verification, new ObjectMapper(), "verify-token", "app-secret", "phone-id");
+        byte[] body = """
+                {"entry":[{"changes":[{"value":{
+                  "metadata":{"phone_number_id":"phone-id"},
+                  "messages":[{"type":"text","from":"919876543210","text":{"body":"VERIFY 123456"}}]
+                }}]}]}
+                """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        assertEquals(org.springframework.http.HttpStatus.OK,
+                controller.receive(body, signature(body, "app-secret")).getStatusCode());
+
+        verify(verification).acceptIncomingMessage("919876543210", "VERIFY 123456");
+    }
+
+    @Test
+    void ignoresMessagesForAnotherConfiguredPhoneNumberEvenWithValidSignature() throws Exception {
+        WhatsAppPhoneVerificationService verification = mock(WhatsAppPhoneVerificationService.class);
+        WhatsAppWebhookController controller = new WhatsAppWebhookController(
+                verification, new ObjectMapper(), "verify-token", "app-secret", "phone-id");
+        byte[] body = """
+                {"entry":[{"changes":[{"value":{
+                  "metadata":{"phone_number_id":"different-phone"},
+                  "messages":[{"type":"text","from":"919876543210","text":{"body":"VERIFY 123456"}}]
+                }}]}]}
+                """.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+
+        assertEquals(org.springframework.http.HttpStatus.OK,
+                controller.receive(body, signature(body, "app-secret")).getStatusCode());
+
+        verifyNoInteractions(verification);
+    }
+
+    private static String signature(byte[] body, String secret) throws Exception {
+        javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec(
+                secret.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
+        return "sha256=" + java.util.HexFormat.of().formatHex(mac.doFinal(body));
+    }
+
 }
