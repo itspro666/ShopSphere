@@ -1,7 +1,7 @@
 # Build the executable JARs on the host with `mvn clean verify` first.
 # This keeps image creation fast and avoids downloading Maven dependencies
 # again inside each Docker build (important on slower or restricted networks).
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:25-jre
 ARG MODULE
 ENV JAVA_TOOL_OPTIONS="-Xms64m -Xmx512m -XX:+UseSerialGC -Dfile.encoding=UTF-8"
 WORKDIR /app
