@@ -97,6 +97,8 @@ app:
     webhook-verify-token: "${WHATSAPP_WEBHOOK_VERIFY_TOKEN:}"
     app-secret: "${WHATSAPP_APP_SECRET:}"
 management:
+  server:
+    port: ${MANAGEMENT_SERVER_PORT:9081}
   endpoints:
     web:
       exposure:
@@ -107,7 +109,10 @@ management:
         enabled: true
       show-details: never
 springdoc:
+  api-docs:
+    enabled: ${API_DOCS_ENABLED:false}
   swagger-ui:
+    enabled: ${API_DOCS_ENABLED:false}
     path: /swagger-ui.html
 logging:
   level:
