@@ -159,13 +159,13 @@ class AdminMfaRouteSecurityTest {
 
         mvc.perform(post("/api/auth/admin-mfa/operator-recovery/requests")
                         .contentType("application/json")
-                        .content("{\\"targetUserId\\":\\"admin-2\\",\\"caseReference\\":\\"INC-123\\",\\"reason\\":\\"Administrator lost authenticator and recovery codes.\\",\\"currentCode\\":\\"123456\\"}"))
+                        .content("{\"targetUserId\":\"admin-2\",\"caseReference\":\"INC-123\",\"reason\":\"Administrator lost authenticator and recovery codes.\",\"currentCode\":\"123456\"}"))
                 .andExpect(status().isCreated());
         mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders
                         .get("/api/auth/admin-mfa/operator-recovery/requests"))
                 .andExpect(status().isOk());
         mvc.perform(post("/api/auth/admin-mfa/operator-recovery/requests/request-1/approve")
-                        .contentType("application/json").content("{\\"currentCode\\":\\"123456\\"}"))
+                        .contentType("application/json").content("{\"currentCode\":\"123456\"}"))
                 .andExpect(status().isOk());
         mvc.perform(post("/api/auth/admin-mfa/operator-recovery/requests/request-1/cancel"))
                 .andExpect(status().isOk());
@@ -186,7 +186,7 @@ class AdminMfaRouteSecurityTest {
 
         mvc.perform(post("/api/auth/admin-mfa/recovery-codes/regenerate")
                         .contentType("application/json")
-                        .content("{\\"currentCode\\":\\"123456\\"}"))
+                        .content("{\"currentCode\":\"123456\"}"))
                 .andExpect(status().isOk());
 
         org.mockito.Mockito.verify(adminMfa).regenerateRecoveryCodes("123456");
@@ -200,7 +200,7 @@ class AdminMfaRouteSecurityTest {
 
         mvc.perform(post("/api/auth/admin-mfa/replacement/start")
                         .contentType("application/json")
-                        .content("{\\"currentCode\\":\\"123456\\"}"))
+                        .content("{\"currentCode\":\"123456\"}"))
                 .andExpect(status().isOk());
 
         org.mockito.Mockito.verify(adminMfa).beginAuthenticatorReplacement("123456");
