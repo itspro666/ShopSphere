@@ -104,7 +104,7 @@ class PaymentServicePaymentWebhookTest {
     void identicalSignedBodyWithDifferentProviderEventIdIsAppliedOnlyOnce() throws Exception {
         Fixture fixture = fixture();
         String body = capturedPayload(12550, "INR");
-        when(fixture.processedEvents().claim(anyString())).thenReturn(1, 1, 0);
+        when(fixture.processedEvents().claim(anyString())).thenReturn(1, 1, 1, 0);
 
         fixture.service().webhook(body, "valid-signature", "event-original");
         fixture.service().webhook(body, "valid-signature", "event-header-changed");
@@ -118,12 +118,13 @@ class PaymentServicePaymentWebhookTest {
     @Test
     void duplicateProviderEventIdWithDifferentBodyDoesNotApplyBusinessEffectTwice() throws Exception {
         Fixture fixture = fixture();
-        when(fixture.processedEvents().claim(anyString())).thenReturn(1, 1, 1, 0);
+        when(fixture.processedEvents().claim(anyString())).thenReturn(1, 1, 0);
 
         fixture.service().webhook(capturedPayload(12550, "INR"), "valid-signature", "event-reused");
         fixture.service().webhook(payload("failed", 12550, "INR"), "valid-signature", "event-reused");
 
         assertEquals("CAPTURED", fixture.payment().getStatus());
+        verify(fixture.processedEvents(), times(3)).claim(anyString());
         verify(fixture.outbox(), times(1)).publishLater(eq(KafkaTopics.PAYMENT_EVENTS),
                 eq("PaymentSucceeded"), eq(ORDER_ID), anyMap());
         verify(fixture.outbox(), never()).publishLater(eq(KafkaTopics.PAYMENT_EVENTS),
