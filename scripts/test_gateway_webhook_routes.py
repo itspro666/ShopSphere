@@ -6,16 +6,16 @@ ROOT = Path(__file__).resolve().parents[1]
 GATEWAY_CONFIG = ROOT / "gateway" / "nginx.conf"
 
 
-def location_block(config, directive, route):
+def location_block(config, modifier, route):
     pattern = re.compile(
-        r"(?m)^\s*location\s+" + directive + re.escape(route)
-        + r"\s*\{(?P<body>[^{}]*)\}",
+        r"(?m)^\s*location\s+" + re.escape(modifier) + r"\s+"
+        + re.escape(route) + r"\s*\{(?P<body>[^{}]*)\}",
         re.DOTALL,
     )
     matches = list(pattern.finditer(config))
     if len(matches) != 1:
         raise AssertionError(
-            f"expected exactly one {directive} location for {route}, found {len(matches)}"
+            f"expected exactly one location for {route}, found {len(matches)}"
         )
     return matches[0].group("body")
 
