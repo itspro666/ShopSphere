@@ -112,7 +112,7 @@ class PaymentServicePaymentWebhookTest {
         assertEquals("CAPTURED", fixture.payment().getStatus());
         verify(fixture.outbox(), times(1)).publishLater(eq(KafkaTopics.PAYMENT_EVENTS),
                 eq("PaymentSucceeded"), eq(ORDER_ID), anyMap());
-        verify(fixture.processedEvents(), times(3)).claim(anyString());
+        verify(fixture.processedEvents(), times(4)).claim(anyString());
     }
 
     @Test
