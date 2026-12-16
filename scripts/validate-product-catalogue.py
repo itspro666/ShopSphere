@@ -18,6 +18,7 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
 PRODUCT_SERVICE_CONFIG = ROOT / "product-service/src/main/resources/application.yml"
+DOCKER_COMPOSE_CONFIG = ROOT / "docker-compose.yml"
 BATCH_FILES = (
     ROOT / "scripts/shopsphere-four-category-products.csv",
     ROOT / "scripts/shopsphere-products-batch-2.csv",
@@ -39,23 +40,44 @@ def main() -> int:
     total = 0
     seen_image_hosts: set[str] = set()
 
-    if not PRODUCT_SERVICE_CONFIG.is_file():
-        errors.append("Missing Product Service application.yml image-host configuration")
-        allowed_image_hosts: set[str] = set()
-    else:
-        config = PRODUCT_SERVICE_CONFIG.read_text(encoding="utf-8")
-        match = re.search(
-            r'allowed-hosts:\s*"\$\{PRODUCT_IMAGE_ALLOWED_HOSTS:([^}]+)\}"',
-            config,
-        )
+    def configured_hosts(path: Path, pattern: str, label: str) -> set[str]:
+        if not path.is_file():
+            errors.append(f"Missing {label} image-host configuration")
+            return set()
+        content = path.read_text(encoding="utf-8")
+        match = re.search(pattern, content)
         if not match:
-            errors.append("Could not read the default PRODUCT_IMAGE_ALLOWED_HOSTS setting")
-            allowed_image_hosts = set()
-        else:
-            allowed_image_hosts = {
-                host.strip().lower().rstrip(".")
-                for host in match.group(1).split(",") if host.strip()
-            }
+            errors.append(f"Could not read the default {label} PRODUCT_IMAGE_ALLOWED_HOSTS setting")
+            return set()
+        return {
+            host.strip().lower().rstrip(".")
+            for host in match.group(1).split(",") if host.strip()
+        }
+
+    service_hosts = configured_hosts(
+        PRODUCT_SERVICE_CONFIG,
+        r'allowed-hosts:\\s*"\\$\\{PRODUCT_IMAGE_ALLOWED_HOSTS:([^}]+)\\}"',
+        "Product Service",
+    )
+    compose_hosts = configured_hosts(
+        DOCKER_COMPOSE_CONFIG,
+        r'PRODUCT_IMAGE_ALLOWED_HOSTS:\\s*\\$\\{PRODUCT_IMAGE_ALLOWED_HOSTS:-([^}]+)\\}',
+        "Docker Compose",
+    )
+    if service_hosts != compose_hosts:
+        missing_from_compose = sorted(service_hosts - compose_hosts)
+        missing_from_service = sorted(compose_hosts - service_hosts)
+        if missing_from_compose:
+            errors.append(
+                "Docker Compose default image-host allowlist is missing: "
+                + ", ".join(missing_from_compose)
+            )
+        if missing_from_service:
+            errors.append(
+                "Docker Compose default image-host allowlist has unexpected hosts: "
+                + ", ".join(missing_from_service)
+            )
+    allowed_image_hosts = service_hosts & compose_hosts
 
     for path in BATCH_FILES:
         if not path.is_file():
@@ -154,7 +176,7 @@ def main() -> int:
             print(f"- {error}")
         return 1
 
-    print("\nPASSED: CSV structure, SKU uniqueness, category, price, stock, HTTPS image URLs and Product Service image-host allowlist checks.")
+    print("\nPASSED: CSV structure, SKU uniqueness, category, price, stock, HTTPS image URLs and matching Product Service/Docker Compose image-host allowlists.")
     print("Note: URL reachability, image correctness/rights, price freshness and database import are not checked.")
     return 0
 
