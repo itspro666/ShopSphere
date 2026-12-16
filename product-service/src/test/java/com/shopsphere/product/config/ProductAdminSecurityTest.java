@@ -112,7 +112,7 @@ class ProductAdminSecurityTest {
     @Test
     @WithMockUser(roles = "ADMIN")
     void adminCanSubmitBulkProductImport() throws Exception {
-        String csv = "sku,name,category,price,stock\\nSKU-1,Item,Books,10.00,1";
+        String csv = "sku,name,category,price,stock\nSKU-1,Item,Books,10.00,1";
         BulkImportResult result = new BulkImportResult(true, 1, 1, java.util.List.of());
         org.mockito.Mockito.when(adminCatalog.importCsv(csv)).thenReturn(result);
 
