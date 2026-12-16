@@ -24,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.List;
 import java.util.UUID;
@@ -164,12 +166,22 @@ public class PaymentService {
             throw new IllegalArgumentException("Missing Razorpay event identifier");
         }
 
+        // Razorpay's event-ID header is not part of the signed raw-body HMAC. Claim both
+        // identities so replaying an authentic body with a changed event-ID header cannot
+        // apply its business effects again. UUID keys preserve the existing 36-char schema.
+        String bodyDigest = HexFormat.of().formatHex(
+                MessageDigest.getInstance("SHA-256").digest(rawBody.getBytes(StandardCharsets.UTF_8)));
+        String bodyFingerprintId = UUID.nameUUIDFromBytes(
+                ("razorpay-webhook-body:" + bodyDigest).getBytes(StandardCharsets.UTF_8)).toString();
         String internalEventId = UUID.nameUUIDFromBytes(
                 ("razorpay-webhook:" + providerEventId).getBytes(StandardCharsets.UTF_8)).toString();
-        // Claim the provider event atomically in the same transaction as payment/refund
-        // state changes. A concurrent delivery blocks on the primary key and then observes
-        // zero rows once the first transaction commits; handler failures roll the claim back.
+
+        // Claim the provider event ID first so a reused ID with a different body cannot
+        // consume a new body fingerprint. The body claim then blocks the same authentic
+        // payload replayed with a changed event-ID header. Both claims and business effects
+        // share this transaction; handler failures roll all claims back.
         if (processedWebhooks.claim(internalEventId) == 0) return;
+        if (processedWebhooks.claim(bodyFingerprintId) == 0) return;
 
         JsonNode root = mapper.readTree(rawBody);
         String event = root.path("event").asText();

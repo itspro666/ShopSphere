@@ -743,3 +743,9 @@ These apply to every phase:
 ### Notification claim-fencing integration coverage (2026-12-09)
 - Extended the MySQL Testcontainers concurrency suite to persist a notification claim, expire its lease, reclaim it with a second token, and prove that the first worker cannot mark the newer attempt SENT. The current token can finalize successfully and is cleared after completion.
 - This is a database-backed test of token persistence and stale-worker fencing, beyond the domain unit tests. It remains subject to the current branch CI result; it does not simulate SMTP provider delivery or prove exactly-once email behavior.
+
+### Razorpay signed-body replay protection (2026-12-16)
+- Read-only review of the merged payment webhook implementation found that it deduplicated only the `x-razorpay-event-id` header. Razorpay's event-ID header is separate from the raw-body HMAC, so the same authentic signed body could be replayed with a changed event-ID header and reach the business handler again.
+- Added a second transactional claim derived from SHA-256 of the exact raw request body, in addition to the existing provider event-ID claim. The provider event-ID claim is checked first, followed by the body fingerprint claim; both use the existing 36-character processed-event key schema and share the webhook transaction with payment/refund effects.
+- Added regression tests for identical signed bodies with changed event IDs and reused event IDs with changed bodies. These tests are source additions only; they have not been executed in this work session. No migrations, `.env` changes, AI-service edits, local worktree changes, or manual Actions dispatches were made.
+- Branch: `security/razorpay-webhook-body-replay-guard`. Automatic PR checks, if triggered by opening the PR, are not manually dispatched.
