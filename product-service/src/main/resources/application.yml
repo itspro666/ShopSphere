@@ -51,7 +51,7 @@ app:
   product-media:
     location: "${PRODUCT_MEDIA_DIR:./data/product-media}"
     max-image-bytes: ${PRODUCT_IMAGE_MAX_BYTES:5242880}
-    allowed-hosts: "${PRODUCT_IMAGE_ALLOWED_HOSTS:cdn.dummyjson.com,covers.openlibrary.org,fakestoreapi.com,upload.wikimedia.org,cdn.shopify.com,in.jbl.com,www.jaicobooks.com,cdn.penguin.co.in,oasis.opstatics.com,contents.mediadecathlon.com,shop.amul.com,www.ikea.com,newassets.apollo247.com}"
+    allowed-hosts: "${PRODUCT_IMAGE_ALLOWED_HOSTS:ambraneindia.com,assets.ajio.com,cdn.dummyjson.com,cdn.grofers.com,cdn.jiostore.online,cdn.penguin.co.in,cdn.shopify.com,contents.mediadecathlon.com,covers.openlibrary.org,d2j6dbq0eux0bg.cloudfront.net,fakestoreapi.com,image.hm.com,image01-in.oneplus.net,images-static.nykaa.com,images.apollo247.in,in.jbl.com,m.media-amazon.com,media-uk.landmarkshops.in,media-us.landmarkshops.in,media.landmarkshops.in,newassets.apollo247.com,oasis.opstatics.com,rangita.com,rukminim2.flixcart.com,shop.amul.com,static-assets-prod.fnp.com,upload.wikimedia.org,wardrobecrush.com,www.bbassets.com,www.boat-lifestyle.com,www.ikea.com,www.jaicobooks.com,www.jiomart.com,www.princeofficesolutions.com,www.starquik.com,www.tradeinn.com}"
 management:
   server:
     port: ${MANAGEMENT_SERVER_PORT:9081}
