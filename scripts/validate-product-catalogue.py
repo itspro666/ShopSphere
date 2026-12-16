@@ -56,12 +56,12 @@ def main() -> int:
 
     service_hosts = configured_hosts(
         PRODUCT_SERVICE_CONFIG,
-        r'allowed-hosts:\s*"\$\\{PRODUCT_IMAGE_ALLOWED_HOSTS:([^}]+)\\}"',
+        r'allowed-hosts:\s*"\$\{PRODUCT_IMAGE_ALLOWED_HOSTS:([^}]+)\}"',
         "Product Service",
     )
     compose_hosts = configured_hosts(
         DOCKER_COMPOSE_CONFIG,
-        r'PRODUCT_IMAGE_ALLOWED_HOSTS:\s*\$\\{PRODUCT_IMAGE_ALLOWED_HOSTS:-([^}]+)\\}',
+        r'PRODUCT_IMAGE_ALLOWED_HOSTS:\s*\$\{PRODUCT_IMAGE_ALLOWED_HOSTS:-([^}]+)\}',
         "Docker Compose",
     )
     if service_hosts != compose_hosts:
