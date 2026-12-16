@@ -6,16 +6,19 @@ ROOT = Path(__file__).resolve().parents[1]
 GATEWAY_CONFIG = ROOT / "gateway" / "nginx.conf"
 
 
-def location_block(config, modifier, route):
+def location_block(config, route, exact=False):
+    if exact:
+        location_pattern = r"location\s+=\s+" + re.escape(route)
+    else:
+        location_pattern = r"location\s+" + re.escape(route)
     pattern = re.compile(
-        r"(?m)^\s*location\s+" + re.escape(modifier) + r"\s+"
-        + re.escape(route) + r"\s*\{(?P<body>[^{}]*)\}",
+        r"(?m)^\s*" + location_pattern + r"\s*\{(?P<body>[^{}]*)\}",
         re.DOTALL,
     )
     matches = list(pattern.finditer(config))
     if len(matches) != 1:
         raise AssertionError(
-            f"expected exactly one location for {route}, found {len(matches)}"
+            f"expected exactly one {'exact ' if exact else ''}location for {route}, found {len(matches)}"
         )
     return matches[0].group("body")
 
@@ -26,7 +29,7 @@ class GatewayWebhookRoutingTest(unittest.TestCase):
         cls.config = GATEWAY_CONFIG.read_text(encoding="utf-8")
 
     def assert_webhook_route(self, route, upstream):
-        body = location_block(self.config, "=", route)
+        body = location_block(self.config, route, exact=True)
         self.assertRegex(body, r"(?m)^\s*client_max_body_size\s+256k\s*;")
         self.assertRegex(body, rf"(?m)^\s*proxy_pass\s+http://{re.escape(upstream)}\s*;")
 
@@ -44,7 +47,7 @@ class GatewayAdminOutboxRoutingTest(unittest.TestCase):
 
     def assert_outbox_route(self, service, upstream):
         route = f"/api/admin/outbox/{service}/"
-        body = location_block(self.config, "", route)
+        body = location_block(self.config, route)
         self.assertRegex(
             body,
             rf"(?m)^\s*rewrite\s+\^/api/admin/outbox/{re.escape(service)}/\(\.\*\)\$\s+/api/admin/outbox/\$1\s+break\s*;",
