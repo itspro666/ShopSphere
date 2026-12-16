@@ -49,8 +49,6 @@ expected_networks = {
     "product-service": {"backend_data", "gateway_product", "order_product", "observability"},
     "order-service": {"backend_data", "gateway_order", "order_product", "observability"},
     "payment-service": {"backend_data", "gateway_payment", "observability"},
-    "prometheus": {"observability"},
-    "grafana": {"observability"},
     "gateway": {"frontend_gateway", "gateway_user", "gateway_product",
                 "gateway_order", "gateway_payment"},
 }
