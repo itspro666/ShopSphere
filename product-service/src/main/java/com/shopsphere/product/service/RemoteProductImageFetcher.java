@@ -193,7 +193,8 @@ public class RemoteProductImageFetcher {
             if (a == 100 && second >= 64 && second <= 127) return false;
             if (a == 169 && second == 254) return false;
             if (a == 172 && second >= 16 && second <= 31) return false;
-            if (a == 192 && second == 0 && (third == 0 || third == 2)) return false;
+            if (a == 192 && second == 0 && third == 0 && (b[3] & 0xff) != 9 && (b[3] & 0xff) != 10) return false;
+            if (a == 192 && second == 0 && third == 2) return false;
             if (a == 192 && second == 88 && third == 99) return false;
             if (a == 192 && second == 168) return false;
             if (a == 198 && (second == 18 || second == 19 || (second == 51 && third == 100))) return false;
