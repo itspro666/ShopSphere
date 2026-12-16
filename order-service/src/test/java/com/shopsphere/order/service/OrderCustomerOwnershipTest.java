@@ -88,9 +88,10 @@ class OrderCustomerOwnershipTest {
                 eq(com.shopsphere.common.events.KafkaTopics.ORDER_EVENTS),
                 eq("OrderCancelled"),
                 eq(order.getId()),
-                argThat(payload -> "customer-1@example.com".equals(payload.get("userEmail"))
-                        && "Changed my mind".equals(payload.get("reason"))
-                        && "CUSTOMER".equals(payload.get("source")))
+                argThat(payload -> payload instanceof java.util.Map<?, ?> event
+                        && "customer-1@example.com".equals(event.get("userEmail"))
+                        && "Changed my mind".equals(event.get("reason"))
+                        && "CUSTOMER".equals(event.get("source")))
         );
     }
 
