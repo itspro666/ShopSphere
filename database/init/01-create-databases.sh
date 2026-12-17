@@ -46,7 +46,7 @@ set_account_password() {
     }
     mysql --defaults-extra-file="$client_defaults" --protocol=socket <<SQL
 SET @account_password = CONVERT(0x${password_hex} USING utf8mb4);
-SET @account_sql = CONCAT('ALTER USER ', QUOTE('${account}'), ' IDENTIFIED BY ', QUOTE(@account_password));
+SET @account_sql = CONCAT('ALTER USER ''', '${account}', '''@''%'' IDENTIFIED BY ', QUOTE(@account_password));
 PREPARE account_stmt FROM @account_sql;
 EXECUTE account_stmt;
 DEALLOCATE PREPARE account_stmt;
