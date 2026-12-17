@@ -26,6 +26,12 @@ class DatabasePrivilegeSeparationTests(unittest.TestCase):
         self.assertIn("trap 'rm -f \"$client_defaults\"' EXIT", self.init_sql)
         self.assertNotRegex(self.init_sql, r"mysql\s+-uroot\s+-p")
 
+    def test_existing_account_privileges_are_reset_before_granting(self):
+        for username, _, _ in SERVICES.values():
+            for account in (username, f"{username}_migrator"):
+                revoke = f"REVOKE ALL PRIVILEGES, GRANT OPTION FROM '{account}'@'%';"
+                self.assertIn(revoke, self.init_sql)
+
     def test_runtime_accounts_receive_only_data_privileges(self):
         self.assertNotIn("GRANT ALL PRIVILEGES", self.init_sql)
         for _, (username, schema, _) in SERVICES.items():
