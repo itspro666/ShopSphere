@@ -27,6 +27,14 @@ Run `python3 scripts/verify-deployment-topology.py`. It renders the base and pub
 
 These checks do not start the application stack, contact Cloudflare, inspect production secrets, run migrations, or prove live firewall/provider configuration.
 
+## Database account separation
+
+- Each service has a schema-scoped runtime account with only `SELECT`, `INSERT`, `UPDATE`, and `DELETE`.
+- Each service has a separate schema-scoped Flyway account. It receives the data privileges needed by Flyway's schema-history table plus `CREATE`, `ALTER`, `INDEX`, and `REFERENCES` for the checked-in versioned migrations.
+- Supply four distinct `*_DB_MIGRATION_PASSWORD` values through the deployment secret manager. Do not reuse runtime passwords or commit credential values.
+- `database/init/01-create-databases.sh` is an initialization hook for a new MySQL data volume. For an existing local volume, after adding the four migration password variables to the local environment, apply the idempotent account/grant script explicitly with `docker compose exec mysql bash /docker-entrypoint-initdb.d/01-create-databases.sh`. This updates the accounts and grants without deleting database data.
+- The script stores the root client credential in a mode-0600 temporary option file and removes it on exit; service account passwords are passed to MySQL as hex-encoded values for SQL-side quoting.
+
 ## Production prerequisites
 
 - Use managed secrets and production OAuth/payment/webhook configuration.
