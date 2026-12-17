@@ -79,6 +79,19 @@ set_account_password 'order_service_migrator' "$ORDER_DB_MIGRATION_PASSWORD"
 set_account_password 'payment_service_migrator' "$PAYMENT_DB_MIGRATION_PASSWORD"
 
 mysql --defaults-extra-file="$client_defaults" --protocol=socket <<'SQL'
+-- Reconcile existing volumes too: remove any legacy/global/database-level
+-- privileges (and grant options) before applying the intended least-privilege grants.
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'user_service'@'%';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'product_service'@'%';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'order_service'@'%';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'payment_service'@'%';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'user_service_migrator'@'%';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'product_service_migrator'@'%';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'order_service_migrator'@'%';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'payment_service_migrator'@'%';
+SQL
+
+mysql --defaults-extra-file="$client_defaults" --protocol=socket <<'SQL'
 -- Runtime accounts are limited to application data operations.
 GRANT SELECT, INSERT, UPDATE, DELETE ON shopsphere_userdb.* TO 'user_service'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON shopsphere_productdb.* TO 'product_service'@'%';
