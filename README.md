@@ -101,8 +101,9 @@ scripts/         Development and maintenance scripts
 
 1. Clone the repository and create a private local `.env` file from `.env.example`.
 2. Replace all development-only values with locally generated credentials. Never commit `.env`, provider credentials, signing keys, or personal data.
-3. Use the mock payment provider only for local workflow development. It simulates a payment and does not move money.
-4. Configure external services (SMTP, SMS, OAuth providers, Razorpay, or Gemini) only if you intend to exercise those integrations.
+3. Add four independent migration passwords to `.env`: `USER_DB_MIGRATION_PASSWORD`, `PRODUCT_DB_MIGRATION_PASSWORD`, `ORDER_DB_MIGRATION_PASSWORD`, and `PAYMENT_DB_MIGRATION_PASSWORD`. Keep them different from the corresponding `*_DB_PASSWORD` values; the service runtime accounts and Flyway accounts are separate.
+4. Use the mock payment provider only for local workflow development. It simulates a payment and does not move money.
+5. Configure external services (SMTP, SMS, OAuth providers, Razorpay, or Gemini) only if you intend to exercise those integrations.
 
 ### Start the platform
 

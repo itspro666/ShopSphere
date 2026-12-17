@@ -20,7 +20,15 @@ config = json.loads(run([
     "docker", "compose", "--env-file", ".env.example",
     "-f", "docker-compose.yml", "-f", "docker-compose.public.yml",
     "config", "--format", "json",
-], env={**os.environ, "APP_ENV": os.environ.get("APP_ENV", "development")}))
+], env={
+    **os.environ,
+    "APP_ENV": os.environ.get("APP_ENV", "development"),
+    # Synthetic credentials used only to render Compose for static validation.
+    "USER_DB_MIGRATION_PASSWORD": "ci-user-migrator-only",
+    "PRODUCT_DB_MIGRATION_PASSWORD": "ci-product-migrator-only",
+    "ORDER_DB_MIGRATION_PASSWORD": "ci-order-migrator-only",
+    "PAYMENT_DB_MIGRATION_PASSWORD": "ci-payment-migrator-only",
+}))
 services = config["services"]
 networks = config["networks"]
 

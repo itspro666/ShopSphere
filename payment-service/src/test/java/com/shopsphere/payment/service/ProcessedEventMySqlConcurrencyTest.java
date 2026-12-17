@@ -52,6 +52,10 @@ class ProcessedEventMySqlConcurrencyTest {
         properties.add("DB_URL", MYSQL::getJdbcUrl);
         properties.add("DB_USERNAME", MYSQL::getUsername);
         properties.add("DB_PASSWORD", MYSQL::getPassword);
+        // Testcontainers uses one isolated test account; production Compose
+        // supplies a separate schema-scoped Flyway account.
+        properties.add("DB_MIGRATION_USERNAME", MYSQL::getUsername);
+        properties.add("DB_MIGRATION_PASSWORD", MYSQL::getPassword);
         properties.add("APP_ENV", () -> "development");
         properties.add("JWT_SECRET", () -> "test-only-secret-that-is-long-enough-for-jwt-validation");
         properties.add("PAYMENT_PROVIDER", () -> "razorpay");

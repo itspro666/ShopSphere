@@ -20,6 +20,8 @@ jobs:
         run: python3 -m unittest scripts/test_gateway_webhook_routes.py
       - name: Test management endpoint isolation
         run: python3 -m unittest scripts/test_management_endpoint_isolation.py
+      - name: Test database runtime and migration privilege separation
+        run: python3 -m unittest scripts/test_database_privilege_separation.py
       - name: Test least-privilege GitHub Actions permissions
         run: python3 -m unittest scripts/test_workflow_permissions.py
       - name: Validate staged product catalogue CSV batches
