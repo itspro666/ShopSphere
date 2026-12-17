@@ -20,6 +20,8 @@ spring:
           time_zone: UTC
   flyway:
     enabled: true
+    user: "${DB_MIGRATION_USERNAME}"
+    password: "${DB_MIGRATION_PASSWORD}"
     locations: classpath:db/migration
   kafka:
     bootstrap-servers: "${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}"
